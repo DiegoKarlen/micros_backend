@@ -1,0 +1,543 @@
+// Esquema de la base de datos (MySQL 8).
+// Modelos y campos en español; en la base se guardan en snake_case con @@map / @map.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ---------- Enums ----------
+
+enum EstadoEmpresa {
+  activa
+  suspendida
+  baja
+}
+
+enum RolMembresia {
+  empresa
+  conductor
+  padre
+}
+
+enum Plataforma {
+  android
+  ios
+}
+
+enum EstadoPago {
+  pendiente
+  pagado
+}
+
+enum TipoDestino {
+  escuela
+  club
+  otro
+}
+
+enum Sentido {
+  ida
+  vuelta
+}
+
+enum TipoParada {
+  casa
+  destino
+}
+
+enum EstadoViaje {
+  en_curso
+  finalizado
+  cancelado
+}
+
+enum EstadoViajePasajero {
+  pendiente
+  subio
+  no_estaba
+  bajo
+  no_viaja
+}
+
+enum TipoAviso {
+  viaje_iniciado
+  llegando
+  subio
+  llego_destino
+  bajo
+  mensaje
+}
+
+// ---------- Empresas y usuarios ----------
+
+model Empresa {
+  id            String        @id @default(uuid()) @db.Char(36)
+  razonSocial   String        @map("razon_social") @db.VarChar(200)
+  cuit          String        @unique @db.VarChar(13)
+  emailContacto String?       @map("email_contacto") @db.VarChar(200)
+  telefono      String?       @db.VarChar(30)
+  estado        EstadoEmpresa @default(activa)
+  creadaEn      DateTime      @default(now()) @map("creada_en")
+  actualizadaEn DateTime      @updatedAt @map("actualizada_en")
+
+  membresias          Membresia[]
+  invitaciones        Invitacion[]
+  periodosSuscripcion PeriodoSuscripcion[]
+  camionetas          Camioneta[]
+  destinos            Destino[]
+  recorridos          Recorrido[]
+  pasajeros           Pasajero[]
+  mensajes            Mensaje[]
+  mensajesRapidos     MensajeRapido[]
+
+  @@map("empresa")
+}
+
+model Usuario {
+  id             String    @id @default(uuid()) @db.Char(36)
+  nombre         String    @db.VarChar(100)
+  apellido       String    @db.VarChar(100)
+  email          String    @unique @db.VarChar(200)
+  telefono       String?   @db.VarChar(30)
+  passwordHash   String    @map("password_hash") @db.VarChar(255)
+  esAdminSistema Boolean   @default(false) @map("es_admin_sistema")
+  activo         Boolean   @default(true)
+  ultimoAcceso   DateTime? @map("ultimo_acceso")
+  creadoEn       DateTime  @default(now()) @map("creado_en")
+  actualizadoEn  DateTime  @updatedAt @map("actualizado_en")
+
+  membresias              Membresia[]          @relation("MembresiaUsuario")
+  membresiasCreadas       Membresia[]          @relation("MembresiaCreadaPor")
+  invitacionesEnviadas    Invitacion[]
+  dispositivos            Dispositivo[]
+  recorridosComoConductor Recorrido[]
+  viajesComoConductor     Viaje[]
+  hijos                   PadrePasajero[]
+  ausenciasAvisadas       Ausencia[]
+  preferenciasAviso       PreferenciaAviso[]
+  notificaciones          Notificacion[]
+  mensajesEscritos        Mensaje[]
+  mensajesRecibidos       MensajeDestinatario[]
+
+  @@map("usuario")
+}
+
+model Membresia {
+  id          String       @id @default(uuid()) @db.Char(36)
+  usuarioId   String       @map("usuario_id") @db.Char(36)
+  empresaId   String       @map("empresa_id") @db.Char(36)
+  rol         RolMembresia
+  activa      Boolean      @default(true)
+  creadaPorId String?      @map("creada_por") @db.Char(36)
+  creadaEn    DateTime     @default(now()) @map("creada_en")
+
+  usuario   Usuario  @relation("MembresiaUsuario", fields: [usuarioId], references: [id])
+  empresa   Empresa  @relation(fields: [empresaId], references: [id])
+  creadaPor Usuario? @relation("MembresiaCreadaPor", fields: [creadaPorId], references: [id])
+
+  @@unique([usuarioId, empresaId, rol])
+  @@index([empresaId])
+  @@index([usuarioId])
+  @@map("membresia")
+}
+
+model Invitacion {
+  id            String       @id @default(uuid()) @db.Char(36)
+  empresaId     String       @map("empresa_id") @db.Char(36)
+  email         String?      @db.VarChar(200)
+  telefono      String?      @db.VarChar(30)
+  rol           RolMembresia
+  token         String       @unique @db.VarChar(100)
+  invitadoPorId String       @map("invitado_por") @db.Char(36)
+  venceEn       DateTime     @map("vence_en")
+  aceptadaEn    DateTime?    @map("aceptada_en")
+  creadaEn      DateTime     @default(now()) @map("creada_en")
+
+  empresa     Empresa @relation(fields: [empresaId], references: [id])
+  invitadoPor Usuario @relation(fields: [invitadoPorId], references: [id])
+
+  @@index([empresaId])
+  @@map("invitacion")
+}
+
+model Dispositivo {
+  id         String     @id @default(uuid()) @db.Char(36)
+  usuarioId  String     @map("usuario_id") @db.Char(36)
+  plataforma Plataforma
+  tokenPush  String     @unique @map("token_push") @db.VarChar(255)
+  ultimoUso  DateTime   @default(now()) @map("ultimo_uso")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("dispositivo")
+}
+
+// ---------- Suscripción ----------
+
+model FranjaPrecio {
+  id             String    @id @default(uuid()) @db.Char(36)
+  desdePasajeros Int       @map("desde_pasajeros")
+  // null = sin tope
+  hastaPasajeros Int?      @map("hasta_pasajeros")
+  precioMensual  Decimal   @map("precio_mensual") @db.Decimal(12, 2)
+  moneda         String    @default("ARS") @db.Char(3)
+  vigenteDesde   DateTime  @map("vigente_desde") @db.Date
+  vigenteHasta   DateTime? @map("vigente_hasta") @db.Date
+
+  periodos PeriodoSuscripcion[]
+
+  @@map("franja_precio")
+}
+
+model PeriodoSuscripcion {
+  id                String     @id @default(uuid()) @db.Char(36)
+  empresaId         String     @map("empresa_id") @db.Char(36)
+  // formato "2026-10"
+  periodo           String     @db.Char(7)
+  pasajerosActivos  Int        @map("pasajeros_activos")
+  franjaId          String     @map("franja_id") @db.Char(36)
+  monto             Decimal    @db.Decimal(12, 2)
+  estadoPago        EstadoPago @default(pendiente) @map("estado_pago")
+  pagadoEn          DateTime?  @map("pagado_en") @db.Date
+  nota              String?    @db.Text
+  creadoEn          DateTime   @default(now()) @map("creado_en")
+  actualizadoEn     DateTime   @updatedAt @map("actualizado_en")
+
+  empresa Empresa      @relation(fields: [empresaId], references: [id])
+  franja  FranjaPrecio @relation(fields: [franjaId], references: [id])
+
+  @@unique([empresaId, periodo])
+  @@index([franjaId])
+  @@map("periodo_suscripcion")
+}
+
+// ---------- Flota, destinos y recorridos ----------
+
+model Camioneta {
+  id            String   @id @default(uuid()) @db.Char(36)
+  empresaId     String   @map("empresa_id") @db.Char(36)
+  patente       String   @db.VarChar(10)
+  marcaModelo   String?  @map("marca_modelo") @db.VarChar(100)
+  capacidad     Int
+  activa        Boolean  @default(true)
+  creadaEn      DateTime @default(now()) @map("creada_en")
+  actualizadaEn DateTime @updatedAt @map("actualizada_en")
+
+  empresa    Empresa     @relation(fields: [empresaId], references: [id])
+  recorridos Recorrido[]
+  viajes     Viaje[]
+
+  @@index([empresaId])
+  @@map("camioneta")
+}
+
+model Destino {
+  id            String      @id @default(uuid()) @db.Char(36)
+  empresaId     String      @map("empresa_id") @db.Char(36)
+  nombre        String      @db.VarChar(150)
+  tipo          TipoDestino
+  direccion     String      @db.VarChar(255)
+  lat           Decimal     @db.Decimal(10, 7)
+  lng           Decimal     @db.Decimal(10, 7)
+  creadoEn      DateTime    @default(now()) @map("creado_en")
+  actualizadoEn DateTime    @updatedAt @map("actualizado_en")
+
+  empresa    Empresa     @relation(fields: [empresaId], references: [id])
+  recorridos Recorrido[]
+
+  @@index([empresaId])
+  @@map("destino")
+}
+
+model Recorrido {
+  id             String   @id @default(uuid()) @db.Char(36)
+  empresaId      String   @map("empresa_id") @db.Char(36)
+  nombre         String   @db.VarChar(150)
+  sentido        Sentido
+  destinoId      String   @map("destino_id") @db.Char(36)
+  conductorId    String?  @map("conductor_id") @db.Char(36)
+  camionetaId    String?  @map("camioneta_id") @db.Char(36)
+  horaAproximada DateTime @map("hora_aproximada") @db.Time(0)
+  // días ISO separados por coma: 1 = lunes ... 7 = domingo (ej. "1,2,3,4,5")
+  diasSemana     String   @map("dias_semana") @db.VarChar(20)
+  activo         Boolean  @default(true)
+  creadoEn       DateTime @default(now()) @map("creado_en")
+  actualizadoEn  DateTime @updatedAt @map("actualizado_en")
+
+  empresa   Empresa    @relation(fields: [empresaId], references: [id])
+  destino   Destino    @relation(fields: [destinoId], references: [id])
+  conductor Usuario?   @relation(fields: [conductorId], references: [id])
+  camioneta Camioneta? @relation(fields: [camionetaId], references: [id])
+
+  paradas    Parada[]
+  pasajeros  PasajeroRecorrido[]
+  viajes     Viaje[]
+  ausencias  Ausencia[]
+  mensajes   Mensaje[]
+
+  @@index([empresaId])
+  @@index([destinoId])
+  @@index([conductorId])
+  @@index([camionetaId])
+  @@map("recorrido")
+}
+
+model Parada {
+  id           String     @id @default(uuid()) @db.Char(36)
+  recorridoId  String     @map("recorrido_id") @db.Char(36)
+  orden        Int
+  tipo         TipoParada
+  direccion    String     @db.VarChar(255)
+  lat          Decimal    @db.Decimal(10, 7)
+  lng          Decimal    @db.Decimal(10, 7)
+  horaEstimada DateTime?  @map("hora_estimada") @db.Time(0)
+
+  recorrido        Recorrido           @relation(fields: [recorridoId], references: [id], onDelete: Cascade)
+  pasajeros        PasajeroRecorrido[]
+  viajesPasajeros  ViajePasajero[]
+
+  @@unique([recorridoId, orden])
+  @@map("parada")
+}
+
+// ---------- Pasajeros ----------
+
+model Pasajero {
+  id              String    @id @default(uuid()) @db.Char(36)
+  empresaId       String    @map("empresa_id") @db.Char(36)
+  nombre          String    @db.VarChar(100)
+  apellido        String    @db.VarChar(100)
+  fechaNacimiento DateTime? @map("fecha_nacimiento") @db.Date
+  observaciones   String?   @db.Text
+  activo          Boolean   @default(true)
+  creadoEn        DateTime  @default(now()) @map("creado_en")
+  actualizadoEn   DateTime  @updatedAt @map("actualizado_en")
+
+  empresa        Empresa             @relation(fields: [empresaId], references: [id])
+  padres         PadrePasajero[]
+  recorridos     PasajeroRecorrido[]
+  viajes         ViajePasajero[]
+  ausencias      Ausencia[]
+  notificaciones Notificacion[]
+
+  @@index([empresaId])
+  @@map("pasajero")
+}
+
+model PadrePasajero {
+  padreId    String  @map("padre_id") @db.Char(36)
+  pasajeroId String  @map("pasajero_id") @db.Char(36)
+  parentesco String? @db.VarChar(50)
+
+  padre    Usuario  @relation(fields: [padreId], references: [id])
+  pasajero Pasajero @relation(fields: [pasajeroId], references: [id], onDelete: Cascade)
+
+  @@id([padreId, pasajeroId])
+  @@index([pasajeroId])
+  @@map("padre_pasajero")
+}
+
+model PasajeroRecorrido {
+  id          String    @id @default(uuid()) @db.Char(36)
+  pasajeroId  String    @map("pasajero_id") @db.Char(36)
+  recorridoId String    @map("recorrido_id") @db.Char(36)
+  paradaId    String    @map("parada_id") @db.Char(36)
+  activo      Boolean   @default(true)
+  desde       DateTime? @db.Date
+  hasta       DateTime? @db.Date
+
+  pasajero  Pasajero  @relation(fields: [pasajeroId], references: [id])
+  recorrido Recorrido @relation(fields: [recorridoId], references: [id])
+  parada    Parada    @relation(fields: [paradaId], references: [id])
+
+  @@index([pasajeroId])
+  @@index([recorridoId])
+  @@index([paradaId])
+  @@map("pasajero_recorrido")
+}
+
+// ---------- Viajes y ubicaciones ----------
+// viaje, ubicacion y notificacion se borran a los 30 días; al borrar un viaje
+// se borran sus ubicaciones y pasajeros, y las notificaciones quedan sin viaje.
+
+model Viaje {
+  id               String      @id @default(uuid()) @db.Char(36)
+  recorridoId      String      @map("recorrido_id") @db.Char(36)
+  conductorId      String      @map("conductor_id") @db.Char(36)
+  camionetaId      String?     @map("camioneta_id") @db.Char(36)
+  fecha            DateTime    @db.Date
+  estado           EstadoViaje @default(en_curso)
+  iniciadoEn       DateTime    @default(now()) @map("iniciado_en")
+  llegadaDestinoEn DateTime?   @map("llegada_destino_en")
+  finalizadoEn     DateTime?   @map("finalizado_en")
+
+  recorrido      Recorrido       @relation(fields: [recorridoId], references: [id])
+  conductor      Usuario         @relation(fields: [conductorId], references: [id])
+  camioneta      Camioneta?      @relation(fields: [camionetaId], references: [id])
+  pasajeros      ViajePasajero[]
+  ubicaciones    Ubicacion[]
+  notificaciones Notificacion[]
+
+  @@index([recorridoId, fecha])
+  @@index([conductorId])
+  @@index([camionetaId])
+  @@index([fecha])
+  @@map("viaje")
+}
+
+model ViajePasajero {
+  id              String              @id @default(uuid()) @db.Char(36)
+  viajeId         String              @map("viaje_id") @db.Char(36)
+  pasajeroId      String              @map("pasajero_id") @db.Char(36)
+  paradaId        String?             @map("parada_id") @db.Char(36)
+  estado          EstadoViajePasajero @default(pendiente)
+  marcadoEn       DateTime?           @map("marcado_en")
+  avisoLlegandoEn DateTime?           @map("aviso_llegando_en")
+
+  viaje    Viaje    @relation(fields: [viajeId], references: [id], onDelete: Cascade)
+  pasajero Pasajero @relation(fields: [pasajeroId], references: [id])
+  parada   Parada?  @relation(fields: [paradaId], references: [id])
+
+  @@unique([viajeId, pasajeroId])
+  @@index([pasajeroId])
+  @@index([paradaId])
+  @@map("viaje_pasajero")
+}
+
+model Ubicacion {
+  id           BigInt   @id @default(autoincrement())
+  viajeId      String   @map("viaje_id") @db.Char(36)
+  lat          Decimal  @db.Decimal(10, 7)
+  lng          Decimal  @db.Decimal(10, 7)
+  velocidad    Decimal? @db.Decimal(6, 2)
+  rumbo        Int?
+  registradaEn DateTime @map("registrada_en")
+
+  viaje Viaje @relation(fields: [viajeId], references: [id], onDelete: Cascade)
+
+  @@index([viajeId, registradaEn])
+  @@map("ubicacion")
+}
+
+model Ausencia {
+  id           String   @id @default(uuid()) @db.Char(36)
+  pasajeroId   String   @map("pasajero_id") @db.Char(36)
+  // null = no viaja en ningún recorrido ese día
+  recorridoId  String?  @map("recorrido_id") @db.Char(36)
+  fecha        DateTime @db.Date
+  avisadaPorId String   @map("avisada_por") @db.Char(36)
+  motivo       String?  @db.VarChar(255)
+  creadaEn     DateTime @default(now()) @map("creada_en")
+
+  pasajero   Pasajero   @relation(fields: [pasajeroId], references: [id])
+  recorrido  Recorrido? @relation(fields: [recorridoId], references: [id])
+  avisadaPor Usuario    @relation(fields: [avisadaPorId], references: [id])
+
+  @@index([pasajeroId, fecha])
+  @@index([recorridoId, fecha])
+  @@index([avisadaPorId])
+  @@map("ausencia")
+}
+
+// ---------- Avisos y notificaciones ----------
+
+model PreferenciaAviso {
+  usuarioId           String    @map("usuario_id") @db.Char(36)
+  tipoAviso           TipoAviso @map("tipo_aviso")
+  activo              Boolean   @default(true)
+  minutosAnticipacion Int       @default(5) @map("minutos_anticipacion")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, tipoAviso])
+  @@map("preferencia_aviso")
+}
+
+model Notificacion {
+  id         String    @id @default(uuid()) @db.Char(36)
+  usuarioId  String    @map("usuario_id") @db.Char(36)
+  tipoAviso  TipoAviso @map("tipo_aviso")
+  viajeId    String?   @map("viaje_id") @db.Char(36)
+  pasajeroId String?   @map("pasajero_id") @db.Char(36)
+  mensajeId  String?   @map("mensaje_id") @db.Char(36)
+  texto      String    @db.VarChar(500)
+  enviadaEn  DateTime  @default(now()) @map("enviada_en")
+  leidaEn    DateTime? @map("leida_en")
+
+  usuario  Usuario   @relation(fields: [usuarioId], references: [id])
+  viaje    Viaje?    @relation(fields: [viajeId], references: [id], onDelete: SetNull)
+  pasajero Pasajero? @relation(fields: [pasajeroId], references: [id], onDelete: SetNull)
+  mensaje  Mensaje?  @relation(fields: [mensajeId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId, enviadaEn])
+  @@index([viajeId])
+  @@index([pasajeroId])
+  @@index([mensajeId])
+  @@index([enviadaEn])
+  @@map("notificacion")
+}
+
+// ---------- Mensajes ----------
+// Los mensajes no se borran nunca.
+
+model Mensaje {
+  id              String   @id @default(uuid()) @db.Char(36)
+  empresaId       String   @map("empresa_id") @db.Char(36)
+  autorId         String   @map("autor_id") @db.Char(36)
+  recorridoId     String?  @map("recorrido_id") @db.Char(36)
+  respuestaAId    String?  @map("respuesta_a_id") @db.Char(36)
+  mensajeRapidoId String?  @map("mensaje_rapido_id") @db.Char(36)
+  texto           String   @db.Text
+  enviadoEn       DateTime @default(now()) @map("enviado_en")
+
+  empresa       Empresa        @relation(fields: [empresaId], references: [id])
+  autor         Usuario        @relation(fields: [autorId], references: [id])
+  recorrido     Recorrido?     @relation(fields: [recorridoId], references: [id])
+  respuestaA    Mensaje?       @relation("RespuestasMensaje", fields: [respuestaAId], references: [id])
+  respuestas    Mensaje[]      @relation("RespuestasMensaje")
+  mensajeRapido MensajeRapido? @relation(fields: [mensajeRapidoId], references: [id])
+
+  destinatarios  MensajeDestinatario[]
+  notificaciones Notificacion[]
+
+  @@index([empresaId, enviadoEn])
+  @@index([autorId])
+  @@index([recorridoId])
+  @@index([respuestaAId])
+  @@index([mensajeRapidoId])
+  @@map("mensaje")
+}
+
+model MensajeDestinatario {
+  mensajeId String    @map("mensaje_id") @db.Char(36)
+  usuarioId String    @map("usuario_id") @db.Char(36)
+  leidoEn   DateTime? @map("leido_en")
+
+  mensaje Mensaje @relation(fields: [mensajeId], references: [id])
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@id([mensajeId, usuarioId])
+  @@index([usuarioId])
+  @@map("mensaje_destinatario")
+}
+
+model MensajeRapido {
+  id        String  @id @default(uuid()) @db.Char(36)
+  // null = mensaje rápido general, disponible para todas las empresas
+  empresaId String? @map("empresa_id") @db.Char(36)
+  texto     String  @db.VarChar(255)
+  orden     Int     @default(0)
+
+  empresa  Empresa?  @relation(fields: [empresaId], references: [id])
+  mensajes Mensaje[]
+
+  @@index([empresaId])
+  @@map("mensaje_rapido")
+}

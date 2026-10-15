@@ -8,6 +8,22 @@ on:
 jobs:
   verificar:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: micros
+          MYSQL_DATABASE: micros
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pmicros"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: mysql://root:micros@127.0.0.1:3306/micros
+      DATABASE_URL_TEST: mysql://root:micros@127.0.0.1:3306/micros_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,4 +34,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm run bd:migrar
+      - run: npm run test:bd
       - run: npm run build

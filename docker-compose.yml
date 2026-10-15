@@ -1,0 +1,14 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: micros-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: micros
+      MYSQL_DATABASE: micros
+    ports:
+      - '3307:3306'
+    volumes:
+      - micros-mysql-datos:/var/lib/mysql
+
+volumes:
+  micros-mysql-datos:
