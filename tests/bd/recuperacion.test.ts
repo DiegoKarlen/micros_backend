@@ -65,7 +65,7 @@ describe('recuperación de contraseña', () => {
     expect(reuso.body.codigo).toBe('TOKEN_INVALIDO');
 
     // Las sesiones previas quedaron revocadas
-    expect((await request(app).get('/api/yo').set('Authorization', `Bearer ${sesion.tokenAcceso}`)).status).toBe(401);
+    expect((await request(app).get('/api/perfil').set('Authorization', `Bearer ${sesion.tokenAcceso}`)).status).toBe(401);
     expect((await request(app).post('/api/auth/renovar').send({ tokenRenovacion: sesion.tokenRenovacion })).status).toBe(401);
   });
 

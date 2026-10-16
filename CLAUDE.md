@@ -40,7 +40,7 @@ API de la app de ubicación de micros escolares (Node 20+, Express 5, TypeScript
 
 ## Acceso y multiempresa
 
-Rutas: `POST /api/auth/login`, `/renovar`, `/logout`, `/logout-todas`, `/recuperar-contrasena`, `/restablecer-contrasena`; `GET /api/yo`; `POST /api/invitaciones`, `GET /api/invitaciones/:token`, `POST /api/invitaciones/aceptar`; `GET /api/pasajeros`, `GET /api/viajes`.
+Rutas: `POST /api/auth/login`, `/renovar`, `/logout`, `/logout-todas`, `/recuperar-contrasena`, `/restablecer-contrasena`; `GET /api/perfil`; `POST /api/invitaciones`, `GET /api/invitaciones/:token`, `POST /api/invitaciones/aceptar`; `GET /api/pasajeros`, `GET /api/viajes`.
 
 - **Sesión** (mismo esquema que MediGest, en `src/services/sesionService.ts`): token de acceso JWT de 15 minutos con `{ id, v }`, donde `v` es `usuario.token_version`; token de renovación aleatorio de 30 días, guardado solo como sha256 en `token_renovacion`, que rota en cada uso. Si un token ya rotado vuelve a aparecer después de 60 segundos (ventana para dos pestañas que renuevan a la vez) se toma como robado: se revocan todas las sesiones del usuario.
 - **Revocar todo** = incrementar `token_version` y revocar los tokens de renovación (`revocarTodasLasSesiones`). Lo hacen el logout de todas las sesiones y el restablecimiento de contraseña.
@@ -54,7 +54,7 @@ Rutas: `POST /api/auth/login`, `/renovar`, `/logout`, `/logout-todas`, `/recuper
   - `requireRol(...)`: alguno de esos roles en la empresa activa; el admin del sistema pasa siempre.
 - **Toda consulta de datos filtra por la empresa activa** (`req.empresaActiva.id`), nunca por un id que mande el cliente en el body o la query.
 - **Filtro de padre** (`src/services/visibilidadService.ts`): quien en la empresa activa es solo padre ve únicamente sus pasajeros (`padre_pasajero`) y los viajes en los que van. Empresa, conductor y admin ven toda la empresa.
-- **Membresía vigente** = `membresia.activa` y empresa con `estado = activa`. Una empresa suspendida o de baja corta solo esas membresías, al iniciar sesión y en cada request. Si no le queda ninguna y no es admin del sistema, no puede entrar (`403 SIN_EMPRESA_ACTIVA` en el login, `401 SIN_EMPRESA_ACTIVA` con la sesión abierta). `GET /api/yo` lista solo las membresías vigentes.
+- **Membresía vigente** = `membresia.activa` y empresa con `estado = activa`. Una empresa suspendida o de baja corta solo esas membresías, al iniciar sesión y en cada request. Si no le queda ninguna y no es admin del sistema, no puede entrar (`403 SIN_EMPRESA_ACTIVA` en el login, `401 SIN_EMPRESA_ACTIVA` con la sesión abierta). `GET /api/perfil` lista solo las membresías vigentes.
 - **Invitaciones**: el admin del sistema y el rol empresa invitan cualquier rol; el conductor solo padres. Vencen a los 7 días y se usan una vez; en `invitacion.token` se guarda el sha256. Al aceptar, si el email ya tiene usuario se le suma la membresía (o se reactiva); si no, se crea el usuario con nombre, apellido y contraseña.
 - **Recuperación de contraseña**: siempre responde lo mismo, exista o no el email. Token de un solo uso que vence en 1 hora (sha256 en `recuperacion_contrasena`); un pedido nuevo anula los anteriores; máximo 3 pedidos por email cada 15 minutos. Al restablecer se cierran todas las sesiones.
 - **Emails** (`src/services/correoService.ts`): Nodemailer por SMTP según `.env`. Sin `SMTP_HOST`, y siempre en tests, no se envían: quedan en el log y en una bandeja en memoria (`correosEnviados()` para los tests).

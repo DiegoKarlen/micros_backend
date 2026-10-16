@@ -83,7 +83,7 @@ describe('app', () => {
   });
 
   it('pide sesión sin tocar la base cuando falta el token', async () => {
-    const respuesta = await request(crearApp()).get('/api/yo');
+    const respuesta = await request(crearApp()).get('/api/perfil');
 
     expect(respuesta.status).toBe(401);
     expect(respuesta.body.codigo).toBe('NO_AUTENTICADO');

@@ -6,9 +6,9 @@ import { manejadorErrores } from './middleware/manejadorErrores';
 import { rutasAuth } from './routes/authRoutes';
 import { rutasInvitaciones } from './routes/invitacionesRoutes';
 import { rutasPasajeros } from './routes/pasajerosRoutes';
+import { rutasPerfil } from './routes/perfilRoutes';
 import { rutasSalud } from './routes/saludRoutes';
 import { rutasViajes } from './routes/viajesRoutes';
-import { rutasYo } from './routes/yoRoutes';
 import { configuracion, esProduccion } from './utils/configuracion';
 import { ErrorHttp } from './utils/errores';
 
@@ -29,7 +29,7 @@ export function crearApp() {
 
   app.use('/health', rutasSalud);
   app.use('/api/auth', rutasAuth);
-  app.use('/api/yo', rutasYo);
+  app.use('/api/perfil', rutasPerfil);
   app.use('/api/invitaciones', rutasInvitaciones);
   app.use('/api/pasajeros', rutasPasajeros);
   app.use('/api/viajes', rutasViajes);

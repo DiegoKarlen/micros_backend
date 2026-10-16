@@ -24,7 +24,7 @@ type Caso = { metodo: 'get' | 'post'; ruta: string; cuerpo?: () => object; permi
 const invitar = (rol: string) => () => ({ email: `invitado-${sufijo()}@test.local`, rol });
 
 const MATRIZ: Caso[] = [
-  { metodo: 'get', ruta: '/api/yo', permitidos: TODOS },
+  { metodo: 'get', ruta: '/api/perfil', permitidos: TODOS },
   { metodo: 'get', ruta: '/api/pasajeros', permitidos: TODOS },
   { metodo: 'get', ruta: '/api/viajes', permitidos: TODOS },
   { metodo: 'post', ruta: '/api/invitaciones', cuerpo: invitar('padre'), permitidos: INVITAN_PADRES },
@@ -79,7 +79,7 @@ describe('matriz de permisos por rol', () => {
   });
 
   test('un token con firma inválida no entra', async () => {
-    const respuesta = await request(app).get('/api/yo').set('Authorization', 'Bearer no-es-un-jwt');
+    const respuesta = await request(app).get('/api/perfil').set('Authorization', 'Bearer no-es-un-jwt');
     expect(respuesta.status).toBe(401);
     expect(respuesta.body.codigo).toBe('SESION_INVALIDA');
   });

@@ -33,13 +33,13 @@ describe('empresa suspendida', () => {
     const sesion = await login(usuario.email);
     expect(sesion.status).toBe(200);
     const autorizacion = `Bearer ${sesion.body.tokenAcceso}`;
-    expect((await request(app).get('/api/yo').set('Authorization', autorizacion)).status).toBe(200);
+    expect((await request(app).get('/api/perfil').set('Authorization', autorizacion)).status).toBe(200);
 
     await obtenerPrisma().empresa.update({ where: { id: empresa.id }, data: { estado: 'suspendida' } });
 
-    const yo = await request(app).get('/api/yo').set('Authorization', autorizacion);
-    expect(yo.status).toBe(401);
-    expect(yo.body.codigo).toBe('SIN_EMPRESA_ACTIVA');
+    const perfil = await request(app).get('/api/perfil').set('Authorization', autorizacion);
+    expect(perfil.status).toBe(401);
+    expect(perfil.body.codigo).toBe('SIN_EMPRESA_ACTIVA');
 
     const renovada = await request(app).post('/api/auth/renovar').send({ tokenRenovacion: sesion.body.tokenRenovacion });
     expect(renovada.status).toBe(401);
@@ -58,9 +58,9 @@ describe('empresa suspendida', () => {
     expect(sesion.status).toBe(200);
     expect(sesion.body.usuario.membresias.map((m: { empresa: { id: string } }) => m.empresa.id)).toEqual([activa.id]);
 
-    const yo = await request(app).get('/api/yo').set('Authorization', tokenDe(padre));
-    expect(yo.body.membresias).toHaveLength(1);
-    expect(yo.body.membresias[0]).toMatchObject({ empresa: { id: activa.id }, roles: ['padre'] });
+    const perfil = await request(app).get('/api/perfil').set('Authorization', tokenDe(padre));
+    expect(perfil.body.membresias).toHaveLength(1);
+    expect(perfil.body.membresias[0]).toMatchObject({ empresa: { id: activa.id }, roles: ['padre'] });
 
     // Sin header usa la única vigente; con el header de la suspendida, 403
     const sinHeader = await request(app).get('/api/pasajeros').set('Authorization', tokenDe(padre));

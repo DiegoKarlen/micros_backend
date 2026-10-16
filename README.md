@@ -17,7 +17,7 @@ Scripts: `npm run lint`, `npm test`, `npm run test:bd` (necesita MySQL), `npm ru
 
 Base de datos: `bd:migracion` (nueva migración), `bd:migrar`, `bd:sembrar`, `bd:resetear` (solo desarrollo: borra todo).
 
-Endpoints: `GET /health`, `/api/auth/*` (login, renovar, logout, recuperación), `GET /api/yo`, `/api/invitaciones`, `GET /api/pasajeros`, `GET /api/viajes`. Las reglas de acceso están en `CLAUDE.md`.
+Endpoints: `GET /health`, `/api/auth/*` (login, renovar, logout, recuperación), `GET /api/perfil`, `/api/invitaciones`, `GET /api/pasajeros`, `GET /api/viajes`. Las reglas de acceso están en `CLAUDE.md`.
 
 ## Estructura
 

@@ -8,7 +8,7 @@ import {
   revocarTokenRenovacion,
   rotarTokenRenovacion,
 } from '../services/sesionService';
-import { datosDelUsuario } from './yoController';
+import { datosDelUsuario } from './perfilController';
 import { configuracion } from '../utils/configuracion';
 import { hashearContrasena, verificarContrasena } from '../utils/contrasenas';
 import { ErrorHttp, noAutenticado } from '../utils/errores';

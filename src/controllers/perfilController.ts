@@ -16,7 +16,7 @@ export const datosDelUsuario = (usuario: UsuarioAutenticado) => ({
   })),
 });
 
-export function obtenerYo(req: Request, res: Response): void {
+export function obtenerPerfil(req: Request, res: Response): void {
   if (!req.usuario) throw noAutenticado();
   res.json(datosDelUsuario(req.usuario));
 }
