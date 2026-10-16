@@ -38,7 +38,7 @@ describe('aislamiento entre empresas', () => {
         .post('/api/invitaciones')
         .set('Authorization', tokenDe(a[quien]))
         .set(HEADER_EMPRESA, b.empresa.id)
-        .send({ email: 'x@test.local', rol: 'padre' });
+        .send({ email: 'x@test.local', rol: 'padre', pasajeroId: b.hijoUno.id });
       expect(invitacion.status).toBe(403);
     },
   );
@@ -51,7 +51,7 @@ describe('aislamiento entre empresas', () => {
     expect(ids(viajes.body)).toEqual(ids([a.viajeUno, a.viajeDos]));
   });
 
-  it('el conductor ve toda su empresa', async () => {
+  it('el conductor ve los pasajeros de sus recorridos', async () => {
     const pasajeros = await request(app).get('/api/pasajeros').set('Authorization', tokenDe(b.conductor));
     expect(ids(pasajeros.body)).toEqual(ids([b.hijoUno, b.hijoDos]));
   });

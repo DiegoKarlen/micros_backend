@@ -3,10 +3,13 @@ import express from 'express';
 import helmet from 'helmet';
 import { contextoSolicitud } from './middleware/contextoSolicitud';
 import { manejadorErrores } from './middleware/manejadorErrores';
+import { rutasAdmin } from './routes/adminRoutes';
 import { rutasAuth } from './routes/authRoutes';
+import { rutasEmpresa } from './routes/empresaRoutes';
 import { rutasInvitaciones } from './routes/invitacionesRoutes';
 import { rutasPasajeros } from './routes/pasajerosRoutes';
 import { rutasPerfil } from './routes/perfilRoutes';
+import { rutasRecorridos } from './routes/recorridosRoutes';
 import { rutasSalud } from './routes/saludRoutes';
 import { rutasViajes } from './routes/viajesRoutes';
 import { configuracion, esProduccion } from './utils/configuracion';
@@ -33,6 +36,9 @@ export function crearApp() {
   app.use('/api/invitaciones', rutasInvitaciones);
   app.use('/api/pasajeros', rutasPasajeros);
   app.use('/api/viajes', rutasViajes);
+  app.use('/api/recorridos', rutasRecorridos);
+  app.use('/api/admin', rutasAdmin);
+  app.use('/api', rutasEmpresa);
 
   app.use(() => {
     throw new ErrorHttp(404, 'Ruta inexistente', 'RUTA_INEXISTENTE');

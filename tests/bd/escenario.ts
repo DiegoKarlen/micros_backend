@@ -73,9 +73,19 @@ export async function crearEmpresaConDatos(nombre: string) {
       diasSemana: '1,2,3,4,5',
     },
   });
+  const parada = await prisma.parada.create({
+    data: { recorridoId: recorrido.id, orden: 1, tipo: 'casa', direccion: 'Casa 1', lat: '-34.61', lng: '-58.41' },
+  });
+  // Cada hijo está asignado al recorrido del conductor
   const crearHijo = (padreId: string, nombreHijo: string) =>
     prisma.pasajero.create({
-      data: { empresaId: empresa.id, nombre: nombreHijo, apellido: nombre, padres: { create: { padreId } } },
+      data: {
+        empresaId: empresa.id,
+        nombre: nombreHijo,
+        apellido: nombre,
+        padres: { create: { padreId } },
+        recorridos: { create: { recorridoId: recorrido.id, paradaId: parada.id } },
+      },
     });
   const hijoUno = await crearHijo(padreUno.id, `Hijo1-${nombre}`);
   const hijoDos = await crearHijo(padreDos.id, `Hijo2-${nombre}`);
@@ -92,5 +102,5 @@ export async function crearEmpresaConDatos(nombre: string) {
   const viajeUno = await crearViaje(hijoUno.id);
   const viajeDos = await crearViaje(hijoDos.id);
 
-  return { empresa, responsable, conductor, padreUno, padreDos, hijoUno, hijoDos, viajeUno, viajeDos };
+  return { empresa, responsable, conductor, padreUno, padreDos, hijoUno, hijoDos, viajeUno, viajeDos, destino, recorrido, parada };
 }

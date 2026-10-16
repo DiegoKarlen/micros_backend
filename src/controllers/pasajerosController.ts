@@ -1,15 +1,223 @@
 import type { Request, Response } from 'express';
-import { filtroPasajerosVisibles } from '../services/visibilidadService';
-import { noAutenticado } from '../utils/errores';
+import { z } from 'zod';
+import type { Prisma } from '../generated/prisma/client';
+import { filtroPasajerosVisibles, filtroRecorridosVisibles, gestionaEmpresa } from '../services/visibilidadService';
+import { ErrorHttp, noAutenticado } from '../utils/errores';
+import { esquemaFecha, esquemaId, esquemaTextoOpcional, fechaATexto } from '../utils/esquemas';
 import { obtenerPrisma } from '../utils/prisma';
 
-// Pasajeros de la empresa activa; un padre ve solo los suyos.
-export async function listarPasajeros(req: Request, res: Response) {
+const esquemaAsignacion = z.object({
+  recorridoId: esquemaId,
+  paradaId: esquemaId,
+  desde: esquemaFecha.nullable().optional(),
+});
+
+const camposPasajero = {
+  nombre: z.string().trim().min(1, 'Ingresá el nombre').max(100),
+  apellido: z.string().trim().min(1, 'Ingresá el apellido').max(100),
+  fechaNacimiento: esquemaFecha.nullable().optional(),
+  observaciones: esquemaTextoOpcional(2000),
+};
+
+// Al crear se puede asignar a un recorrido; para el conductor es obligatorio (y a uno suyo).
+export const esquemaCrearPasajero = z.object({ ...camposPasajero, asignacion: esquemaAsignacion.optional() });
+export const esquemaActualizarPasajero = z.object({ ...camposPasajero, activo: z.boolean().default(true) });
+export const esquemaListarPasajeros = z.object({
+  busqueda: z.string().trim().max(100).optional(),
+  recorridoId: esquemaId.optional(),
+  activo: z.enum(['true', 'false']).optional(),
+});
+export const esquemaVincularPadre = z.object({ padreId: esquemaId, parentesco: esquemaTextoOpcional(50) });
+export const esquemaParamsPadre = z.object({ id: esquemaId, padreId: esquemaId });
+export { esquemaAsignacion };
+export const esquemaActualizarAsignacion = z.object({
+  paradaId: esquemaId,
+  activo: z.boolean().default(true),
+  desde: esquemaFecha.nullable().optional(),
+  hasta: esquemaFecha.nullable().optional(),
+});
+export const esquemaParamsAsignacion = z.object({ id: esquemaId, asignacionId: esquemaId });
+
+const incluirDetalle = {
+  padres: {
+    include: { padre: { select: { id: true, nombre: true, apellido: true, email: true, telefono: true } } },
+  },
+  recorridos: {
+    include: {
+      recorrido: { select: { id: true, nombre: true, sentido: true } },
+      parada: { select: { id: true, orden: true, direccion: true } },
+    },
+    orderBy: { recorrido: { nombre: 'asc' as const } },
+  },
+} satisfies Prisma.PasajeroInclude;
+
+type PasajeroDetalle = Prisma.PasajeroGetPayload<{ include: typeof incluirDetalle }>;
+
+const datosPasajero = (pasajero: PasajeroDetalle) => ({
+  id: pasajero.id,
+  nombre: pasajero.nombre,
+  apellido: pasajero.apellido,
+  fechaNacimiento: fechaATexto(pasajero.fechaNacimiento),
+  observaciones: pasajero.observaciones,
+  activo: pasajero.activo,
+  padres: pasajero.padres.map((v) => ({ ...v.padre, parentesco: v.parentesco })),
+  recorridos: pasajero.recorridos.map((a) => ({
+    asignacionId: a.id,
+    activo: a.activo,
+    desde: fechaATexto(a.desde),
+    hasta: fechaATexto(a.hasta),
+    recorrido: a.recorrido,
+    parada: a.parada,
+  })),
+});
+
+const contexto = (req: Request) => {
   if (!req.usuario || !req.empresaActiva) throw noAutenticado();
+  return { usuario: req.usuario, empresa: req.empresaActiva };
+};
+
+async function buscarPasajero(req: Request, id: string) {
+  const { usuario, empresa } = contexto(req);
+  const pasajero = await obtenerPrisma().pasajero.findFirst({
+    where: { AND: [{ id }, filtroPasajerosVisibles(usuario, empresa)] },
+    include: incluirDetalle,
+  });
+  if (!pasajero) throw new ErrorHttp(404, 'Pasajero no encontrado', 'NO_ENCONTRADO');
+  return pasajero;
+}
+
+// El recorrido tiene que ser visible para quien asigna (el conductor, solo los suyos) y la parada de ese recorrido.
+async function verificarAsignacion(req: Request, recorridoId: string, paradaId: string) {
+  const { usuario, empresa } = contexto(req);
+  const prisma = obtenerPrisma();
+  const recorrido = await prisma.recorrido.findFirst({
+    where: { AND: [{ id: recorridoId }, filtroRecorridosVisibles(usuario, empresa)] },
+  });
+  if (!recorrido) throw new ErrorHttp(404, 'Recorrido no encontrado', 'NO_ENCONTRADO');
+  const parada = await prisma.parada.findFirst({ where: { id: paradaId, recorridoId } });
+  if (!parada) throw new ErrorHttp(400, 'La parada no es de ese recorrido', 'REFERENCIA_INVALIDA');
+}
+
+export async function listarPasajeros(req: Request, res: Response) {
+  const { usuario, empresa } = contexto(req);
+  const { busqueda, recorridoId, activo } = esquemaListarPasajeros.parse(req.query);
   const pasajeros = await obtenerPrisma().pasajero.findMany({
-    where: filtroPasajerosVisibles(req.usuario, req.empresaActiva),
-    select: { id: true, nombre: true, apellido: true, activo: true },
+    where: {
+      AND: [
+        filtroPasajerosVisibles(usuario, empresa),
+        ...(busqueda ? [{ OR: [{ nombre: { contains: busqueda } }, { apellido: { contains: busqueda } }] }] : []),
+        ...(recorridoId ? [{ recorridos: { some: { recorridoId, activo: true } } }] : []),
+        ...(activo ? [{ activo: activo === 'true' }] : []),
+      ],
+    },
+    include: incluirDetalle,
     orderBy: [{ apellido: 'asc' }, { nombre: 'asc' }],
   });
-  res.json(pasajeros);
+  res.json(pasajeros.map(datosPasajero));
+}
+
+export async function obtenerPasajero(req: Request, res: Response) {
+  res.json(datosPasajero(await buscarPasajero(req, req.params.id as string)));
+}
+
+export async function crearPasajero(req: Request, res: Response) {
+  const { usuario, empresa } = contexto(req);
+  const { asignacion, ...datos } = req.body as z.infer<typeof esquemaCrearPasajero>;
+  if (!gestionaEmpresa(usuario, empresa) && !asignacion) {
+    throw new ErrorHttp(400, 'Asigná el pasajero a uno de tus recorridos', 'ASIGNACION_REQUERIDA');
+  }
+  if (asignacion) await verificarAsignacion(req, asignacion.recorridoId, asignacion.paradaId);
+
+  const pasajero = await obtenerPrisma().pasajero.create({
+    data: {
+      ...datos,
+      empresaId: empresa.id,
+      ...(asignacion ? { recorridos: { create: asignacion } } : {}),
+    },
+  });
+  res.status(201).json(datosPasajero(await buscarPasajero(req, pasajero.id)));
+}
+
+export async function actualizarPasajero(req: Request, res: Response) {
+  const id = req.params.id as string;
+  await buscarPasajero(req, id);
+  await obtenerPrisma().pasajero.update({ where: { id }, data: req.body as z.infer<typeof esquemaActualizarPasajero> });
+  res.json(datosPasajero(await buscarPasajero(req, id)));
+}
+
+/**
+ * Baja: el pasajero queda inactivo (deja de contar para la suscripción) y se cierran
+ * sus asignaciones. No se borra, para no perder el historial de viajes.
+ */
+export async function darDeBajaPasajero(req: Request, res: Response) {
+  const id = req.params.id as string;
+  await buscarPasajero(req, id);
+  const prisma = obtenerPrisma();
+  const hoy = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+  await prisma.$transaction([
+    prisma.pasajero.update({ where: { id }, data: { activo: false } }),
+    prisma.pasajeroRecorrido.updateMany({ where: { pasajeroId: id, activo: true }, data: { activo: false, hasta: hoy } }),
+  ]);
+  res.json(datosPasajero(await buscarPasajero(req, id)));
+}
+
+// ---------- Padres del pasajero ----------
+
+export async function vincularPadre(req: Request, res: Response) {
+  const { empresa } = contexto(req);
+  const pasajero = await buscarPasajero(req, req.params.id as string);
+  const { padreId, parentesco } = req.body as z.infer<typeof esquemaVincularPadre>;
+  const membresia = await obtenerPrisma().membresia.findFirst({
+    where: { usuarioId: padreId, empresaId: empresa.id, rol: 'padre' },
+  });
+  if (!membresia) throw new ErrorHttp(400, 'Ese usuario no es padre en esta empresa', 'REFERENCIA_INVALIDA');
+  await obtenerPrisma().padrePasajero.upsert({
+    where: { padreId_pasajeroId: { padreId, pasajeroId: pasajero.id } },
+    update: { parentesco },
+    create: { padreId, pasajeroId: pasajero.id, parentesco },
+  });
+  res.status(201).json(datosPasajero(await buscarPasajero(req, pasajero.id)));
+}
+
+export async function desvincularPadre(req: Request, res: Response) {
+  const { id, padreId } = req.params as z.infer<typeof esquemaParamsPadre>;
+  await buscarPasajero(req, id);
+  const borrados = await obtenerPrisma().padrePasajero.deleteMany({ where: { pasajeroId: id, padreId } });
+  if (borrados.count === 0) throw new ErrorHttp(404, 'Ese padre no está vinculado', 'NO_ENCONTRADO');
+  res.json(datosPasajero(await buscarPasajero(req, id)));
+}
+
+// ---------- Asignación a recorridos ----------
+
+export async function asignarRecorrido(req: Request, res: Response) {
+  const pasajero = await buscarPasajero(req, req.params.id as string);
+  const datos = req.body as z.infer<typeof esquemaAsignacion>;
+  await verificarAsignacion(req, datos.recorridoId, datos.paradaId);
+  if (pasajero.recorridos.some((a) => a.activo && a.recorrido.id === datos.recorridoId)) {
+    throw new ErrorHttp(409, 'El pasajero ya está en ese recorrido', 'YA_ASIGNADO');
+  }
+  await obtenerPrisma().pasajeroRecorrido.create({ data: { ...datos, pasajeroId: pasajero.id } });
+  res.status(201).json(datosPasajero(await buscarPasajero(req, pasajero.id)));
+}
+
+async function buscarAsignacion(req: Request) {
+  const { id, asignacionId } = req.params as z.infer<typeof esquemaParamsAsignacion>;
+  const pasajero = await buscarPasajero(req, id);
+  const asignacion = pasajero.recorridos.find((a) => a.id === asignacionId);
+  if (!asignacion) throw new ErrorHttp(404, 'Asignación no encontrada', 'NO_ENCONTRADO');
+  return { pasajero, asignacion };
+}
+
+export async function actualizarAsignacion(req: Request, res: Response) {
+  const { pasajero, asignacion } = await buscarAsignacion(req);
+  const datos = req.body as z.infer<typeof esquemaActualizarAsignacion>;
+  await verificarAsignacion(req, asignacion.recorrido.id, datos.paradaId);
+  await obtenerPrisma().pasajeroRecorrido.update({ where: { id: asignacion.id }, data: datos });
+  res.json(datosPasajero(await buscarPasajero(req, pasajero.id)));
+}
+
+export async function quitarAsignacion(req: Request, res: Response) {
+  const { pasajero, asignacion } = await buscarAsignacion(req);
+  await obtenerPrisma().pasajeroRecorrido.delete({ where: { id: asignacion.id } });
+  res.json(datosPasajero(await buscarPasajero(req, pasajero.id)));
 }

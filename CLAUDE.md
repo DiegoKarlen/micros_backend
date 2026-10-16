@@ -40,7 +40,7 @@ API de la app de ubicación de micros escolares (Node 20+, Express 5, TypeScript
 
 ## Acceso y multiempresa
 
-Rutas: `POST /api/auth/login`, `/renovar`, `/logout`, `/logout-todas`, `/recuperar-contrasena`, `/restablecer-contrasena`; `GET /api/perfil`; `POST /api/invitaciones`, `GET /api/invitaciones/:token`, `POST /api/invitaciones/aceptar`; `GET /api/pasajeros`, `GET /api/viajes`.
+Rutas de sesión: `POST /api/auth/login`, `/renovar`, `/logout`, `/logout-todas`, `/recuperar-contrasena`, `/restablecer-contrasena`; `GET /api/perfil`; `GET /api/invitaciones/:token` y `POST /api/invitaciones/aceptar` (públicas).
 
 - **Sesión** (mismo esquema que MediGest, en `src/services/sesionService.ts`): token de acceso JWT de 15 minutos con `{ id, v }`, donde `v` es `usuario.token_version`; token de renovación aleatorio de 30 días, guardado solo como sha256 en `token_renovacion`, que rota en cada uso. Si un token ya rotado vuelve a aparecer después de 60 segundos (ventana para dos pestañas que renuevan a la vez) se toma como robado: se revocan todas las sesiones del usuario.
 - **Revocar todo** = incrementar `token_version` y revocar los tokens de renovación (`revocarTodasLasSesiones`). Lo hacen el logout de todas las sesiones y el restablecimiento de contraseña.
@@ -53,7 +53,7 @@ Rutas: `POST /api/auth/login`, `/renovar`, `/logout`, `/logout-todas`, `/recuper
   - `requireEmpresaScope`: resuelve la empresa activa desde el header `x-empresa-id`, o la única vigente si no viene el header (si tiene varias, `400 EMPRESA_REQUERIDA`). Una empresa sin membresía vigente es `403 EMPRESA_AJENA`. El admin del sistema puede entrar a cualquier empresa con el header.
   - `requireRol(...)`: alguno de esos roles en la empresa activa; el admin del sistema pasa siempre.
 - **Toda consulta de datos filtra por la empresa activa** (`req.empresaActiva.id`), nunca por un id que mande el cliente en el body o la query.
-- **Filtro de padre** (`src/services/visibilidadService.ts`): quien en la empresa activa es solo padre ve únicamente sus pasajeros (`padre_pasajero`) y los viajes en los que van. Empresa, conductor y admin ven toda la empresa.
+- **Visibilidad** (`src/services/visibilidadService.ts`): admin del sistema y rol empresa ven toda la empresa; el conductor, sus recorridos, los pasajeros asignados a ellos y sus viajes; el padre, sus pasajeros (`padre_pasajero`) y los viajes en los que van. Quien es conductor y padre en la misma empresa ve la suma.
 - **Membresía vigente** = `membresia.activa` y empresa con `estado = activa`. Una empresa suspendida o de baja corta solo esas membresías, al iniciar sesión y en cada request. Si no le queda ninguna y no es admin del sistema, no puede entrar (`403 SIN_EMPRESA_ACTIVA` en el login, `401 SIN_EMPRESA_ACTIVA` con la sesión abierta). `GET /api/perfil` lista solo las membresías vigentes.
 - **Invitaciones**: el admin del sistema y el rol empresa invitan cualquier rol; el conductor solo padres. Vencen a los 7 días y se usan una vez; en `invitacion.token` se guarda el sha256. Al aceptar, si el email ya tiene usuario se le suma la membresía (o se reactiva); si no, se crea el usuario con nombre, apellido y contraseña.
 - **Recuperación de contraseña**: siempre responde lo mismo, exista o no el email. Token de un solo uso que vence en 1 hora (sha256 en `recuperacion_contrasena`); un pedido nuevo anula los anteriores; máximo 3 pedidos por email cada 15 minutos. Al restablecer se cierran todas las sesiones.
@@ -62,6 +62,25 @@ Rutas: `POST /api/auth/login`, `/renovar`, `/logout`, `/logout-todas`, `/recuper
 - **Seguridad HTTP**: helmet; CORS abierto en desarrollo y limitado a `FRONTEND_URL` en producción; `JWT_SECRETO` obligatorio en producción.
 - **Validación**: cada ruta valida body y params con Zod (`validar`); los errores son `400 DATOS_INVALIDOS` con el detalle por campo.
 - **Tests de acceso** (`tests/bd/`): matriz de permisos por rol y ruta (`permisos.test.ts`, sumar cada ruta nueva ahí), aislamiento entre empresas, empresa suspendida, sesiones, invitaciones y recuperación.
+
+## Administración
+
+Todas las rutas validan con Zod y buscan siempre dentro de la empresa activa: un id de otra empresa responde 404 (nunca 403), y una referencia de otra empresa en el body (destino, camioneta, conductor, parada, padre) responde 400 o 404.
+
+- **Admin del sistema** (`/api/admin`, solo `es_admin_sistema`):
+  - `/empresas`: ABM; el alta crea la empresa e invita a su responsable (rol empresa); `/suspender`, `/reactivar`, `/baja`; `/responsables` reenvía la invitación. El CUIT se guarda como `30-71234567-8` y es único.
+  - `/franjas`: ABM de franjas de precio con vigencia. Dos franjas cuyas vigencias se cruzan no pueden cubrir la misma cantidad de pasajeros (`409 FRANJA_SUPERPUESTA`): para cambiar precios se le pone fin de vigencia a la franja actual y se crea la nueva. Una franja usada en un periodo no se borra.
+  - `/suscripciones?periodo=AAAA-MM`: por empresa, pasajeros activos al momento, franja vigente hoy y monto, más el registro del periodo si existe. `POST /suscripciones/:empresaId/:periodo/pagar` lo marca pagado; si no estaba registrado, lo registra con los pasajeros y la franja de ese momento.
+- **Empresa** (rol empresa; el admin del sistema entra con el header `x-empresa-id`):
+  - `/api/camionetas` y `/api/destinos`: ABM. Lo que ya se usó (en recorridos o viajes) no se borra: `409 EN_USO`, se desactiva.
+  - `/api/recorridos`: ABM. Al crearlo se agrega el destino como parada 1. Paradas en `/api/recorridos/:id/paradas` (alta al final, edición, `PUT /orden` con todas las paradas en el orden nuevo, borrado que renumera). No se borra una parada con pasajeros asignados ni un recorrido con viajes.
+  - `/api/pasajeros`: ABM; `DELETE` es baja lógica (`activo = false`, deja de contar para la suscripción y cierra sus asignaciones). Padres en `/:id/padres` (vínculo `padre_pasajero` con un usuario que tenga rol padre en la empresa) y recorridos en `/:id/recorridos` (asignación a una parada de ese recorrido).
+  - `/api/conductores` y `/api/padres`: listado y `PATCH /:usuarioId { activa }` de la membresía. El alta de conductores, padres y responsables es siempre por invitación (`POST /api/invitaciones`), que también se lista (`GET`, pendientes) y se cancela (`DELETE /:id`). Una invitación de padre puede llevar `pasajeroId` y `parentesco`: al aceptarla queda vinculado.
+  - `/api/suscripcion`: su suscripción al momento e historial de periodos.
+- **Conductor**: ve sus recorridos (`GET /api/recorridos`), da de alta pasajeros solo asignándolos a una parada de uno de sus recorridos, los asigna a sus recorridos, e invita padres solo con el `pasajeroId` de uno de sus pasajeros. Ve los padres de sus pasajeros.
+- **Geocodificación** (`src/services/geocodificacionService.ts`): API de Geocoding de Google con `GOOGLE_MAPS_API_KEY`. Sin clave (desarrollo y tests) devuelve null y no llama a Google. Destinos y paradas aceptan `lat`/`lng`; si no vienen se geocodifica la dirección, y si tampoco se puede, `400 UBICACION_REQUERIDA`. `GET /api/geocodificacion?direccion=` la usa la web para buscar.
+- Horas como `"HH:MM"`, fechas como `"AAAA-MM-DD"` y días de la semana como array `[1..7]` en la API; los esquemas comunes están en `src/utils/esquemas.ts`.
+- **Tests**: cada ruta nueva va en la matriz de `tests/bd/permisos.test.ts` y, si toca datos de la empresa, en `tests/bd/aislamientoAdministracion.test.ts`. `tests/bd/secuenciador.js` corre primero `semilla.test.ts` (que resetea la base), así el resto encuentra las franjas del seed.
 
 ## Estructura
 

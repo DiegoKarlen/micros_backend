@@ -1,79 +1,139 @@
 /**
  * Matriz de permisos por rol y ruta (estilo routes.permissions.test de MediGest).
  *
- * Cada caso pega contra la app real con un usuario de cada rol de la misma empresa.
- * Permitido = la request pasa los middlewares (2xx); prohibido = 403; sin token = 401.
+ * Cada caso pega contra la app real con un usuario de cada rol de la misma empresa,
+ * con ids que no existen y body vacío: así no se modifica nada.
+ * - Permitido: la request pasa los middlewares de acceso (no responde 401 ni 403;
+ *   después puede dar 400 por el body o 404 por el id).
+ * - Prohibido: 403. Sin token: 401.
+ * Cada ruta nueva se suma acá.
  */
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { crearApp } from '../../src/app';
 import { HEADER_EMPRESA } from '../../src/middleware/autenticacion';
-import { vaciarBandejaDeSalida } from '../../src/services/correoService';
 import { desconectarPrisma } from '../../src/utils/prisma';
-import { crearEmpresa, crearUsuario, sufijo, tokenDe } from './escenario';
+import { crearEmpresa, crearUsuario, tokenDe } from './escenario';
 
 const app = crearApp();
 
 type Rol = 'admin' | 'empresa' | 'conductor' | 'padre';
 const ROLES: Rol[] = ['admin', 'empresa', 'conductor', 'padre'];
 const TODOS = ROLES;
+const ADMIN: Rol[] = ['admin'];
 const GESTION: Rol[] = ['admin', 'empresa'];
-const INVITAN_PADRES: Rol[] = ['admin', 'empresa', 'conductor'];
+const GESTION_Y_CONDUCTOR: Rol[] = ['admin', 'empresa', 'conductor'];
 
-type Caso = { metodo: 'get' | 'post'; ruta: string; cuerpo?: () => object; permitidos: Rol[] };
+type Metodo = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
-const invitar = (rol: string) => () => ({ email: `invitado-${sufijo()}@test.local`, rol });
+const id = randomUUID();
+const otroId = randomUUID();
 
-const MATRIZ: Caso[] = [
-  { metodo: 'get', ruta: '/api/perfil', permitidos: TODOS },
-  { metodo: 'get', ruta: '/api/pasajeros', permitidos: TODOS },
-  { metodo: 'get', ruta: '/api/viajes', permitidos: TODOS },
-  { metodo: 'post', ruta: '/api/invitaciones', cuerpo: invitar('padre'), permitidos: INVITAN_PADRES },
-  { metodo: 'post', ruta: '/api/invitaciones', cuerpo: invitar('conductor'), permitidos: GESTION },
-  { metodo: 'post', ruta: '/api/invitaciones', cuerpo: invitar('empresa'), permitidos: GESTION },
+// [método, ruta, roles que pasan]
+const MATRIZ: [Metodo, string, Rol[]][] = [
+  ['get', '/api/perfil', TODOS],
+
+  ['get', '/api/admin/empresas', ADMIN],
+  ['post', '/api/admin/empresas', ADMIN],
+  ['get', `/api/admin/empresas/${id}`, ADMIN],
+  ['put', `/api/admin/empresas/${id}`, ADMIN],
+  ['post', `/api/admin/empresas/${id}/suspender`, ADMIN],
+  ['post', `/api/admin/empresas/${id}/reactivar`, ADMIN],
+  ['post', `/api/admin/empresas/${id}/baja`, ADMIN],
+  ['post', `/api/admin/empresas/${id}/responsables`, ADMIN],
+  ['get', '/api/admin/franjas', ADMIN],
+  ['post', '/api/admin/franjas', ADMIN],
+  ['put', `/api/admin/franjas/${id}`, ADMIN],
+  ['delete', `/api/admin/franjas/${id}`, ADMIN],
+  ['get', '/api/admin/suscripciones', ADMIN],
+  ['post', `/api/admin/suscripciones/${id}/2026-10/pagar`, ADMIN],
+
+  ['get', '/api/suscripcion', GESTION],
+
+  ['get', '/api/camionetas', GESTION],
+  ['get', `/api/camionetas/${id}`, GESTION],
+  ['post', '/api/camionetas', GESTION],
+  ['put', `/api/camionetas/${id}`, GESTION],
+  ['delete', `/api/camionetas/${id}`, GESTION],
+
+  ['get', '/api/destinos', GESTION],
+  ['get', `/api/destinos/${id}`, GESTION],
+  ['post', '/api/destinos', GESTION],
+  ['put', `/api/destinos/${id}`, GESTION],
+  ['delete', `/api/destinos/${id}`, GESTION],
+
+  ['get', '/api/geocodificacion?direccion=Av%20Rivadavia%205000', GESTION_Y_CONDUCTOR],
+
+  ['get', '/api/conductores', GESTION],
+  ['patch', `/api/conductores/${id}`, GESTION],
+  ['get', '/api/padres', GESTION_Y_CONDUCTOR],
+  ['patch', `/api/padres/${id}`, GESTION],
+
+  ['get', '/api/invitaciones', GESTION_Y_CONDUCTOR],
+  ['post', '/api/invitaciones', GESTION_Y_CONDUCTOR],
+  ['delete', `/api/invitaciones/${id}`, GESTION_Y_CONDUCTOR],
+
+  ['get', '/api/recorridos', GESTION_Y_CONDUCTOR],
+  ['get', `/api/recorridos/${id}`, GESTION_Y_CONDUCTOR],
+  ['post', '/api/recorridos', GESTION],
+  ['put', `/api/recorridos/${id}`, GESTION],
+  ['delete', `/api/recorridos/${id}`, GESTION],
+  ['post', `/api/recorridos/${id}/paradas`, GESTION],
+  ['put', `/api/recorridos/${id}/paradas/orden`, GESTION],
+  ['put', `/api/recorridos/${id}/paradas/${otroId}`, GESTION],
+  ['delete', `/api/recorridos/${id}/paradas/${otroId}`, GESTION],
+
+  ['get', '/api/pasajeros', TODOS],
+  ['get', `/api/pasajeros/${id}`, TODOS],
+  ['post', '/api/pasajeros', GESTION_Y_CONDUCTOR],
+  ['put', `/api/pasajeros/${id}`, GESTION],
+  ['delete', `/api/pasajeros/${id}`, GESTION],
+  ['post', `/api/pasajeros/${id}/padres`, GESTION],
+  ['delete', `/api/pasajeros/${id}/padres/${otroId}`, GESTION],
+  ['post', `/api/pasajeros/${id}/recorridos`, GESTION_Y_CONDUCTOR],
+  ['put', `/api/pasajeros/${id}/recorridos/${otroId}`, GESTION],
+  ['delete', `/api/pasajeros/${id}/recorridos/${otroId}`, GESTION],
+
+  ['get', '/api/viajes', TODOS],
 ];
 
 const usuarios = {} as Record<Rol, { id: string; tokenVersion: number }>;
 let empresaId: string;
 
 beforeAll(async () => {
-  const empresa = await crearEmpresa('Permisos');
-  empresaId = empresa.id;
+  empresaId = (await crearEmpresa('Permisos')).id;
   usuarios.admin = await crearUsuario('admin', [], { esAdminSistema: true });
   usuarios.empresa = await crearUsuario('empresa', [{ empresaId, rol: 'empresa' }]);
   usuarios.conductor = await crearUsuario('conductor', [{ empresaId, rol: 'conductor' }]);
   usuarios.padre = await crearUsuario('padre', [{ empresaId, rol: 'padre' }]);
 });
 
-afterAll(async () => {
-  vaciarBandejaDeSalida();
-  await desconectarPrisma();
-});
+afterAll(desconectarPrisma);
 
-const enviar = (caso: Caso, autorizacion?: string) => {
-  let req = request(app)[caso.metodo](caso.ruta).set(HEADER_EMPRESA, empresaId);
-  if (autorizacion) req = req.set('Authorization', autorizacion);
-  return caso.cuerpo ? req.send(caso.cuerpo()) : req;
+const enviar = (metodo: Metodo, ruta: string, autorizacion?: string) => {
+  const req = request(app)[metodo](ruta).set(HEADER_EMPRESA, empresaId);
+  return autorizacion ? req.set('Authorization', autorizacion) : req;
 };
 
-const etiqueta = (caso: Caso) => `${caso.metodo.toUpperCase()} ${caso.ruta}${caso.cuerpo ? ` (rol ${String((caso.cuerpo() as { rol: string }).rol)})` : ''}`;
-
 describe('matriz de permisos por rol', () => {
-  const casos = MATRIZ.flatMap((caso) => ROLES.map((rol) => [etiqueta(caso), rol, caso.permitidos.includes(rol), caso] as const));
+  const casos = MATRIZ.flatMap(([metodo, ruta, permitidos]) =>
+    ROLES.map((rol) => [metodo.toUpperCase(), ruta, rol, permitidos.includes(rol)] as const),
+  );
 
-  test.each(casos)('%s como %s → permitido: %s', async (_etiqueta, rol, permitido, caso) => {
-    const respuesta = await enviar(caso, tokenDe(usuarios[rol]));
+  test.each(casos)('%s %s como %s → pasa: %s', async (metodo, ruta, rol, permitido) => {
+    const respuesta = await enviar(metodo.toLowerCase() as Metodo, ruta, tokenDe(usuarios[rol])).send({});
 
     if (permitido) {
-      expect(respuesta.status).toBeGreaterThanOrEqual(200);
-      expect(respuesta.status).toBeLessThan(300);
+      expect([401, 403]).not.toContain(respuesta.status);
+      expect(respuesta.status).toBeLessThan(500);
     } else {
       expect(respuesta.status).toBe(403);
     }
   });
 
   test('sin token ninguna ruta protegida responde', async () => {
-    for (const caso of [...MATRIZ, { metodo: 'post', ruta: '/api/auth/logout-todas', permitidos: [] } as Caso]) {
-      const respuesta = await enviar(caso);
+    for (const [metodo, ruta] of [...MATRIZ, ['post', '/api/auth/logout-todas'] as const]) {
+      const respuesta = await enviar(metodo as Metodo, ruta);
       expect(respuesta.status).toBe(401);
     }
   });
