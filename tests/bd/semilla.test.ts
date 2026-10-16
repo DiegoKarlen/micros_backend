@@ -74,10 +74,10 @@ describe('base de datos desde cero + seed', () => {
     expect(mensajes.map((m) => m.texto)).toEqual(MENSAJES_RAPIDOS_GENERALES);
   });
 
-  it('tiene las 23 tablas del esquema', async () => {
+  it('tiene las 25 tablas del esquema', async () => {
     const tablas = await prisma.$queryRawUnsafe<{ total: bigint }[]>(
       "SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> '_prisma_migrations'",
     );
-    expect(Number(tablas[0].total)).toBe(23);
+    expect(Number(tablas[0].total)).toBe(25);
   });
 });
