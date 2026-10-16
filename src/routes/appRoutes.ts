@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { misHijos, recorridosDelDia } from '../controllers/appController';
+import { misHijos, recorridosDelDia, viajesEnCursoDelPadre } from '../controllers/appController';
 import { borrarDispositivo, esquemaBorrarDispositivo, esquemaRegistrarDispositivo, registrarDispositivo } from '../controllers/dispositivosController';
 import { accesoEmpresa, requireAuth } from '../middleware/autenticacion';
 import { validar } from '../middleware/validar';
@@ -12,3 +12,4 @@ rutasDispositivos.delete('/', requireAuth, validar({ body: esquemaBorrarDisposit
 export const rutasApp = Router();
 rutasApp.get('/mis-hijos', accesoEmpresa('padre'), misHijos);
 rutasApp.get('/recorridos-del-dia', accesoEmpresa('conductor'), recorridosDelDia);
+rutasApp.get('/viajes-en-curso', accesoEmpresa('padre'), viajesEnCursoDelPadre);

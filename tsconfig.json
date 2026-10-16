@@ -13,5 +13,5 @@
     "sourceMap": true,
     "types": ["node", "jest"]
   },
-  "include": ["src", "tests", "e2e", "prisma", "prisma.config.ts"]
+  "include": ["src", "scripts", "tests", "e2e", "prisma", "prisma.config.ts"]
 }

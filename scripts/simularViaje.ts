@@ -1,0 +1,174 @@
+/**
+ * Simula un viaje en vivo contra la API, como lo haría la app del conductor: entra con el
+ * conductor, inicia el viaje de un recorrido del día (o sigue el que ya está en curso), recorre
+ * las paradas en orden mandando un lote de posiciones cada pocos segundos, marca a los chicos
+ * en su parada, avisa la llegada al destino y termina el viaje.
+ *
+ *   npm run simular -- [opciones]
+ *
+ *   --recorrido=<nombre o id>  por defecto, el primero del día ("Ida escuela" del seed)
+ *   --url=http://localhost:3000
+ *   --email=conductor@ejemplo.local  --contrasena=Micros2026!
+ *   --intervalo=5              segundos entre lotes (la app manda cada 5–10 s)
+ *   --velocidad=40             km/h
+ *   --sin-marcar               no marca a los pasajeros
+ *   --sin-terminar             deja el viaje en curso al llegar
+ *
+ * Los recorridos del seed van de lunes a viernes: un fin de semana no hay recorridos del día.
+ */
+
+type Parada = { id: string; orden: number; tipo: string; direccion: string; lat: number; lng: number; pasajeros: { id: string; nombre: string; ausente: boolean }[] };
+type Recorrido = { id: string; nombre: string; paradas: Parada[]; viaje: { id: string; estado: string } | null };
+type Punto = { lat: number; lng: number };
+
+const argumentos = Object.fromEntries(
+  process.argv.slice(2).map((arg) => {
+    const [clave, ...valor] = arg.replace(/^--/, '').split('=');
+    return [clave, valor.length ? valor.join('=') : 'si'];
+  }),
+);
+
+const URL_API = argumentos.url ?? process.env.URL_API ?? 'http://localhost:3000';
+const EMAIL = argumentos.email ?? 'conductor@ejemplo.local';
+const CONTRASENA = argumentos.contrasena ?? process.env.CONTRASENA_SEMILLA ?? 'Micros2026!';
+const INTERVALO_S = Number(argumentos.intervalo ?? 5);
+const VELOCIDAD_KMH = Number(argumentos.velocidad ?? 40);
+const PASO_S = 1; // un punto por segundo, como el GPS del celular
+const ESPERA_EN_PARADA_S = 10;
+
+let token = '';
+const esperar = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
+const hora = () => new Date().toLocaleTimeString('es-AR', { hour12: false });
+
+async function entrar() {
+  const respuesta = await fetch(`${URL_API}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: EMAIL, contrasena: CONTRASENA }),
+  });
+  if (!respuesta.ok) throw new Error(`No pude entrar como ${EMAIL}: ${respuesta.status} ${await respuesta.text()}`);
+  token = (await respuesta.json()).tokenAcceso;
+}
+
+// Llamada a la API; si el token venció (dura 15 minutos) vuelve a entrar y reintenta
+async function api<T>(metodo: string, ruta: string, cuerpo?: object, reintento = true): Promise<T> {
+  const respuesta = await fetch(`${URL_API}${ruta}`, {
+    method: metodo,
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+  });
+  if (respuesta.status === 401 && reintento) {
+    await entrar();
+    return api(metodo, ruta, cuerpo, false);
+  }
+  const texto = await respuesta.text();
+  if (!respuesta.ok) throw new Error(`${metodo} ${ruta}: ${respuesta.status} ${texto}`);
+  return (texto ? JSON.parse(texto) : undefined) as T;
+}
+
+// Distancia en metros entre dos puntos (haversine)
+function distancia(a: Punto, b: Punto) {
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+function rumbo(a: Punto, b: Punto) {
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const y = Math.sin(rad(b.lng - a.lng)) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lng - a.lng));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+async function principal() {
+  await entrar();
+  const { fecha, recorridos } = await api<{ fecha: string; recorridos: Recorrido[] }>('GET', '/api/app/recorridos-del-dia');
+  if (!recorridos.length) {
+    throw new Error(`${EMAIL} no tiene recorridos el ${fecha} (los del seed van de lunes a viernes).`);
+  }
+  const buscado = argumentos.recorrido;
+  const recorrido = buscado
+    ? recorridos.find((r) => r.id === buscado || r.nombre.toLowerCase().includes(buscado.toLowerCase()))
+    : recorridos[0];
+  if (!recorrido) throw new Error(`No encontré el recorrido "${buscado}". Del día: ${recorridos.map((r) => r.nombre).join(', ')}`);
+
+  let viajeId = recorrido.viaje?.estado === 'en_curso' ? recorrido.viaje.id : '';
+  if (viajeId) {
+    console.log(`[${hora()}] Sigo el viaje en curso de "${recorrido.nombre}" (${viajeId})`);
+  } else {
+    viajeId = (await api<{ id: string }>('POST', '/api/viajes', { recorridoId: recorrido.id })).id;
+    console.log(`[${hora()}] Viaje iniciado en "${recorrido.nombre}" (${viajeId})`);
+  }
+
+  const paradas = [...recorrido.paradas].sort((a, b) => a.orden - b.orden);
+  // Ida: los chicos suben en su casa y bajan en el destino; vuelta: al revés
+  const esIda = paradas[0]?.tipo === 'casa';
+  const metrosPorPaso = (VELOCIDAD_KMH / 3.6) * PASO_S;
+  let lote: { lat: number; lng: number; velocidad: number; rumbo: number; registradaEn: string }[] = [];
+  let ultimoEnvio = Date.now();
+
+  const enviarLote = async () => {
+    if (!lote.length) return;
+    await api('POST', `/api/viajes/${viajeId}/ubicaciones`, { puntos: lote });
+    const ultimo = lote[lote.length - 1];
+    console.log(`[${hora()}] ${lote.length} posiciones (última ${ultimo.lat.toFixed(5)}, ${ultimo.lng.toFixed(5)})`);
+    lote = [];
+    ultimoEnvio = Date.now();
+  };
+
+  const registrar = async (punto: Punto, velocidad: number, direccion: number) => {
+    lote.push({ ...punto, velocidad, rumbo: Math.round(direccion), registradaEn: new Date().toISOString() });
+    if (Date.now() - ultimoEnvio >= INTERVALO_S * 1000) await enviarLote();
+    await esperar(PASO_S * 1000);
+  };
+
+  const marcar = async (parada: Parada, estado: 'subio' | 'bajo') => {
+    if (argumentos['sin-marcar']) return;
+    for (const pasajero of parada.pasajeros.filter((p) => !p.ausente)) {
+      await api('PUT', `/api/viajes/${viajeId}/pasajeros/${pasajero.id}`, { estado });
+      console.log(`[${hora()}] ${pasajero.nombre}: ${estado === 'subio' ? 'subió' : 'bajó'}`);
+    }
+  };
+
+  for (let i = 0; i < paradas.length; i += 1) {
+    const parada = paradas[i];
+    console.log(`[${hora()}] Parada ${parada.orden} (${parada.tipo}): ${parada.direccion}`);
+    // En la parada: un rato quieto mientras sube (ida) o baja (vuelta) cada chico
+    for (let s = 0; s < ESPERA_EN_PARADA_S; s += PASO_S) await registrar(parada, 0, 0);
+    if (parada.tipo === 'casa') await marcar(parada, esIda ? 'subio' : 'bajo');
+    else if (!esIda) for (const casa of paradas.filter((p) => p.tipo === 'casa')) await marcar(casa, 'subio');
+
+    const siguiente = paradas[i + 1];
+    if (!siguiente) break;
+    const total = distancia(parada, siguiente);
+    const direccion = rumbo(parada, siguiente);
+    const pasos = Math.max(1, Math.ceil(total / metrosPorPaso));
+    for (let paso = 1; paso <= pasos; paso += 1) {
+      const t = paso / pasos;
+      await registrar(
+        { lat: parada.lat + (siguiente.lat - parada.lat) * t, lng: parada.lng + (siguiente.lng - parada.lng) * t },
+        VELOCIDAD_KMH,
+        direccion,
+      );
+    }
+  }
+  await enviarLote();
+
+  await api('POST', `/api/viajes/${viajeId}/llegada`);
+  console.log(`[${hora()}] Llegada a destino`);
+  // Ida: bajan todos en la escuela
+  if (esIda) for (const parada of paradas.filter((p) => p.tipo === 'casa')) await marcar(parada, 'bajo');
+  if (argumentos['sin-terminar']) {
+    console.log(`[${hora()}] Listo. El viaje sigue en curso (--sin-terminar).`);
+    return;
+  }
+  await api('POST', `/api/viajes/${viajeId}/terminar`);
+  console.log(`[${hora()}] Viaje terminado`);
+}
+
+principal().catch((error: Error) => {
+  console.error(error.message);
+  process.exit(1);
+});

@@ -4,6 +4,7 @@ import { diasATexto, horaATexto } from '../utils/esquemas';
 import { noAutenticado } from '../utils/errores';
 import { diaIso, hoyEnZona } from '../utils/fechas';
 import { obtenerPrisma } from '../utils/prisma';
+import { detalleViaje, incluirViaje } from '../services/viajesService';
 
 /**
  * Vistas para la app del celular. Cada una devuelve solo lo que ese rol tiene que ver:
@@ -96,6 +97,8 @@ export async function recorridosDelDia(req: Request, res: Response) {
     include: {
       destino: { select: { nombre: true, direccion: true } },
       camioneta: { select: { patente: true, capacidad: true } },
+      // El viaje de ese día: el que está en curso o el último que se hizo
+      viajes: { where: { fecha: fechaDb }, orderBy: { iniciadoEn: 'desc' }, select: { id: true, estado: true, iniciadoEn: true } },
       paradas: {
         orderBy: { orden: 'asc' },
         include: {
@@ -127,6 +130,7 @@ export async function recorridosDelDia(req: Request, res: Response) {
       horaAproximada: horaATexto(recorrido.horaAproximada),
       destino: recorrido.destino,
       camioneta: recorrido.camioneta,
+      viaje: recorrido.viajes.find((v) => v.estado === 'en_curso') ?? recorrido.viajes[0] ?? null,
       cantidadPasajeros: recorrido.paradas.reduce((total, p) => total + p.pasajeros.length, 0),
       paradas: recorrido.paradas.map((parada) => ({
         id: parada.id,
@@ -147,4 +151,22 @@ export async function recorridosDelDia(req: Request, res: Response) {
       })),
     })),
   });
+}
+
+/**
+ * Padre: los viajes en curso en los que va alguno de sus hijos, con el recorrido completo
+ * (paradas sin dirección, la suya marcada), sus hijos y la posición actual.
+ */
+export async function viajesEnCursoDelPadre(req: Request, res: Response) {
+  const { usuario, empresa } = contexto(req);
+  const viajes = await obtenerPrisma().viaje.findMany({
+    where: {
+      estado: 'en_curso',
+      recorrido: { empresaId: empresa.id },
+      pasajeros: { some: { pasajero: { activo: true, padres: { some: { padreId: usuario.id } } } } },
+    },
+    include: incluirViaje,
+    orderBy: { iniciadoEn: 'asc' },
+  });
+  res.json(await Promise.all(viajes.map((viaje) => detalleViaje(viaje, 'padre', usuario.id))));
 }

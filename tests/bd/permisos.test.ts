@@ -95,12 +95,26 @@ const MATRIZ: [Metodo, string, Rol[]][] = [
   ['delete', `/api/pasajeros/${id}/recorridos/${otroId}`, GESTION],
 
   ['get', '/api/viajes', TODOS],
+  ['get', '/api/viajes/en-curso', GESTION],
+  ['post', '/api/viajes', ['admin', 'conductor']],
+  ['get', `/api/viajes/${id}`, TODOS],
+  ['post', `/api/viajes/${id}/llegada`, ['admin', 'conductor']],
+  ['post', `/api/viajes/${id}/terminar`, ['admin', 'conductor']],
+  ['post', `/api/viajes/${id}/cancelar`, ['admin', 'conductor']],
+  ['put', `/api/viajes/${id}/pasajeros/${otroId}`, ['admin', 'conductor']],
+  ['post', `/api/viajes/${id}/ubicaciones`, ['admin', 'conductor']],
+  ['get', '/api/admin/viajes-en-curso', ADMIN],
+
+  ['get', '/api/ausencias', ['admin', 'padre']],
+  ['post', '/api/ausencias', ['admin', 'padre']],
+  ['delete', `/api/ausencias/${id}`, ['admin', 'padre']],
 
   // App del celular
   ['post', '/api/dispositivos', TODOS],
   ['delete', '/api/dispositivos', TODOS],
   ['get', '/api/app/mis-hijos', ['admin', 'padre']],
   ['get', '/api/app/recorridos-del-dia', ['admin', 'conductor']],
+  ['get', '/api/app/viajes-en-curso', ['admin', 'padre']],
 ];
 
 const usuarios = {} as Record<Rol, { id: string; tokenVersion: number }>;
