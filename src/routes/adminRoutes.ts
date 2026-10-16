@@ -17,6 +17,7 @@ import {
   listarSuscripciones,
   marcarPagado,
 } from '../controllers/suscripcionesController';
+import { listarViajesEnCursoTodas } from '../controllers/viajesController';
 import { requireAdminSistema, requireAuth } from '../middleware/autenticacion';
 import { validar } from '../middleware/validar';
 import { esquemaParamsId } from '../utils/esquemas';
@@ -47,3 +48,4 @@ rutasAdmin.post(
   validar({ params: esquemaParamsPeriodo, body: esquemaPagar }),
   marcarPagado,
 );
+rutasAdmin.get('/viajes-en-curso', listarViajesEnCursoTodas);

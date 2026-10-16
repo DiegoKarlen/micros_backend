@@ -87,12 +87,27 @@ Todas las rutas validan con Zod y buscan siempre dentro de la empresa activa: un
 - `POST /api/dispositivos { plataforma, tokenPush }`: registra el token de push del celular (tabla `dispositivo`). El token es único: si otro usuario lo tenía (cerró sesión y entró otro en el mismo celular), pasa al usuario actual. `DELETE /api/dispositivos { tokenPush }` lo borra, solo si es del usuario (la app lo llama al cerrar sesión).
 - `GET /api/app/mis-hijos` (padre): sus hijos activos en la empresa activa, cada uno con sus recorridos activos y **solo su parada** (dirección, orden, hora y coordenadas), destino, conductor y camioneta. Nunca manda las paradas ni los datos de otros chicos.
 - `GET /api/app/recorridos-del-dia?fecha=AAAA-MM-DD` (conductor): sus recorridos activos que se hacen ese día (por defecto hoy en `ZONA_HORARIA`, Argentina), con las paradas en orden y los pasajeros de cada una (con sus padres y si están ausentes ese día).
+- `recorridos-del-dia` trae además `viaje` (el en curso de ese día o el último), así la app sabe si mostrar "Iniciar viaje" o "Seguir viaje".
 - "Hoy" sale de `src/utils/fechas.ts` (`hoyEnZona`): con el servidor en UTC, a las 22 h de Argentina ya sería mañana.
+
+## Viaje en vivo
+
+- **Conductor** (`/api/viajes`, rol conductor; siempre su viaje y de la empresa activa, si no 404):
+  - `POST /` `{ recorridoId }`: inicia el viaje de hoy de un recorrido suyo, activo y que se hace hoy (`409 RECORRIDO_NO_ES_HOY`). Copia conductor y camioneta y arma `viaje_pasajero` con los pasajeros activos en su parada, con `no_viaja` los que tienen ausencia ese día. Como mucho un viaje en curso por recorrido (`409 VIAJE_EN_CURSO`; bloquea la fila del recorrido para que dos pedidos a la vez no creen dos).
+  - `POST /:id/llegada` (una vez; el viaje sigue en curso), `/terminar` y `/cancelar`. Un viaje cerrado responde `409 VIAJE_TERMINADO`.
+  - `PUT /:id/pasajeros/:pasajeroId { estado: subio | no_estaba | bajo }`, con `marcado_en`.
+  - `POST /:id/ubicaciones { puntos: [{ lat, lng, velocidad?, rumbo?, registradaEn }] }` (1 a 500): se guardan en `ubicacion`; la más nueva queda en memoria y sale por Socket.IO. Un viaje finalizado acepta los puntos atrasados de la cola de la app (no los reenvía); uno cancelado, no.
+- **Ver** (`src/services/viajesService.ts`): `GET /api/viajes/:id` es completo para la empresa y el conductor; un padre lo ve solo si va un hijo suyo, con las paradas **sin dirección** (orden, coordenadas y `propia`) y solo sus hijos. Trae `posicion` (de memoria o, si el servidor se reinició, la última guardada).
+  - `GET /api/viajes/en-curso` (empresa) y `GET /api/admin/viajes-en-curso` (admin, todas las empresas): resumen con pasajeros por estado y posición.
+  - `GET /api/app/viajes-en-curso` (padre): los viajes en curso de sus hijos, con la vista de padre.
+- **Ausencias** (`/api/ausencias`, rol padre, solo sus hijos): `POST { pasajeroId, fecha, recorridoId?, motivo? }` desde hoy, para un recorrido del chico o para todos (`recorridoId` null); no se duplica (`409 AUSENCIA_EXISTENTE`). Si el viaje ya está en curso, el chico pendiente pasa a `no_viaja`. `GET` lista las de hoy en adelante; `DELETE /:id` solo si todavía no empezó un viaje de ese día en el que va (`409 VIAJE_INICIADO`).
+- **Socket.IO** (`src/tiempoReal/`): se conecta con `auth: { token }` (el token de acceso; sin token válido, error `NO_AUTENTICADO`). Eventos con callback `{ ok, error?, posicion? }`: `unirse { viajeId }` (quien puede ver el viaje), `unirseEmpresa { empresaId }` (rol empresa de esa empresa o admin; el admin sin `empresaId` entra a la de todas) y `salir { viajeId }`. El servidor emite `posicion { viajeId, lat, lng, velocidad, rumbo, registradaEn }` y `viaje { viajeId, ...cambio }` (estado, llegada o pasajero marcado; el cliente vuelve a pedir el detalle) a la sala del viaje, a la de su empresa y a la del admin.
+- **Simulación**: `npm run simular -- [--recorrido=Ida] [--velocidad=40] [--intervalo=5] [--sin-terminar]` entra como `conductor@ejemplo.local` e inicia (o sigue) un viaje del día, recorriendo sus paradas por la API (`scripts/simularViaje.ts`). Los recorridos del seed van de lunes a viernes.
 
 ## Estructura
 
 - `src/app.ts` arma la app de Express (sin levantar el servidor, para poder testearla).
-- `src/index.ts` levanta HTTP + Socket.IO.
+- `src/servidor.ts` arma HTTP + Socket.IO (los tests lo levantan en un puerto libre) y `src/index.ts` lo pone a escuchar.
 - `src/controllers`, `src/routes`, `src/middleware`, `src/services`, `src/utils`.
 - `prisma/`: esquema, migraciones y seed.
 - `tests/` con Jest + Supertest; `tests/bd/` necesita MySQL y corre aparte con `npm run test:bd`; `e2e/` para pruebas de punta a punta.
