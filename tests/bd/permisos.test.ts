@@ -95,6 +95,12 @@ const MATRIZ: [Metodo, string, Rol[]][] = [
   ['delete', `/api/pasajeros/${id}/recorridos/${otroId}`, GESTION],
 
   ['get', '/api/viajes', TODOS],
+
+  // App del celular
+  ['post', '/api/dispositivos', TODOS],
+  ['delete', '/api/dispositivos', TODOS],
+  ['get', '/api/app/mis-hijos', ['admin', 'padre']],
+  ['get', '/api/app/recorridos-del-dia', ['admin', 'conductor']],
 ];
 
 const usuarios = {} as Record<Rol, { id: string; tokenVersion: number }>;

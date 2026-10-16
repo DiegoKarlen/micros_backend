@@ -82,6 +82,13 @@ Todas las rutas validan con Zod y buscan siempre dentro de la empresa activa: un
 - Horas como `"HH:MM"`, fechas como `"AAAA-MM-DD"` y días de la semana como array `[1..7]` en la API; los esquemas comunes están en `src/utils/esquemas.ts`.
 - **Tests**: cada ruta nueva va en la matriz de `tests/bd/permisos.test.ts` y, si toca datos de la empresa, en `tests/bd/aislamientoAdministracion.test.ts`. `tests/bd/secuenciador.js` corre primero `semilla.test.ts` (que resetea la base), así el resto encuentra las franjas del seed.
 
+## App del celular
+
+- `POST /api/dispositivos { plataforma, tokenPush }`: registra el token de push del celular (tabla `dispositivo`). El token es único: si otro usuario lo tenía (cerró sesión y entró otro en el mismo celular), pasa al usuario actual. `DELETE /api/dispositivos { tokenPush }` lo borra, solo si es del usuario (la app lo llama al cerrar sesión).
+- `GET /api/app/mis-hijos` (padre): sus hijos activos en la empresa activa, cada uno con sus recorridos activos y **solo su parada** (dirección, orden, hora y coordenadas), destino, conductor y camioneta. Nunca manda las paradas ni los datos de otros chicos.
+- `GET /api/app/recorridos-del-dia?fecha=AAAA-MM-DD` (conductor): sus recorridos activos que se hacen ese día (por defecto hoy en `ZONA_HORARIA`, Argentina), con las paradas en orden y los pasajeros de cada una (con sus padres y si están ausentes ese día).
+- "Hoy" sale de `src/utils/fechas.ts` (`hoyEnZona`): con el servidor en UTC, a las 22 h de Argentina ya sería mañana.
+
 ## Estructura
 
 - `src/app.ts` arma la app de Express (sin levantar el servidor, para poder testearla).
