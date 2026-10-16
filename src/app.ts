@@ -1,12 +1,42 @@
+import cors from 'cors';
 import express from 'express';
-import { rutasSalud } from './routes/saludRoutes';
+import helmet from 'helmet';
+import { contextoSolicitud } from './middleware/contextoSolicitud';
 import { manejadorErrores } from './middleware/manejadorErrores';
+import { rutasAuth } from './routes/authRoutes';
+import { rutasInvitaciones } from './routes/invitacionesRoutes';
+import { rutasPasajeros } from './routes/pasajerosRoutes';
+import { rutasPerfil } from './routes/perfilRoutes';
+import { rutasSalud } from './routes/saludRoutes';
+import { rutasViajes } from './routes/viajesRoutes';
+import { configuracion, esProduccion } from './utils/configuracion';
+import { ErrorHttp } from './utils/errores';
 
 export function crearApp() {
   const app = express();
 
-  app.use(express.json());
+  // Cabeceras de seguridad estándar; la API solo devuelve JSON, la CSP no aporta.
+  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(contextoSolicitud);
+  // En desarrollo se acepta cualquier origen; en producción, solo el frontend.
+  app.use(
+    cors({
+      origin: esProduccion ? configuracion.FRONTEND_URL : true,
+      exposedHeaders: ['x-request-id'],
+    }),
+  );
+  app.use(express.json({ limit: '100kb' }));
+
   app.use('/health', rutasSalud);
+  app.use('/api/auth', rutasAuth);
+  app.use('/api/perfil', rutasPerfil);
+  app.use('/api/invitaciones', rutasInvitaciones);
+  app.use('/api/pasajeros', rutasPasajeros);
+  app.use('/api/viajes', rutasViajes);
+
+  app.use(() => {
+    throw new ErrorHttp(404, 'Ruta inexistente', 'RUTA_INEXISTENTE');
+  });
   app.use(manejadorErrores);
 
   return app;

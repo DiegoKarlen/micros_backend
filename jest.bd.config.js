@@ -5,5 +5,7 @@ module.exports = {
   ...base,
   roots: ['<rootDir>/tests/bd'],
   testPathIgnorePatterns: ['/node_modules/'],
+  globalSetup: '<rootDir>/tests/bd/prepararBase.ts',
+  setupFiles: ['<rootDir>/tests/bd/entorno.ts'],
   testTimeout: 180000,
 };
