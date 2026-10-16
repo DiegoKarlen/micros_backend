@@ -81,3 +81,13 @@ export function requireRol(...roles: RolMembresia[]) {
   };
 }
 
+
+// Solo el admin del sistema. Va después de requireAuth.
+export function requireAdminSistema(req: Request, _res: Response, next: NextFunction) {
+  if (!req.usuario) throw noAutenticado();
+  if (!req.usuario.esAdminSistema) throw sinPermiso();
+  next();
+}
+
+// Cadena habitual de una ruta de empresa: sesión, empresa activa y alguno de los roles.
+export const accesoEmpresa = (...roles: RolMembresia[]) => [requireAuth, requireEmpresaScope, requireRol(...roles)];

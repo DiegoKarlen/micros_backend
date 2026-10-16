@@ -7,5 +7,6 @@ module.exports = {
   testPathIgnorePatterns: ['/node_modules/'],
   globalSetup: '<rootDir>/tests/bd/prepararBase.ts',
   setupFiles: ['<rootDir>/tests/bd/entorno.ts'],
+  testSequencer: '<rootDir>/tests/bd/secuenciador.js',
   testTimeout: 180000,
 };

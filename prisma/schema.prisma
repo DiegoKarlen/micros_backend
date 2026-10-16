@@ -160,14 +160,19 @@ model Invitacion {
   // sha256 del token que viaja en el email; el token en claro no se guarda
   token         String       @unique @db.VarChar(100)
   invitadoPorId String       @map("invitado_por") @db.Char(36)
+  // Solo para rol padre: al aceptar se vincula con este pasajero (padre_pasajero)
+  pasajeroId    String?      @map("pasajero_id") @db.Char(36)
+  parentesco    String?      @db.VarChar(50)
   venceEn       DateTime     @map("vence_en")
   aceptadaEn    DateTime?    @map("aceptada_en")
   creadaEn      DateTime     @default(now()) @map("creada_en")
 
-  empresa     Empresa @relation(fields: [empresaId], references: [id])
-  invitadoPor Usuario @relation(fields: [invitadoPorId], references: [id])
+  empresa     Empresa   @relation(fields: [empresaId], references: [id])
+  invitadoPor Usuario   @relation(fields: [invitadoPorId], references: [id])
+  pasajero    Pasajero? @relation(fields: [pasajeroId], references: [id], onDelete: SetNull)
 
   @@index([empresaId])
+  @@index([pasajeroId])
   @@map("invitacion")
 }
 
@@ -365,6 +370,7 @@ model Pasajero {
   viajes         ViajePasajero[]
   ausencias      Ausencia[]
   notificaciones Notificacion[]
+  invitaciones   Invitacion[]
 
   @@index([empresaId])
   @@map("pasajero")

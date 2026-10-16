@@ -16,6 +16,8 @@ const esquemaEntorno = z
     SMTP_SEGURO: z.enum(['true', 'false']).default('false'),
     SMTP_USUARIO: z.string().optional(),
     SMTP_CLAVE: z.string().optional(),
+    // Geocodificación de direcciones; sin clave las coordenadas se cargan a mano
+    GOOGLE_MAPS_API_KEY: z.string().optional(),
     CORREO_REMITENTE: z.string().default('Micros escolares <no-responder@micros.local>'),
   })
   .superRefine((entorno, ctx) => {

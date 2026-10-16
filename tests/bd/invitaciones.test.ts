@@ -5,7 +5,7 @@ import { correosEnviados, vaciarBandejaDeSalida } from '../../src/services/corre
 import { reiniciarIntentos } from '../../src/utils/intentosAcceso';
 import { desconectarPrisma, obtenerPrisma } from '../../src/utils/prisma';
 import { hashearToken } from '../../src/utils/tokens';
-import { CONTRASENA, crearEmpresa, crearUsuario, sufijo, tokenDe } from './escenario';
+import { CONTRASENA, crearEmpresa, crearEmpresaConDatos, crearUsuario, sufijo, tokenDe } from './escenario';
 
 const app = crearApp();
 
@@ -75,7 +75,7 @@ describe('invitaciones', () => {
     const otraEmpresa = await crearEmpresa('Otra');
     const existente = await crearUsuario('ya-existe', [{ empresaId: otraEmpresa.id, rol: 'padre' }]);
 
-    await invitar(conductor, { email: existente.email, rol: 'padre' });
+    await invitar(responsable, { email: existente.email, rol: 'padre' });
     const token = tokenDelUltimoCorreo(existente.email);
     expect((await request(app).get(`/api/invitaciones/${token}`)).body.usuarioExistente).toBe(true);
 
@@ -89,13 +89,43 @@ describe('invitaciones', () => {
     expect(empresas).toEqual([empresa.id, otraEmpresa.id].sort());
   });
 
-  it('el conductor solo puede invitar padres', async () => {
-    expect((await invitar(conductor, { email: emailNuevo(), rol: 'padre' })).status).toBe(201);
+  it('el conductor solo puede invitar padres, y de pasajeros de sus recorridos', async () => {
+    const { conductor: conductorConRecorrido, hijoUno } = await crearEmpresaConDatos('InvConductor');
+    const otra = await crearEmpresaConDatos('InvOtra');
+    const enSuEmpresa = (datos: object) => invitar(conductorConRecorrido, datos, hijoUno.empresaId);
+
+    expect((await enSuEmpresa({ email: emailNuevo(), rol: 'padre', pasajeroId: hijoUno.id })).status).toBe(201);
+    expect((await enSuEmpresa({ email: emailNuevo(), rol: 'padre' })).body.codigo).toBe('PASAJERO_REQUERIDO');
+    expect((await enSuEmpresa({ email: emailNuevo(), rol: 'padre', pasajeroId: otra.hijoUno.id })).status).toBe(404);
     for (const rol of ['conductor', 'empresa']) {
-      const respuesta = await invitar(conductor, { email: emailNuevo(), rol });
+      const respuesta = await enSuEmpresa({ email: emailNuevo(), rol });
       expect(respuesta.status).toBe(403);
       expect(respuesta.body.codigo).toBe('ROL_NO_PERMITIDO');
     }
+    // El conductor sin recorridos no tiene pasajeros propios
+    expect((await invitar(conductor, { email: emailNuevo(), rol: 'padre', pasajeroId: hijoUno.id })).status).toBe(404);
+  });
+
+  it('la invitación de un padre con pasajero lo vincula al aceptar, y se puede listar y cancelar', async () => {
+    const { empresa: emp, responsable: resp, hijoUno } = await crearEmpresaConDatos('InvVinculo');
+    const email = emailNuevo();
+    const creada = await invitar(resp, { email, rol: 'padre', pasajeroId: hijoUno.id, parentesco: 'madre' }, emp.id);
+    expect(creada.status).toBe(201);
+
+    const pendientes = await request(app).get('/api/invitaciones?rol=padre').set('Authorization', tokenDe(resp));
+    expect(pendientes.body.map((i: { id: string }) => i.id)).toContain(creada.body.id);
+
+    const aceptada = await aceptar({ token: tokenDelUltimoCorreo(email), nombre: 'Eva', apellido: 'Sosa', contrasena: 'clave-nueva-123' });
+    expect(aceptada.status).toBe(201);
+    const vinculo = await obtenerPrisma().padrePasajero.findFirstOrThrow({ where: { pasajeroId: hijoUno.id, padre: { email } } });
+    expect(vinculo.parentesco).toBe('madre');
+
+    const otra = await invitar(resp, { email: emailNuevo(), rol: 'conductor' }, emp.id);
+    const cancelada = await request(app).delete(`/api/invitaciones/${otra.body.id}`).set('Authorization', tokenDe(resp));
+    expect(cancelada.status).toBe(204);
+    // Ya aceptada: no se cancela
+    const yaAceptada = await request(app).delete(`/api/invitaciones/${creada.body.id}`).set('Authorization', tokenDe(resp));
+    expect(yaAceptada.status).toBe(404);
   });
 
   it('el admin del sistema invita en cualquier empresa con el header', async () => {
