@@ -18,6 +18,8 @@ const esquemaEntorno = z
     SMTP_CLAVE: z.string().optional(),
     // Geocodificación de direcciones; sin clave las coordenadas se cargan a mano
     GOOGLE_MAPS_API_KEY: z.string().optional(),
+    // Zona horaria de la operación: define qué es "hoy" para los recorridos del día
+    ZONA_HORARIA: z.string().default('America/Argentina/Buenos_Aires'),
     CORREO_REMITENTE: z.string().default('Micros escolares <no-responder@micros.local>'),
   })
   .superRefine((entorno, ctx) => {

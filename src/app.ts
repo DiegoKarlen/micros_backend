@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { contextoSolicitud } from './middleware/contextoSolicitud';
 import { manejadorErrores } from './middleware/manejadorErrores';
 import { rutasAdmin } from './routes/adminRoutes';
+import { rutasApp, rutasDispositivos } from './routes/appRoutes';
 import { rutasAuth } from './routes/authRoutes';
 import { rutasEmpresa } from './routes/empresaRoutes';
 import { rutasInvitaciones } from './routes/invitacionesRoutes';
@@ -38,6 +39,8 @@ export function crearApp() {
   app.use('/api/viajes', rutasViajes);
   app.use('/api/recorridos', rutasRecorridos);
   app.use('/api/admin', rutasAdmin);
+  app.use('/api/dispositivos', rutasDispositivos);
+  app.use('/api/app', rutasApp);
   app.use('/api', rutasEmpresa);
 
   app.use(() => {
