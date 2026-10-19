@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client';
+import { avisarMarca, avisarViaje, revisarLlegando } from '../services/avisosService';
 import {
   buscarViaje,
   detalleViaje,
@@ -16,6 +17,11 @@ import { ErrorHttp, noAutenticado } from '../utils/errores';
 import { diasATexto, esquemaId, esquemaLatitud, esquemaLongitud } from '../utils/esquemas';
 import { diaIso, hoyEnZona } from '../utils/fechas';
 import { obtenerPrisma } from '../utils/prisma';
+import { registro } from '../utils/registro';
+
+// Un aviso que falla no hace fallar la acción del conductor
+const sinFallar = (promesa: Promise<unknown>) =>
+  promesa.catch((error: Error) => registro.error('No se pudieron mandar los avisos', { error: error.message }));
 
 /**
  * Viaje en vivo. El conductor inicia el viaje de uno de sus recorridos del día, marca a los
@@ -100,6 +106,7 @@ export async function iniciarViaje(req: Request, res: Response) {
 
   const viaje = (await buscarViaje(viajeId)) as ViajeCompleto;
   emitirCambioViaje(viaje.id, empresa.id, { estado: viaje.estado, recorridoId });
+  await sinFallar(avisarViaje(viaje, 'viaje_iniciado'));
   res.status(201).json(await detalleViaje(viaje, 'completa', usuario.id));
 }
 
@@ -184,6 +191,7 @@ export async function marcarLlegada(req: Request, res: Response) {
     const llegadaDestinoEn = new Date();
     await obtenerPrisma().viaje.update({ where: { id: viaje.id }, data: { llegadaDestinoEn } });
     emitirCambioViaje(viaje.id, empresa.id, { estado: 'en_curso', llegadaDestinoEn });
+    await sinFallar(avisarViaje(viaje, 'llego_destino'));
   }
   await responderDetalle(res, viaje.id, usuario.id);
 }
@@ -216,6 +224,9 @@ export async function marcarPasajero(req: Request, res: Response) {
     data: { estado, marcadoEn },
   });
   emitirCambioViaje(viaje.id, empresa.id, { pasajeroId, estadoPasajero: estado, marcadoEn });
+  // Un segundo toque en el mismo botón no repite el aviso
+  const anterior = viaje.pasajeros.find((p) => p.pasajeroId === pasajeroId)?.estado;
+  if (anterior !== estado) await sinFallar(avisarMarca(viaje, pasajeroId, estado));
   await responderDetalle(res, viaje.id, usuario.id);
 }
 
@@ -265,6 +276,7 @@ export async function recibirUbicaciones(req: Request, res: Response) {
       registradaEn: masNuevo.registradaEn.toISOString(),
     });
     emitirPosicion(viaje.id, empresa.id, posicion);
+    await sinFallar(revisarLlegando(viaje, posicion));
   }
   res.json({ guardadas: puntos.length });
 }

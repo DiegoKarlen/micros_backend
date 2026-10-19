@@ -14,7 +14,8 @@
     "bd:migracion": "prisma migrate dev",
     "bd:resetear": "prisma migrate reset --force && prisma db seed",
     "bd:sembrar": "prisma db seed",
-    "simular": "tsx scripts/simularViaje.ts"
+    "simular": "tsx scripts/simularViaje.ts",
+    "limpiar": "tsx scripts/limpiar.ts"
   },
   "license": "UNLICENSED",
   "description": "API de la app de ubicación de micros escolares",

@@ -21,6 +21,8 @@ const esquemaEntorno = z
     // Zona horaria de la operación: define qué es "hoy" para los recorridos del día
     ZONA_HORARIA: z.string().default('America/Argentina/Buenos_Aires'),
     CORREO_REMITENTE: z.string().default('Micros escolares <no-responder@micros.local>'),
+    // Opcional: token de acceso de Expo si el proyecto exige push autenticados
+    EXPO_ACCESS_TOKEN: z.string().optional(),
   })
   .superRefine((entorno, ctx) => {
     if (entorno.NODE_ENV === 'production' && !entorno.JWT_SECRETO) {

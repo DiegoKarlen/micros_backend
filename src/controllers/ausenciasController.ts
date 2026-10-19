@@ -1,10 +1,12 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { avisar } from '../services/avisosService';
 import { emitirCambioViaje } from '../tiempoReal/emisor';
 import { ErrorHttp, noAutenticado } from '../utils/errores';
 import { esquemaId, esquemaTextoOpcional, fechaATexto } from '../utils/esquemas';
 import { hoyEnZona } from '../utils/fechas';
 import { obtenerPrisma } from '../utils/prisma';
+import { registro } from '../utils/registro';
 
 /**
  * Ausencias: el padre avisa que un hijo no viaja una fecha, en un recorrido o en todos
@@ -30,7 +32,12 @@ export const esquemaCrearAusencia = z.object({
 async function hijoDelPadre(pasajeroId: string, padreId: string, empresaId: string) {
   const hijo = await obtenerPrisma().pasajero.findFirst({
     where: { id: pasajeroId, empresaId, activo: true, padres: { some: { padreId } } },
-    include: { recorridos: { where: { activo: true }, select: { recorridoId: true } } },
+    include: {
+      recorridos: {
+        where: { activo: true },
+        select: { recorridoId: true, recorrido: { select: { nombre: true, conductorId: true } } },
+      },
+    },
   });
   if (!hijo) throw new ErrorHttp(404, 'Pasajero no encontrado', 'NO_ENCONTRADO');
   return hijo;
@@ -94,7 +101,33 @@ export async function crearAusencia(req: Request, res: Response) {
     emitirCambioViaje(vp.viajeId, vp.viaje.recorrido.empresaId, { pasajeroId: hijo.id, estadoPasajero: 'no_viaja' });
   }
 
+  await avisarAlConductor(hijo, datos.fecha, recorridoId, ausencia.motivo).catch((error: Error) =>
+    registro.error('No se pudo avisar la ausencia', { error: error.message }),
+  );
   res.status(201).json(formatear(ausencia));
+}
+
+// Aviso al conductor de cada recorrido afectado (si el chico va en varios con el mismo conductor, uno solo)
+async function avisarAlConductor(
+  hijo: Awaited<ReturnType<typeof hijoDelPadre>>,
+  fecha: string,
+  recorridoId: string | null,
+  motivo: string | null,
+) {
+  const afectados = hijo.recorridos.filter((r) => !recorridoId || r.recorridoId === recorridoId);
+  const cuando = fecha === hoyEnZona() ? 'hoy' : `el ${fecha.split('-').reverse().slice(0, 2).join('/')}`;
+  const porConductor = new Map<string, string[]>();
+  for (const { recorrido } of afectados) {
+    if (recorrido.conductorId) porConductor.set(recorrido.conductorId, [...(porConductor.get(recorrido.conductorId) ?? []), recorrido.nombre]);
+  }
+  await avisar(
+    [...porConductor].map(([conductorId, recorridos]) => ({
+      usuarioId: conductorId,
+      tipo: 'ausencia' as const,
+      texto: `${hijo.nombre} ${hijo.apellido} no viaja ${cuando}${recorridoId ? ` en ${recorridos[0]}` : ''}.${motivo ? ` Motivo: ${motivo}` : ''}`,
+      pasajeroId: hijo.id,
+    })),
+  );
 }
 
 // Las ausencias de hoy en adelante de los hijos del padre

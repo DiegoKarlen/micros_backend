@@ -109,6 +109,20 @@ const MATRIZ: [Metodo, string, Rol[]][] = [
   ['post', '/api/ausencias', ['admin', 'padre']],
   ['delete', `/api/ausencias/${id}`, ['admin', 'padre']],
 
+  ['get', '/api/avisos', TODOS],
+  ['post', '/api/avisos/leidos', TODOS],
+  ['get', '/api/avisos/preferencias', TODOS],
+  ['put', '/api/avisos/preferencias', TODOS],
+
+  ['get', '/api/mensajes', TODOS],
+  ['post', '/api/mensajes', GESTION_Y_CONDUCTOR],
+  ['post', `/api/mensajes/${id}/respuestas`, TODOS],
+  ['post', `/api/mensajes/${id}/leido`, TODOS],
+  ['get', '/api/mensajes-rapidos', GESTION_Y_CONDUCTOR],
+  ['post', '/api/mensajes-rapidos', GESTION],
+  ['put', `/api/mensajes-rapidos/${id}`, GESTION],
+  ['delete', `/api/mensajes-rapidos/${id}`, GESTION],
+
   // App del celular
   ['post', '/api/dispositivos', TODOS],
   ['delete', '/api/dispositivos', TODOS],
