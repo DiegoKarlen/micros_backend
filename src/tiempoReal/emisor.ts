@@ -46,3 +46,10 @@ export function emitirPosicion(viajeId: string, empresaId: string, posicion: Pos
 export function emitirCambioViaje(viajeId: string, empresaId: string, cambio: Record<string, unknown>) {
   servidor?.to([salaViaje(viajeId), salaEmpresa(empresaId), SALA_TODAS]).emit('viaje', { viajeId, ...cambio });
 }
+
+// Cada usuario conectado está en su sala: ahí le llegan sus avisos y mensajes
+export const salaUsuario = (usuarioId: string) => `usuario:${usuarioId}`;
+
+export function emitirAviso(usuarioId: string, aviso: Record<string, unknown>) {
+  servidor?.to(salaUsuario(usuarioId)).emit('aviso', aviso);
+}

@@ -72,6 +72,10 @@ enum TipoAviso {
   llego_destino
   bajo
   mensaje
+  // al padre: el chico no estaba en la parada
+  no_estaba
+  // al conductor: un padre avisó que el chico no viaja
+  ausencia
 }
 
 // ---------- Empresas y usuarios ----------

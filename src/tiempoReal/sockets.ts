@@ -3,7 +3,7 @@ import { cargarUsuarioConAcceso, puedeEntrar } from '../services/accesoService';
 import { verificarTokenAcceso } from '../services/sesionService';
 import { buscarViaje, posicionActual, vistaDelUsuario } from '../services/viajesService';
 import type { UsuarioAutenticado } from '../tipos/express';
-import { registrarServidorSockets, SALA_TODAS, salaEmpresa, salaViaje } from './emisor';
+import { registrarServidorSockets, SALA_TODAS, salaEmpresa, salaUsuario, salaViaje } from './emisor';
 
 /**
  * Socket.IO autenticado con el token de acceso (handshake.auth.token).
@@ -11,6 +11,7 @@ import { registrarServidorSockets, SALA_TODAS, salaEmpresa, salaViaje } from './
  *   hijo suyo; la empresa, los de su empresa; el admin del sistema, todos).
  * - `unirseEmpresa { empresaId }`: la sala con todos los viajes de la empresa (rol empresa o admin).
  *   El admin del sistema sin empresaId entra a la de todas las empresas.
+ * Al conectarse, cada uno entra a su sala (`usuario:<id>`), donde recibe `aviso`.
  * Las respuestas van por el callback: { ok: true, posicion } o { ok: false, error }.
  */
 
@@ -34,6 +35,7 @@ export function configurarSockets(io: Server) {
 
   io.on('connection', (socket: Socket) => {
     const usuario = socket.data.usuario as UsuarioAutenticado;
+    void socket.join(salaUsuario(usuario.id));
 
     socket.on('unirse', async (datos: { viajeId?: unknown }, responder?: Respuesta) => {
       const viaje = typeof datos?.viajeId === 'string' ? await buscarViaje(datos.viajeId).catch(() => null) : null;
