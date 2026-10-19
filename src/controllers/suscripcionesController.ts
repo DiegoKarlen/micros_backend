@@ -1,13 +1,15 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { PeriodoSuscripcion } from '../generated/prisma/client';
-import { contarPasajerosActivos, estadoActual, franjaVigente, periodoActual } from '../services/suscripcionService';
+import { cerrarPeriodo, contarPasajerosActivos, estadoActual, franjaVigente, periodoActual } from '../services/suscripcionService';
+import { hoyEnZona } from '../utils/fechas';
 import { ErrorHttp, noAutenticado } from '../utils/errores';
 import { esquemaId, esquemaPeriodo, fechaATexto } from '../utils/esquemas';
 import { obtenerPrisma } from '../utils/prisma';
 
 export const esquemaListarSuscripciones = z.object({ periodo: esquemaPeriodo.optional() });
 export const esquemaParamsPeriodo = z.object({ empresaId: esquemaId, periodo: esquemaPeriodo });
+export const esquemaParamsCierre = z.object({ periodo: esquemaPeriodo });
 export const esquemaPagar = z.object({ nota: z.string().trim().max(1000).optional() });
 
 const datosPeriodo = (periodo: PeriodoSuscripcion) => ({
@@ -100,4 +102,14 @@ export async function verMiSuscripcion(req: Request, res: Response) {
     alMomento: await estadoActual(req.empresaActiva.id),
     historial: periodos.map(datosPeriodo),
   });
+}
+
+/**
+ * Cierra a mano un mes ya terminado (normalmente lo hace solo el servidor apenas termina el
+ * mes). Registra las empresas que no lo tenían; las que ya lo tenían no cambian.
+ */
+export async function cerrarPeriodoManual(req: Request, res: Response) {
+  const { periodo } = esquemaParamsCierre.parse(req.params);
+  if (periodo >= hoyEnZona().slice(0, 7)) throw new ErrorHttp(400, 'El mes todavía no terminó', 'PERIODO_ABIERTO');
+  res.json(await cerrarPeriodo(periodo));
 }

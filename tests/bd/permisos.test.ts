@@ -32,6 +32,12 @@ const otroId = randomUUID();
 // [método, ruta, roles que pasan]
 const MATRIZ: [Metodo, string, Rol[]][] = [
   ['get', '/api/perfil', TODOS],
+  ['put', '/api/perfil', TODOS],
+  ['put', '/api/perfil/contrasena', TODOS],
+  ['delete', '/api/perfil', TODOS],
+  ['post', '/api/admin/suscripciones/2099-01/cerrar', ADMIN],
+  ['get', '/api/viajes/historial', GESTION_Y_CONDUCTOR],
+  ['get', '/api/viajes/historial/exportar', GESTION_Y_CONDUCTOR],
 
   ['get', '/api/admin/empresas', ADMIN],
   ['post', '/api/admin/empresas', ADMIN],

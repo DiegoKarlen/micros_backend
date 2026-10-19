@@ -114,6 +114,13 @@ Todas las rutas validan con Zod y buscan siempre dentro de la empresa activa: un
 - **Mensajes rápidos** (`/api/mensajes-rapidos`): los generales (`empresa_id` null, del seed) más los de la empresa; la empresa crea, edita y borra solo los suyos (los mensajes ya mandados con uno borrado quedan sin la referencia).
 - **Limpieza** (`src/services/limpiezaService.ts`): al arrancar el servidor y cada 6 horas (o `npm run limpiar`) borra `ubicacion`, `notificacion` y `viaje` de más de 30 días, y cierra los viajes que quedaron en curso de días anteriores.
 
+## Cuenta, suscripción e historial
+
+- **Perfil** (`/api/perfil`, cualquier usuario con sesión): `PUT /` nombre, apellido y teléfono (el email no cambia); `PUT /contrasena { contrasenaActual, contrasenaNueva }` (`400 CONTRASENA_INCORRECTA`), cierra todas las sesiones y devuelve `{ tokenAcceso, tokenRenovacion }` nuevos para este dispositivo.
+- **Borrar la cuenta** (`DELETE /api/perfil { contrasena }`, lo exige Google Play): el usuario queda anónimo (`Usuario eliminado`, email `eliminado-<id>@micros.invalid`), inactivo y sin membresías activas, vínculos con hijos, dispositivos, sesiones, preferencias ni avisos; sus recorridos quedan sin conductor. No se borran datos de la empresa, viajes ni mensajes. No se puede: admin del sistema (`409 ADMIN_SISTEMA`), único responsable activo de una empresa activa (`409 UNICO_RESPONSABLE`) o con un viaje en curso (`409 VIAJE_EN_CURSO`).
+- **Cierre mensual** (`cerrarPeriodo` en `suscripcionService`): registra en `periodo_suscripcion` a cada empresa que no está de baja, que ya existía ese mes y que todavía no tiene el periodo, con los pasajeros activos al cierre, la franja vigente el último día del mes y el monto. Lo ya registrado no se toca; una empresa sin franja que la cubra se informa. Corre solo (`src/services/tareasService.ts`: al arrancar y cada 6 horas cierra el mes anterior, junto con la limpieza) y el admin puede forzarlo: `POST /api/admin/suscripciones/:periodo/cerrar` (solo meses terminados, `400 PERIODO_ABIERTO`).
+- **Historial** (`GET /api/viajes/historial?desde&hasta&recorridoId&pagina`, empresa y conductor con su visibilidad): por defecto los últimos 30 días (los viajes se borran a los 30), 50 por página, con duración y pasajeros que subieron, no estaban, no viajaron o quedaron sin marcar. `GET /api/viajes/historial/exportar` (mismos filtros): CSV para Excel (UTF-8 con BOM, `;`), una fila por pasajero de cada viaje, horas en `ZONA_HORARIA`. El detalle de un viaje es `GET /api/viajes/:id`.
+
 ## Estructura
 
 - `src/app.ts` arma la app de Express (sin levantar el servidor, para poder testearla).
