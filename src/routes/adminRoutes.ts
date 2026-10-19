@@ -16,6 +16,8 @@ import {
   esquemaParamsPeriodo,
   listarSuscripciones,
   marcarPagado,
+  cerrarPeriodoManual,
+  esquemaParamsCierre,
 } from '../controllers/suscripcionesController';
 import { listarViajesEnCursoTodas } from '../controllers/viajesController';
 import { requireAdminSistema, requireAuth } from '../middleware/autenticacion';
@@ -43,6 +45,7 @@ rutasAdmin.put('/franjas/:id', conId, validar({ body: esquemaFranja }), actualiz
 rutasAdmin.delete('/franjas/:id', conId, eliminarFranja);
 
 rutasAdmin.get('/suscripciones', listarSuscripciones);
+rutasAdmin.post('/suscripciones/:periodo/cerrar', validar({ params: esquemaParamsCierre }), cerrarPeriodoManual);
 rutasAdmin.post(
   '/suscripciones/:empresaId/:periodo/pagar',
   validar({ params: esquemaParamsPeriodo, body: esquemaPagar }),

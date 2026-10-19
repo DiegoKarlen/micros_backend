@@ -35,11 +35,3 @@ export async function limpiar(ahora = new Date()) {
   return resultado;
 }
 
-const CADA_HORAS = 6;
-
-// Corre al arrancar el servidor y después cada 6 horas
-export function programarLimpieza() {
-  const correr = () => void limpiar().catch((error: Error) => registro.error('Falló la limpieza', { error: error.message }));
-  correr();
-  return setInterval(correr, CADA_HORAS * 60 * 60 * 1000).unref();
-}
