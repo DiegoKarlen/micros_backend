@@ -18,8 +18,12 @@ const esquemaEntorno = z
     SMTP_CLAVE: z.string().optional(),
     // Geocodificación de direcciones; sin clave las coordenadas se cargan a mano
     GOOGLE_MAPS_API_KEY: z.string().optional(),
-    // Zona horaria de la operación: define qué es "hoy" para los recorridos del día
-    ZONA_HORARIA: z.string().default('America/Argentina/Buenos_Aires'),
+    // Zona horaria por defecto (cada empresa tiene la suya; esta se usa para tareas globales)
+    ZONA_HORARIA: z.string().default('America/Montevideo'),
+    // Búsqueda de direcciones: auto (Google si hay clave, si no OpenStreetMap), google o nominatim
+    GEOCODIFICACION_PROVEEDOR: z.enum(['auto', 'google', 'nominatim']).default('auto'),
+    // Servidor de Nominatim (OpenStreetMap). El público permite 1 búsqueda por segundo.
+    NOMINATIM_URL: z.string().url().default('https://nominatim.openstreetmap.org'),
     CORREO_REMITENTE: z.string().default('Micros escolares <no-responder@micros.local>'),
     // Opcional: token de acceso de Expo si el proyecto exige push autenticados
     EXPO_ACCESS_TOKEN: z.string().optional(),

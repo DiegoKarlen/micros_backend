@@ -75,8 +75,8 @@ describe('destinos', () => {
   });
 
   it('la búsqueda de direcciones avisa que no hay geocodificación', async () => {
-    const respuesta = await empresa().get('/api/geocodificacion?direccion=Rivadavia%205000');
-    expect(respuesta.body).toEqual({ disponible: false, resultado: null });
+    const respuesta = await empresa().get('/api/geocodificacion?direccion=18%20de%20Julio%201360');
+    expect(respuesta.body).toEqual({ disponible: false, proveedor: 'nominatim', resultado: null });
   });
 });
 

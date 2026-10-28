@@ -358,7 +358,8 @@ describe('limpieza de 30 días', () => {
       data: { empresaId: a.empresa.id, autorId: a.responsable.id, texto: 'Del año pasado', enviadoEn: hace40 },
     });
     const ayer = new Date(`${HOY}T12:00:00Z`);
-    ayer.setUTCDate(ayer.getUTCDate() - 1);
+    // De hace dos días: en ninguna zona horaria puede seguir en curso
+    ayer.setUTCDate(ayer.getUTCDate() - 2);
     const olvidado = await prisma().viaje.create({
       data: { recorridoId: a.recorridoDiario.id, conductorId: a.conductor.id, fecha: new Date(`${ayer.toISOString().slice(0, 10)}T00:00:00Z`) },
     });

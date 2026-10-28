@@ -14,7 +14,9 @@ const app = crearApp();
 let admin: Awaited<ReturnType<typeof crearUsuario>>;
 
 const comoAdmin = () => tokenDe(admin);
-const cuitAlAzar = () => `30${String(randomInt(10_000_000, 99_999_999))}${randomInt(0, 9)}`;
+// RUT uruguayo de ejemplo (12 dígitos); el sistema acepta la identificación fiscal de cualquier país
+const rutAlAzar = () => `21${String(randomInt(1_000_000_000, 9_999_999_999))}`;
+const uruguay = { pais: 'UY', zonaHoraria: 'America/Montevideo' };
 
 function tokenDelCorreo(para: string) {
   const correo = [...correosEnviados()].reverse().find((c) => c.para === para);
@@ -35,14 +37,14 @@ afterAll(desconectarPrisma);
 describe('empresas', () => {
   it('el alta crea la empresa e invita al responsable, que entra como empresa', async () => {
     const emailResponsable = `responsable-${sufijo()}@test.local`;
-    const cuit = cuitAlAzar();
+    const rut = rutAlAzar();
     const alta = await request(app)
       .post('/api/admin/empresas')
       .set('Authorization', comoAdmin())
-      .send({ razonSocial: `Micros ${sufijo()} SRL`, cuit, emailResponsable, telefono: '' });
+      .send({ razonSocial: `Micros ${sufijo()} SRL`, identificacionFiscal: ` ${rut} `, ...uruguay, emailResponsable, telefono: '' });
 
     expect(alta.status).toBe(201);
-    expect(alta.body).toMatchObject({ estado: 'activa', cuit: `${cuit.slice(0, 2)}-${cuit.slice(2, 10)}-${cuit.slice(10)}`, telefono: null });
+    expect(alta.body).toMatchObject({ estado: 'activa', identificacionFiscal: rut, pais: 'UY', zonaHoraria: 'America/Montevideo', telefono: null });
 
     const detalle = await request(app).get(`/api/admin/empresas/${alta.body.id}`).set('Authorization', comoAdmin());
     expect(detalle.body.invitacionesPendientes).toHaveLength(1);
@@ -63,18 +65,26 @@ describe('empresas', () => {
     expect(listado.body[0].responsables[0].email).toBe(emailResponsable);
   });
 
-  it('valida el CUIT y no permite repetirlo', async () => {
-    const cuit = cuitAlAzar();
-    const datos = { razonSocial: 'Repetida SA', cuit, emailResponsable: `r-${sufijo()}@test.local` };
+  it('valida la identificación fiscal, el país y la zona; no se repite dentro de un país', async () => {
+    const rut = rutAlAzar();
+    const datos = { razonSocial: 'Repetida SA', identificacionFiscal: rut, ...uruguay, emailResponsable: `r-${sufijo()}@test.local` };
     expect((await request(app).post('/api/admin/empresas').set('Authorization', comoAdmin()).send(datos)).status).toBe(201);
 
     const repetida = await request(app).post('/api/admin/empresas').set('Authorization', comoAdmin()).send(datos);
     expect(repetida.status).toBe(409);
-    const invalida = await request(app)
+    // El mismo número en otro país es otra empresa
+    const enArgentina = await request(app)
       .post('/api/admin/empresas')
       .set('Authorization', comoAdmin())
-      .send({ ...datos, cuit: '123' });
-    expect(invalida.status).toBe(400);
+      .send({ ...datos, pais: 'ar', zonaHoraria: 'America/Argentina/Buenos_Aires', emailResponsable: `r-${sufijo()}@test.local` });
+    expect(enArgentina.status).toBe(201);
+    expect(enArgentina.body.pais).toBe('AR');
+
+    const enviar = (cambio: object) => request(app).post('/api/admin/empresas').set('Authorization', comoAdmin()).send({ ...datos, ...cambio });
+    expect((await enviar({ identificacionFiscal: '1' })).status).toBe(400);
+    expect((await enviar({ identificacionFiscal: 'RUT$#' })).status).toBe(400);
+    expect((await enviar({ pais: 'Uruguay' })).status).toBe(400);
+    expect((await enviar({ zonaHoraria: 'Marte/Olympus' })).status).toBe(400);
   });
 
   it('suspender corta el acceso de sus usuarios; reactivar lo devuelve; baja también lo corta', async () => {
@@ -99,10 +109,16 @@ describe('empresas', () => {
     const respuesta = await request(app)
       .put(`/api/admin/empresas/${empresa.id}`)
       .set('Authorization', comoAdmin())
-      .send({ razonSocial: 'Nuevo Nombre SRL', cuit: cuitAlAzar(), emailContacto: 'Hola@Test.local' });
+      .send({ razonSocial: 'Nuevo Nombre SRL', identificacionFiscal: 'abc-123', pais: 'MX', zonaHoraria: 'America/Mexico_City', emailContacto: 'Hola@Test.local' });
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.body).toMatchObject({ razonSocial: 'Nuevo Nombre SRL', emailContacto: 'hola@test.local' });
+    expect(respuesta.body).toMatchObject({
+      razonSocial: 'Nuevo Nombre SRL',
+      identificacionFiscal: 'ABC-123',
+      pais: 'MX',
+      zonaHoraria: 'America/Mexico_City',
+      emailContacto: 'hola@test.local',
+    });
   });
 });
 
@@ -123,7 +139,7 @@ describe('franjas de precio', () => {
   it('crea franjas y rechaza las que se superponen en cantidad y vigencia', async () => {
     const primera = await crear({});
     expect(primera.status).toBe(201);
-    expect(primera.body).toMatchObject({ precioMensual: '1000', moneda: 'ARS', vigenteDesde: `${anio}-01-01` });
+    expect(primera.body).toMatchObject({ precioMensual: '1000', moneda: 'USD', vigenteDesde: `${anio}-01-01` });
 
     expect((await crear({ desdePasajeros: 11, hastaPasajeros: null })).status).toBe(201);
 

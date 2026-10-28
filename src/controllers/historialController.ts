@@ -2,7 +2,6 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client';
 import { filtroViajesVisibles } from '../services/visibilidadService';
-import { configuracion } from '../utils/configuracion';
 import { noAutenticado } from '../utils/errores';
 import { esquemaId, horaATexto } from '../utils/esquemas';
 import { hoyEnZona } from '../utils/fechas';
@@ -28,7 +27,7 @@ const POR_PAGINA = 50;
 function filtroHistorial(req: Request) {
   if (!req.usuario || !req.empresaActiva) throw noAutenticado();
   const filtros = esquemaHistorial.parse(req.query);
-  const hoy = hoyEnZona();
+  const hoy = hoyEnZona(new Date(), req.empresaActiva.zonaHoraria);
   const hace30 = new Date(`${hoy}T12:00:00Z`);
   hace30.setUTCDate(hace30.getUTCDate() - 30);
   const desde = filtros.desde ?? hace30.toISOString().slice(0, 10);
@@ -40,7 +39,7 @@ function filtroHistorial(req: Request) {
       ...(filtros.recorridoId ? [{ recorridoId: filtros.recorridoId }] : []),
     ],
   };
-  return { where, filtros, desde, hasta };
+  return { where, filtros, desde, hasta, zonaHoraria: req.empresaActiva.zonaHoraria };
 }
 
 const minutosEntre = (desde: Date, hasta: Date | null) => (hasta ? Math.round((hasta.getTime() - desde.getTime()) / 60000) : null);
@@ -118,7 +117,7 @@ export const celdaCsv = (valor: unknown) => {
  * español lo abra bien con doble clic.
  */
 export async function exportarHistorial(req: Request, res: Response) {
-  const { where, desde, hasta } = filtroHistorial(req);
+  const { where, desde, hasta, zonaHoraria } = filtroHistorial(req);
   const viajes = await obtenerPrisma().viaje.findMany({
     where,
     include: {
@@ -137,7 +136,7 @@ export async function exportarHistorial(req: Request, res: Response) {
   });
 
   const formatoHora = new Intl.DateTimeFormat('es-AR', {
-    timeZone: configuracion.ZONA_HORARIA,
+    timeZone: zonaHoraria,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,

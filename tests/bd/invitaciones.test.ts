@@ -64,7 +64,7 @@ describe('invitaciones', () => {
 
     const login = await request(app).post('/api/auth/login').send({ email, contrasena: 'clave-nueva-123' });
     expect(login.status).toBe(200);
-    expect(login.body.usuario.membresias).toEqual([{ empresa: { id: empresa.id, razonSocial: empresa.razonSocial }, roles: ['conductor'] }]);
+    expect(login.body.usuario.membresias).toEqual([{ empresa: { id: empresa.id, razonSocial: empresa.razonSocial, pais: 'UY', zonaHoraria: 'America/Montevideo' }, roles: ['conductor'] }]);
 
     const otraVez = await aceptar({ token, nombre: 'Ana', apellido: 'Ruiz', contrasena: 'clave-nueva-123' });
     expect(otraVez.status).toBe(409);

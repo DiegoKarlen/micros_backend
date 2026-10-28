@@ -88,7 +88,7 @@ export const esquemaRecorridosDelDia = z.object({
  */
 export async function recorridosDelDia(req: Request, res: Response) {
   const { usuario, empresa } = contexto(req);
-  const { fecha = hoyEnZona() } = esquemaRecorridosDelDia.parse(req.query);
+  const { fecha = hoyEnZona(new Date(), empresa.zonaHoraria) } = esquemaRecorridosDelDia.parse(req.query);
   const dia = diaIso(fecha);
   const fechaDb = new Date(`${fecha}T00:00:00Z`);
 

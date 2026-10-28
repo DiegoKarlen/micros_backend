@@ -33,9 +33,9 @@ export async function sembrar(prisma: PrismaClient): Promise<void> {
 
   await prisma.franjaPrecio.createMany({
     data: [
-      { desdePasajeros: 1, hastaPasajeros: 10, precioMensual: '15000.00', vigenteDesde: new Date('2026-01-01') },
-      { desdePasajeros: 11, hastaPasajeros: 50, precioMensual: '40000.00', vigenteDesde: new Date('2026-01-01') },
-      { desdePasajeros: 51, hastaPasajeros: null, precioMensual: '80000.00', vigenteDesde: new Date('2026-01-01') },
+      { desdePasajeros: 1, hastaPasajeros: 10, precioMensual: '30.00', vigenteDesde: new Date('2026-01-01') },
+      { desdePasajeros: 11, hastaPasajeros: 50, precioMensual: '80.00', vigenteDesde: new Date('2026-01-01') },
+      { desdePasajeros: 51, hastaPasajeros: null, precioMensual: '150.00', vigenteDesde: new Date('2026-01-01') },
     ],
   });
 
@@ -46,16 +46,18 @@ export async function sembrar(prisma: PrismaClient): Promise<void> {
   const empresa = await prisma.empresa.create({
     data: {
       razonSocial: 'Transportes Escolares Ejemplo SRL',
-      cuit: '30-71234567-8',
+      identificacionFiscal: '217654320018',
+      pais: 'UY',
+      zonaHoraria: 'America/Montevideo',
       emailContacto: 'contacto@ejemplo.local',
-      telefono: '11 4000-0000',
+      telefono: '099 400 000',
     },
   });
 
-  const encargada = await nuevoUsuario('Laura', 'Gómez', 'empresa@ejemplo.local', '11 4000-0001');
-  const conductor = await nuevoUsuario('Carlos', 'Pérez', 'conductor@ejemplo.local', '11 4000-0002');
-  const padreUno = await nuevoUsuario('Martín', 'López', 'padre1@ejemplo.local', '11 4000-0003');
-  const padreDos = await nuevoUsuario('Sofía', 'Fernández', 'padre2@ejemplo.local', '11 4000-0004');
+  const encargada = await nuevoUsuario('Laura', 'Gómez', 'empresa@ejemplo.local', '099 400 001');
+  const conductor = await nuevoUsuario('Carlos', 'Pérez', 'conductor@ejemplo.local', '099 400 002');
+  const padreUno = await nuevoUsuario('Martín', 'López', 'padre1@ejemplo.local', '099 400 003');
+  const padreDos = await nuevoUsuario('Sofía', 'Fernández', 'padre2@ejemplo.local', '099 400 004');
 
   await prisma.membresia.createMany({
     data: [
@@ -67,7 +69,7 @@ export async function sembrar(prisma: PrismaClient): Promise<void> {
   });
 
   const camioneta = await prisma.camioneta.create({
-    data: { empresaId: empresa.id, patente: 'AB123CD', marcaModelo: 'Mercedes-Benz Sprinter', capacidad: 19 },
+    data: { empresaId: empresa.id, patente: 'SBA 1234', marcaModelo: 'Mercedes-Benz Sprinter', capacidad: 19 },
   });
 
   const escuela = await prisma.destino.create({
@@ -75,15 +77,15 @@ export async function sembrar(prisma: PrismaClient): Promise<void> {
       empresaId: empresa.id,
       nombre: 'Escuela N° 1',
       tipo: 'escuela',
-      direccion: 'Av. Rivadavia 5000, CABA',
-      lat: '-34.6185000',
-      lng: '-58.4370000',
+      direccion: 'Av. 18 de Julio 1360, Montevideo',
+      lat: '-34.9055000',
+      lng: '-56.1860000',
     },
   });
 
-  const casaUno = { direccion: 'Av. Directorio 3000, CABA', lat: '-34.6350000', lng: '-58.4600000' };
-  const casaDos = { direccion: 'José Bonifacio 2500, CABA', lat: '-34.6280000', lng: '-58.4500000' };
-  const puntoEscuela = { direccion: escuela.direccion, lat: '-34.6185000', lng: '-58.4370000' };
+  const casaUno = { direccion: 'Av. Brasil 3000, Montevideo', lat: '-34.9083000', lng: '-56.1490000' };
+  const casaDos = { direccion: 'Bulevar Artigas 1250, Montevideo', lat: '-34.9010000', lng: '-56.1640000' };
+  const puntoEscuela = { direccion: escuela.direccion, lat: '-34.9055000', lng: '-56.1860000' };
 
   const datosRecorrido = {
     empresaId: empresa.id,

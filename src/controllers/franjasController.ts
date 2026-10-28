@@ -11,7 +11,8 @@ export const esquemaFranja = z
     // null = sin tope
     hastaPasajeros: z.number().int().min(0).nullable(),
     precioMensual: z.number().nonnegative().max(999_999_999),
-    moneda: z.string().trim().toUpperCase().length(3).default('ARS'),
+    // Siempre dólares: el mismo precio en todos los países
+    moneda: z.literal('USD').default('USD'),
     vigenteDesde: esquemaFecha,
     vigenteHasta: esquemaFecha.nullable().optional(),
   })

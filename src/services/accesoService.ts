@@ -12,7 +12,7 @@ export async function cargarUsuarioConAcceso(usuarioId: string): Promise<Usuario
     include: {
       membresias: {
         where: { activa: true, empresa: { estado: 'activa' } },
-        include: { empresa: { select: { id: true, razonSocial: true } } },
+        include: { empresa: { select: { id: true, razonSocial: true, pais: true, zonaHoraria: true } } },
       },
     },
   });
@@ -23,6 +23,8 @@ export async function cargarUsuarioConAcceso(usuarioId: string): Promise<Usuario
     const actual = porEmpresa.get(membresia.empresaId) ?? {
       empresaId: membresia.empresaId,
       razonSocial: membresia.empresa.razonSocial,
+      pais: membresia.empresa.pais,
+      zonaHoraria: membresia.empresa.zonaHoraria,
       roles: [],
     };
     actual.roles.push(membresia.rol);

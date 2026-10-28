@@ -68,7 +68,7 @@ const MATRIZ: [Metodo, string, Rol[]][] = [
   ['put', `/api/destinos/${id}`, GESTION],
   ['delete', `/api/destinos/${id}`, GESTION],
 
-  ['get', '/api/geocodificacion?direccion=Av%20Rivadavia%205000', GESTION_Y_CONDUCTOR],
+  ['get', '/api/geocodificacion?direccion=Av%2018%20de%20Julio%201360', GESTION_Y_CONDUCTOR],
 
   ['get', '/api/conductores', GESTION],
   ['patch', `/api/conductores/${id}`, GESTION],

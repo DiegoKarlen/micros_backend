@@ -33,7 +33,7 @@ describe('base de datos desde cero + seed', () => {
       [11, 50],
       [51, null],
     ]);
-    expect(franjas.every((f) => f.moneda === 'ARS')).toBe(true);
+    expect(franjas.every((f) => f.moneda === 'USD')).toBe(true);
   });
 
   it('carga una empresa con conductor, camioneta, escuela y recorridos de ida y vuelta con 3 paradas', async () => {
