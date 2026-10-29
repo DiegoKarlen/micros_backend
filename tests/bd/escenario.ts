@@ -19,7 +19,7 @@ export async function crearEmpresa(nombre: string, estado: EstadoEmpresa = 'acti
   return obtenerPrisma().empresa.create({
     data: {
       razonSocial: `${nombre} ${sufijo()}`,
-      cuit: `T-${sufijo()}-${contadorCuit}`.slice(0, 13),
+      identificacionFiscal: `T-${sufijo()}-${contadorCuit}`,
       estado,
     },
   });

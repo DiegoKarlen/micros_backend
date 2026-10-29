@@ -19,7 +19,7 @@ export const datosDelUsuario = (usuario: UsuarioAutenticado) => ({
   telefono: usuario.telefono,
   esAdminSistema: usuario.esAdminSistema,
   membresias: usuario.membresias.map((membresia) => ({
-    empresa: { id: membresia.empresaId, razonSocial: membresia.razonSocial },
+    empresa: { id: membresia.empresaId, razonSocial: membresia.razonSocial, pais: membresia.pais, zonaHoraria: membresia.zonaHoraria },
     roles: membresia.roles,
   })),
 });

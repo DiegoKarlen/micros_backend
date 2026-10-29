@@ -55,7 +55,7 @@ export async function obtenerDestino(req: Request, res: Response) {
 export async function crearDestino(req: Request, res: Response) {
   const empresaId = empresaDe(req);
   const { lat, lng, ...datos } = req.body as z.infer<typeof esquemaDestino>;
-  const coordenadas = await resolverCoordenadas({ direccion: datos.direccion, lat, lng });
+  const coordenadas = await resolverCoordenadas({ direccion: datos.direccion, lat, lng, pais: req.empresaActiva?.pais });
   const destino = await obtenerPrisma().destino.create({ data: { ...datos, ...coordenadas, empresaId } });
   res.status(201).json(datosDestino(destino));
 }
@@ -69,7 +69,7 @@ export async function actualizarDestino(req: Request, res: Response) {
   const coordenadas =
     lat == null && lng == null && datos.direccion === actual.direccion
       ? { lat: Number(actual.lat), lng: Number(actual.lng) }
-      : await resolverCoordenadas({ direccion: datos.direccion, lat, lng });
+      : await resolverCoordenadas({ direccion: datos.direccion, lat, lng, pais: req.empresaActiva?.pais });
   const destino = await obtenerPrisma().destino.update({ where: { id }, data: { ...datos, ...coordenadas } });
   res.json(datosDestino(destino));
 }

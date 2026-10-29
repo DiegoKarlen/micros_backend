@@ -46,13 +46,13 @@ export async function requireEmpresaScope(req: Request, _res: Response, next: Ne
   if (pedida) {
     const membresia = usuario.membresias.find((m) => m.empresaId === pedida);
     if (membresia) {
-      req.empresaActiva = { id: membresia.empresaId, roles: membresia.roles };
+      req.empresaActiva = { id: membresia.empresaId, roles: membresia.roles, pais: membresia.pais, zonaHoraria: membresia.zonaHoraria };
       return next();
     }
     if (usuario.esAdminSistema) {
-      const existe = await obtenerPrisma().empresa.findUnique({ where: { id: pedida }, select: { id: true } });
+      const existe = await obtenerPrisma().empresa.findUnique({ where: { id: pedida }, select: { id: true, pais: true, zonaHoraria: true } });
       if (!existe) throw new ErrorHttp(404, 'Empresa no encontrada', 'EMPRESA_NO_ENCONTRADA');
-      req.empresaActiva = { id: pedida, roles: [] };
+      req.empresaActiva = { id: pedida, roles: [], pais: existe.pais, zonaHoraria: existe.zonaHoraria };
       return next();
     }
     throw sinPermiso('No tenés acceso a esa empresa', 'EMPRESA_AJENA');
@@ -60,7 +60,7 @@ export async function requireEmpresaScope(req: Request, _res: Response, next: Ne
 
   if (usuario.membresias.length === 1) {
     const [membresia] = usuario.membresias;
-    req.empresaActiva = { id: membresia.empresaId, roles: membresia.roles };
+    req.empresaActiva = { id: membresia.empresaId, roles: membresia.roles, pais: membresia.pais, zonaHoraria: membresia.zonaHoraria };
     return next();
   }
 

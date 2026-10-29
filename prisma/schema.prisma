@@ -83,7 +83,11 @@ enum TipoAviso {
 model Empresa {
   id            String        @id @default(uuid()) @db.Char(36)
   razonSocial   String        @map("razon_social") @db.VarChar(200)
-  cuit          String        @unique @db.VarChar(13)
+  // Identificación fiscal del país (RUT, CUIT, RFC, NIT...): única dentro de cada país
+  identificacionFiscal String @map("identificacion_fiscal") @db.VarChar(30)
+  // País (ISO 3166-1 alfa-2, "UY") y zona horaria (IANA): "hoy" de sus recorridos, ausencias e historial
+  pais          String        @default("UY") @db.Char(2)
+  zonaHoraria   String        @default("America/Montevideo") @map("zona_horaria") @db.VarChar(50)
   emailContacto String?       @map("email_contacto") @db.VarChar(200)
   telefono      String?       @db.VarChar(30)
   estado        EstadoEmpresa @default(activa)
@@ -100,6 +104,7 @@ model Empresa {
   mensajes            Mensaje[]
   mensajesRapidos     MensajeRapido[]
 
+  @@unique([pais, identificacionFiscal])
   @@map("empresa")
 }
 
@@ -235,7 +240,8 @@ model FranjaPrecio {
   // null = sin tope
   hastaPasajeros Int?      @map("hasta_pasajeros")
   precioMensual  Decimal   @map("precio_mensual") @db.Decimal(12, 2)
-  moneda         String    @default("ARS") @db.Char(3)
+  // Siempre dólares (USD): el sistema se vende en varios países con un mismo precio
+  moneda         String    @default("USD") @db.Char(3)
   vigenteDesde   DateTime  @map("vigente_desde") @db.Date
   vigenteHasta   DateTime? @map("vigente_hasta") @db.Date
 

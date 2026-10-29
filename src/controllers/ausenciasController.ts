@@ -67,7 +67,7 @@ export async function crearAusencia(req: Request, res: Response) {
   const { usuario, empresa } = contexto(req);
   const datos = req.body as z.infer<typeof esquemaCrearAusencia>;
   const recorridoId = datos.recorridoId ?? null;
-  if (datos.fecha < hoyEnZona()) throw new ErrorHttp(400, 'La fecha ya pasó', 'FECHA_PASADA');
+  if (datos.fecha < hoyEnZona(new Date(), empresa.zonaHoraria)) throw new ErrorHttp(400, 'La fecha ya pasó', 'FECHA_PASADA');
 
   const hijo = await hijoDelPadre(datos.pasajeroId, usuario.id, empresa.id);
   if (recorridoId && !hijo.recorridos.some((r) => r.recorridoId === recorridoId)) {
@@ -101,7 +101,7 @@ export async function crearAusencia(req: Request, res: Response) {
     emitirCambioViaje(vp.viajeId, vp.viaje.recorrido.empresaId, { pasajeroId: hijo.id, estadoPasajero: 'no_viaja' });
   }
 
-  await avisarAlConductor(hijo, datos.fecha, recorridoId, ausencia.motivo).catch((error: Error) =>
+  await avisarAlConductor(hijo, datos.fecha, recorridoId, ausencia.motivo, empresa.zonaHoraria).catch((error: Error) =>
     registro.error('No se pudo avisar la ausencia', { error: error.message }),
   );
   res.status(201).json(formatear(ausencia));
@@ -113,9 +113,10 @@ async function avisarAlConductor(
   fecha: string,
   recorridoId: string | null,
   motivo: string | null,
+  zonaHoraria: string,
 ) {
   const afectados = hijo.recorridos.filter((r) => !recorridoId || r.recorridoId === recorridoId);
-  const cuando = fecha === hoyEnZona() ? 'hoy' : `el ${fecha.split('-').reverse().slice(0, 2).join('/')}`;
+  const cuando = fecha === hoyEnZona(new Date(), zonaHoraria) ? 'hoy' : `el ${fecha.split('-').reverse().slice(0, 2).join('/')}`;
   const porConductor = new Map<string, string[]>();
   for (const { recorrido } of afectados) {
     if (recorrido.conductorId) porConductor.set(recorrido.conductorId, [...(porConductor.get(recorrido.conductorId) ?? []), recorrido.nombre]);
@@ -135,7 +136,7 @@ export async function listarAusencias(req: Request, res: Response) {
   const { usuario, empresa } = contexto(req);
   const ausencias = await obtenerPrisma().ausencia.findMany({
     where: {
-      fecha: { gte: aFecha(hoyEnZona()) },
+      fecha: { gte: aFecha(hoyEnZona(new Date(), empresa.zonaHoraria)) },
       pasajero: { empresaId: empresa.id, padres: { some: { padreId: usuario.id } } },
     },
     include: { recorrido: { select: { nombre: true } }, pasajero: { select: { nombre: true, apellido: true } } },

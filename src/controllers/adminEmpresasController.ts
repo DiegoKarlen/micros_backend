@@ -5,21 +5,32 @@ import { crearYEnviarInvitacion, datosInvitacion } from '../services/invitacionS
 import { estadoActual } from '../services/suscripcionService';
 import { ErrorHttp, noAutenticado } from '../utils/errores';
 import { esquemaEmail, esquemaId, esquemaTelefono, esquemaTextoOpcional } from '../utils/esquemas';
+import { esZonaHoraria } from '../utils/fechas';
 import { obtenerPrisma } from '../utils/prisma';
 
-// CUIT con o sin guiones; se guarda como 30-71234567-8
-const esquemaCuit = z
+/**
+ * El sistema se usa en varios países: la identificación fiscal es la de cada país (RUT,
+ * CUIT, RFC, NIT...), con su formato. Se guarda en mayúsculas y sin espacios repetidos; es
+ * única dentro de cada país.
+ */
+const esquemaIdentificacionFiscal = z
   .string()
   .trim()
-  .regex(/^\d{2}-?\d{8}-?\d$/, 'CUIT inválido (11 dígitos)')
-  .transform((cuit) => {
-    const digitos = cuit.replace(/-/g, '');
-    return `${digitos.slice(0, 2)}-${digitos.slice(2, 10)}-${digitos.slice(10)}`;
-  });
+  .toUpperCase()
+  .min(3, 'Ingresá la identificación fiscal')
+  .max(30)
+  .regex(/^[A-Z0-9][A-Z0-9 .\-/]*$/, 'Solo letras, números, puntos, guiones y barras')
+  .transform((valor) => valor.replace(/\s+/g, ' '));
+
+// País (ISO 3166-1 alfa-2: UY, AR, MX...) y zona horaria IANA (America/Montevideo)
+const esquemaPais = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'País inválido (código de 2 letras)');
+const esquemaZonaHoraria = z.string().trim().refine(esZonaHoraria, 'Zona horaria inválida');
 
 const camposEmpresa = {
   razonSocial: z.string().trim().min(2, 'Ingresá la razón social').max(200),
-  cuit: esquemaCuit,
+  identificacionFiscal: esquemaIdentificacionFiscal,
+  pais: esquemaPais,
+  zonaHoraria: esquemaZonaHoraria,
   emailContacto: esquemaEmail.nullable().optional(),
   telefono: esquemaTextoOpcional(30),
 };
@@ -46,7 +57,9 @@ function datosEmpresa(empresa: EmpresaConResumen) {
   return {
     id: empresa.id,
     razonSocial: empresa.razonSocial,
-    cuit: empresa.cuit,
+    identificacionFiscal: empresa.identificacionFiscal,
+    pais: empresa.pais,
+    zonaHoraria: empresa.zonaHoraria,
     emailContacto: empresa.emailContacto,
     telefono: empresa.telefono,
     estado: empresa.estado,
@@ -67,7 +80,7 @@ export async function listarEmpresas(req: Request, res: Response) {
   const empresas = await obtenerPrisma().empresa.findMany({
     where: {
       ...(estado ? { estado } : {}),
-      ...(busqueda ? { OR: [{ razonSocial: { contains: busqueda } }, { cuit: { contains: busqueda } }] } : {}),
+      ...(busqueda ? { OR: [{ razonSocial: { contains: busqueda } }, { identificacionFiscal: { contains: busqueda } }] } : {}),
     },
     include: incluirResumen,
     orderBy: { razonSocial: 'asc' },

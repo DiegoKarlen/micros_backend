@@ -58,7 +58,7 @@ export const esquemaIniciarViaje = z.object({ recorridoId: esquemaId });
 export async function iniciarViaje(req: Request, res: Response) {
   const { usuario, empresa } = contexto(req);
   const { recorridoId } = req.body as z.infer<typeof esquemaIniciarViaje>;
-  const hoy = hoyEnZona();
+  const hoy = hoyEnZona(new Date(), empresa.zonaHoraria);
   const fecha = new Date(`${hoy}T00:00:00Z`);
   const prisma = obtenerPrisma();
 

@@ -218,7 +218,7 @@ async function buscarParada(recorridoId: string, paradaId: string) {
 export async function agregarParada(req: Request, res: Response) {
   const recorrido = await buscarRecorrido(req, req.params.id as string);
   const { lat, lng, ...datos } = req.body as z.infer<typeof esquemaParada>;
-  const coordenadas = await resolverCoordenadas({ direccion: datos.direccion, lat, lng });
+  const coordenadas = await resolverCoordenadas({ direccion: datos.direccion, lat, lng, pais: req.empresaActiva?.pais });
   const ultima = recorrido.paradas.at(-1)?.orden ?? 0;
   await obtenerPrisma().parada.create({
     data: { ...datos, ...coordenadas, recorridoId: recorrido.id, orden: ultima + 1 },
@@ -234,7 +234,7 @@ export async function actualizarParada(req: Request, res: Response) {
   const coordenadas =
     lat == null && lng == null && datos.direccion === actual.direccion
       ? { lat: actual.lat, lng: actual.lng }
-      : await resolverCoordenadas({ direccion: datos.direccion, lat, lng });
+      : await resolverCoordenadas({ direccion: datos.direccion, lat, lng, pais: req.empresaActiva?.pais });
   await obtenerPrisma().parada.update({ where: { id: paradaId }, data: { ...datos, ...coordenadas } });
   res.json(await paradasDe(id));
 }
