@@ -135,7 +135,7 @@ export async function exportarHistorial(req: Request, res: Response) {
     take: 5000,
   });
 
-  const formatoHora = new Intl.DateTimeFormat('es-AR', {
+  const formatoHora = new Intl.DateTimeFormat('es', {
     timeZone: zonaHoraria,
     hour: '2-digit',
     minute: '2-digit',
