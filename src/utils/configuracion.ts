@@ -24,6 +24,8 @@ const esquemaEntorno = z
     GEOCODIFICACION_PROVEEDOR: z.enum(['auto', 'google', 'nominatim']).default('auto'),
     // Servidor de Nominatim (OpenStreetMap). El público permite 1 búsqueda por segundo.
     NOMINATIM_URL: z.string().url().default('https://nominatim.openstreetmap.org'),
+    // Servidor de Photon (OpenStreetMap): sugerencias de lugares por nombre cuando no hay clave de Google
+    PHOTON_URL: z.string().url().default('https://photon.komoot.io'),
     CORREO_REMITENTE: z.string().default('Micros escolares <no-responder@micros.local>'),
     // Opcional: token de acceso de Expo si el proyecto exige push autenticados
     EXPO_ACCESS_TOKEN: z.string().optional(),

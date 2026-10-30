@@ -15,7 +15,7 @@ import {
   listarDestinos,
   obtenerDestino,
 } from '../controllers/destinosController';
-import { buscarDireccion } from '../controllers/geocodificacionController';
+import { buscarDireccion, sugerirLugaresDeTexto } from '../controllers/geocodificacionController';
 import {
   cambiarMembresia,
   esquemaCambiarActiva,
@@ -68,3 +68,4 @@ rutasEmpresa.patch(
 
 rutasEmpresa.get('/suscripcion', empresa, verMiSuscripcion);
 rutasEmpresa.get('/geocodificacion', empresaYConductor, buscarDireccion);
+rutasEmpresa.get('/geocodificacion/sugerencias', empresaYConductor, sugerirLugaresDeTexto);
