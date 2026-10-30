@@ -142,7 +142,16 @@ describe('sugerencias de lugares', () => {
         lugar(undefined, 'UY', [-56.149, -34.9083], { osm_value: 'house', street: 'Av. Brasil', housenumber: '3000', city: 'Montevideo' }),
       ],
     };
-    const nominatim = [{ lat: '-34.9084', lon: '-56.1491', display_name: 'Avenida Brasil 3000, Pocitos, Montevideo, Uruguay', name: '', type: 'house' }];
+    const nominatim = [
+      {
+        lat: '-34.9084',
+        lon: '-56.1491',
+        display_name: '3000, Avenida Brasil, Pocitos, Montevideo, 11300, Uruguay',
+        name: '',
+        type: 'house',
+        address: { house_number: '3000', road: 'Avenida Brasil', suburb: 'Pocitos', city: 'Montevideo', country: 'Uruguay' },
+      },
+    ];
     const llamada = jest
       .spyOn(global, 'fetch')
       .mockImplementation(async (url) => respuestaJson(String(url).includes('photon') ? photon : nominatim));
@@ -150,6 +159,7 @@ describe('sugerencias de lugares', () => {
     const sugerencias = await sugerirLugaresCon('nominatim', 'escuela costa', { pais: 'UY', cerca: { lat: -34.9, lng: -56.16 } });
 
     expect(sugerencias.map((s) => s.nombre)).toEqual(['Avenida Brasil 3000', 'Escuela 167', 'Colegio de España']);
+    // Con la calle y la altura armadas, sin el código postal
     expect(sugerencias[0]).toMatchObject({ direccion: 'Avenida Brasil 3000, Pocitos, Montevideo, Uruguay', tipo: null });
     expect(sugerencias[1]).toEqual({ nombre: 'Escuela 167', direccion: 'Joaquín Costa, Ciudad de la Costa, Uruguay', lat: -34.82, lng: -55.95, tipo: 'escuela' });
     const urls = llamada.mock.calls.map(([url]) => new URL(String(url)));

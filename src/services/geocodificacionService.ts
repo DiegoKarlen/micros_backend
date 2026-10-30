@@ -79,7 +79,15 @@ function enFila<T>(tarea: () => Promise<T>): Promise<T> {
   return resultado;
 }
 
-type LugarNominatim = { lat: string; lon: string; display_name: string; name?: string; type?: string };
+type LugarNominatim = {
+  lat: string;
+  lon: string;
+  display_name: string;
+  name?: string;
+  type?: string;
+  // Con addressdetails=1
+  address?: { road?: string; house_number?: string; suburb?: string; neighbourhood?: string; city?: string; town?: string; village?: string; state?: string; country?: string };
+};
 
 async function buscarEnNominatim(direccion: string, pais?: string, limite = 1) {
   const url = new URL('/search', configuracion.NOMINATIM_URL);
@@ -87,6 +95,7 @@ async function buscarEnNominatim(direccion: string, pais?: string, limite = 1) {
   url.searchParams.set('format', 'jsonv2');
   url.searchParams.set('limit', String(limite));
   url.searchParams.set('accept-language', 'es');
+  url.searchParams.set('addressdetails', '1');
   if (pais) url.searchParams.set('countrycodes', pais.toLowerCase());
   const respuesta = await enFila(() =>
     fetch(url, {
@@ -253,13 +262,19 @@ async function lugaresConOpenStreetMap(texto: string, opciones: OpcionesSugerenc
     opciones.pais ? buscarEnNominatim(texto, opciones.pais, 3).catch(() => []) : Promise.resolve([]),
     lugaresConPhoton(texto, opciones),
   ]);
-  const juntos: SugerenciaLugar[] = deNominatim.map((lugar) => ({
-    nombre: lugar.name || lugar.display_name.split(',')[0],
-    direccion: lugar.display_name,
-    lat: Number(lugar.lat),
-    lng: Number(lugar.lon),
-    tipo: tipoDeLugar([lugar.type ?? '']),
-  }));
+  const juntos: SugerenciaLugar[] = deNominatim.map((lugar) => {
+    // "Avenida Italia 2390, Tres Cruces, Montevideo, Uruguay" (sin el código postal ni el resto)
+    const a = lugar.address ?? {};
+    const calle = [a.road, a.house_number].filter(Boolean).join(' ');
+    const partes = [calle, a.suburb ?? a.neighbourhood, a.city ?? a.town ?? a.village ?? a.state, a.country].filter(Boolean);
+    return {
+      nombre: lugar.name || calle || lugar.display_name.split(',')[0],
+      direccion: partes.length > 1 ? partes.join(', ') : lugar.display_name,
+      lat: Number(lugar.lat),
+      lng: Number(lugar.lon),
+      tipo: tipoDeLugar([lugar.type ?? '']),
+    };
+  });
   // El mismo lugar en los dos: a menos de 100 m
   for (const lugar of dePhoton) {
     if (!juntos.some((otro) => Math.abs(otro.lat - lugar.lat) < 0.001 && Math.abs(otro.lng - lugar.lng) < 0.001)) juntos.push(lugar);
