@@ -14,6 +14,10 @@
  *   --desde=2000               metros antes de la primera parada donde arranca el micro (0: arranca en la parada)
  *   --sin-marcar               no marca a los pasajeros
  *   --sin-terminar             deja el viaje en curso al llegar
+ *   --marca-el-conductor       el conductor usa la app: inicia el viaje, marca a los chicos, avisa
+ *                              la llegada y termina; el simulador solo mueve el micro (espera a que
+ *                              lo inicie y, en cada parada, a que los marque). En la app del
+ *                              conductor, EXPO_PUBLIC_GPS_SIMULADO=true para que no mande su GPS.
  *
  * Los recorridos del seed van de lunes a viernes: un fin de semana no hay recorridos del día.
  */
@@ -37,6 +41,18 @@ const VELOCIDAD_KMH = Number(argumentos.velocidad ?? 40);
 const DESDE_M = Number(argumentos.desde ?? 2000);
 const PASO_S = 1; // un punto por segundo, como el GPS del celular
 const ESPERA_EN_PARADA_S = 10;
+const MARCA_EL_CONDUCTOR = Boolean(argumentos['marca-el-conductor']);
+// Cada cuánto mira si el conductor ya marcó (con --marca-el-conductor)
+const CONSULTA_S = 3;
+
+type Detalle = {
+  estado: string;
+  llegadaDestinoEn: string | null;
+  pasajeros: { id: string; nombre: string; paradaId: string | null; estado: string }[];
+};
+
+// El conductor terminó (o canceló) el viaje desde la app
+class ViajeTerminado extends Error {}
 
 let token = '';
 const esperar = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
@@ -99,6 +115,15 @@ async function principal() {
   let viajeId = recorrido.viaje?.estado === 'en_curso' ? recorrido.viaje.id : '';
   if (viajeId) {
     console.log(`[${hora()}] Sigo el viaje en curso de "${recorrido.nombre}" (${viajeId})`);
+  } else if (MARCA_EL_CONDUCTOR) {
+    console.log(`[${hora()}] Esperando que el conductor inicie el viaje de "${recorrido.nombre}" en la app...`);
+    while (!viajeId) {
+      await esperar(CONSULTA_S * 1000);
+      const delDia = await api<{ recorridos: Recorrido[] }>('GET', '/api/app/recorridos-del-dia');
+      const viaje = delDia.recorridos.find((r) => r.id === recorrido.id)?.viaje;
+      if (viaje?.estado === 'en_curso') viajeId = viaje.id;
+    }
+    console.log(`[${hora()}] El conductor inició el viaje (${viajeId})`);
   } else {
     viajeId = (await api<{ id: string }>('POST', '/api/viajes', { recorridoId: recorrido.id })).id;
     console.log(`[${hora()}] Viaje iniciado en "${recorrido.nombre}" (${viajeId})`);
@@ -111,9 +136,16 @@ async function principal() {
   let lote: { lat: number; lng: number; velocidad: number; rumbo: number; registradaEn: string }[] = [];
   let ultimoEnvio = Date.now();
 
+  const detalle = () => api<Detalle>('GET', `/api/viajes/${viajeId}`);
+
   const enviarLote = async () => {
     if (!lote.length) return;
-    await api('POST', `/api/viajes/${viajeId}/ubicaciones`, { puntos: lote });
+    try {
+      await api('POST', `/api/viajes/${viajeId}/ubicaciones`, { puntos: lote });
+    } catch (error) {
+      if (MARCA_EL_CONDUCTOR && (await detalle()).estado !== 'en_curso') throw new ViajeTerminado();
+      throw error;
+    }
     const ultimo = lote[lote.length - 1];
     console.log(`[${hora()}] ${lote.length} posiciones (última ${ultimo.lat.toFixed(5)}, ${ultimo.lng.toFixed(5)})`);
     lote = [];
@@ -124,6 +156,44 @@ async function principal() {
     lote.push({ ...punto, velocidad, rumbo: Math.round(direccion), registradaEn: new Date().toISOString() });
     if (Date.now() - ultimoEnvio >= INTERVALO_S * 1000) await enviarLote();
     await esperar(PASO_S * 1000);
+  };
+
+  // Con --marca-el-conductor: el micro queda quieto en el punto, mandando su ubicación, hasta que
+  // se cumpla la condición (lo que marca el conductor en la app)
+  const esperarAlConductor = async (punto: Punto, mensaje: string, listo: (viaje: Detalle) => boolean) => {
+    let viaje = await detalle();
+    if (viaje.estado !== 'en_curso') throw new ViajeTerminado();
+    if (listo(viaje)) return;
+    console.log(`[${hora()}] ${mensaje}`);
+    let ultimaConsulta = Date.now();
+    for (;;) {
+      await registrar(punto, 0, 0);
+      if (Date.now() - ultimaConsulta < CONSULTA_S * 1000) continue;
+      ultimaConsulta = Date.now();
+      viaje = await detalle();
+      if (viaje.estado !== 'en_curso') throw new ViajeTerminado();
+      if (listo(viaje)) return;
+    }
+  };
+  const nombres = (viaje: Detalle, filtro: (p: Detalle['pasajeros'][number]) => boolean) =>
+    viaje.pasajeros.filter(filtro).map((p) => p.nombre).join(', ');
+
+  // Lo que espera en cada parada: ida, que suban (o no estaban) los de la casa; vuelta, que suban
+  // todos en el destino y que bajen los de cada casa
+  const esperarMarcas = async (parada: Parada) => {
+    if (parada.tipo === 'casa' && esIda) {
+      const pendientes = (p: Detalle['pasajeros'][number]) => p.paradaId === parada.id && p.estado === 'pendiente';
+      const viaje = await detalle();
+      await esperarAlConductor(parada, `Esperando que marques a ${nombres(viaje, pendientes)} (subió / no estaba)`, (v) => !v.pasajeros.some(pendientes));
+    } else if (parada.tipo === 'casa') {
+      const arriba = (p: Detalle['pasajeros'][number]) => p.paradaId === parada.id && p.estado === 'subio';
+      const viaje = await detalle();
+      await esperarAlConductor(parada, `Esperando que marques que bajó ${nombres(viaje, arriba)}`, (v) => !v.pasajeros.some(arriba));
+    } else if (!esIda) {
+      const pendientes = (p: Detalle['pasajeros'][number]) => p.estado === 'pendiente';
+      const viaje = await detalle();
+      await esperarAlConductor(parada, `Esperando que marques a ${nombres(viaje, pendientes)} (subió / no estaba)`, (v) => !v.pasajeros.some(pendientes));
+    }
   };
 
   const marcar = async (parada: Parada, estado: 'subio' | 'bajo') => {
@@ -164,7 +234,8 @@ async function principal() {
     console.log(`[${hora()}] Parada ${parada.orden} (${parada.tipo}): ${parada.direccion}`);
     // En la parada: un rato quieto mientras sube (ida) o baja (vuelta) cada chico
     for (let s = 0; s < ESPERA_EN_PARADA_S; s += PASO_S) await registrar(parada, 0, 0);
-    if (parada.tipo === 'casa') await marcar(parada, esIda ? 'subio' : 'bajo');
+    if (MARCA_EL_CONDUCTOR) await esperarMarcas(parada);
+    else if (parada.tipo === 'casa') await marcar(parada, esIda ? 'subio' : 'bajo');
     else if (!esIda) for (const casa of paradas.filter((p) => p.tipo === 'casa')) await marcar(casa, 'subio');
 
     const siguiente = paradas[i + 1];
@@ -172,6 +243,13 @@ async function principal() {
     await recorrer(parada, siguiente);
   }
   await enviarLote();
+
+  if (MARCA_EL_CONDUCTOR) {
+    const ultima = paradas[paradas.length - 1];
+    if (esIda) await esperarAlConductor(ultima, 'Llegamos: esperando que toques "Llegué a destino"', (v) => Boolean(v.llegadaDestinoEn));
+    await esperarAlConductor(ultima, 'Esperando que termines el viaje en la app', () => false);
+    return;
+  }
 
   await api('POST', `/api/viajes/${viajeId}/llegada`);
   console.log(`[${hora()}] Llegada a destino`);
@@ -186,6 +264,10 @@ async function principal() {
 }
 
 principal().catch((error: Error) => {
+  if (error instanceof ViajeTerminado) {
+    console.log(`[${hora()}] El conductor terminó el viaje. Listo.`);
+    return;
+  }
   console.error(error.message);
   process.exit(1);
 });
