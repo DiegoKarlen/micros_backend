@@ -164,6 +164,8 @@ model Membresia {
 model Invitacion {
   id            String       @id @default(uuid()) @db.Char(36)
   empresaId     String       @map("empresa_id") @db.Char(36)
+  // Cómo se llama la persona invitada (para mostrarla mientras no acepta)
+  nombre        String?      @db.VarChar(150)
   email         String?      @db.VarChar(200)
   telefono      String?      @db.VarChar(30)
   rol           RolMembresia
@@ -379,6 +381,14 @@ model Pasajero {
   apellido        String    @db.VarChar(100)
   fechaNacimiento DateTime? @map("fecha_nacimiento") @db.Date
   observaciones   String?   @db.Text
+  // Su casa: de acá se lo levanta y acá se lo deja. Las paradas de sus recorridos salen de esto
+  direccion       String?   @db.VarChar(255)
+  lat             Decimal?  @db.Decimal(10, 7)
+  lng             Decimal?  @db.Decimal(10, 7)
+  // Opcional: en la vuelta se lo deja en otra dirección (por ejemplo, la casa de la abuela)
+  direccionVuelta String?   @map("direccion_vuelta") @db.VarChar(255)
+  latVuelta       Decimal?  @map("lat_vuelta") @db.Decimal(10, 7)
+  lngVuelta       Decimal?  @map("lng_vuelta") @db.Decimal(10, 7)
   activo          Boolean   @default(true)
   creadoEn        DateTime  @default(now()) @map("creado_en")
   actualizadoEn   DateTime  @updatedAt @map("actualizado_en")

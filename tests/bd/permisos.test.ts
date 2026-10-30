@@ -76,10 +76,10 @@ const MATRIZ: [Metodo, string, Rol[]][] = [
   ['get', '/api/padres', GESTION_Y_CONDUCTOR],
   ['patch', `/api/padres/${id}`, GESTION],
 
-  ['get', '/api/invitaciones', GESTION_Y_CONDUCTOR],
-  ['post', '/api/invitaciones', GESTION_Y_CONDUCTOR],
-  ['post', `/api/invitaciones/${id}/link`, GESTION_Y_CONDUCTOR],
-  ['delete', `/api/invitaciones/${id}`, GESTION_Y_CONDUCTOR],
+  ['get', '/api/invitaciones', TODOS],
+  ['post', '/api/invitaciones', TODOS],
+  ['post', `/api/invitaciones/${id}/link`, TODOS],
+  ['delete', `/api/invitaciones/${id}`, TODOS],
 
   ['get', '/api/recorridos', GESTION_Y_CONDUCTOR],
   ['get', `/api/recorridos/${id}`, GESTION_Y_CONDUCTOR],
@@ -100,6 +100,7 @@ const MATRIZ: [Metodo, string, Rol[]][] = [
   ['post', `/api/pasajeros/${id}/padres`, GESTION],
   ['delete', `/api/pasajeros/${id}/padres/${otroId}`, GESTION],
   ['post', `/api/pasajeros/${id}/recorridos`, GESTION_Y_CONDUCTOR],
+  ['put', `/api/pasajeros/${id}/recorridos`, GESTION_Y_CONDUCTOR],
   ['put', `/api/pasajeros/${id}/recorridos/${otroId}`, GESTION],
   ['delete', `/api/pasajeros/${id}/recorridos/${otroId}`, GESTION],
 
@@ -125,6 +126,7 @@ const MATRIZ: [Metodo, string, Rol[]][] = [
 
   ['get', '/api/mensajes', TODOS],
   ['post', '/api/mensajes', GESTION_Y_CONDUCTOR],
+  ['post', '/api/mensajes/a-la-empresa', ['admin', 'padre']],
   ['post', `/api/mensajes/${id}/respuestas`, TODOS],
   ['post', `/api/mensajes/${id}/leido`, TODOS],
   ['get', '/api/mensajes-rapidos', GESTION_Y_CONDUCTOR],

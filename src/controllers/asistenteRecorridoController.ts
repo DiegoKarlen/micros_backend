@@ -186,7 +186,10 @@ export async function crearConAsistente(req: Request, res: Response) {
     // Pasajeros, asignados a su parada en cada sentido en que viajan
     const pasajeros = [];
     for (const chico of datos.chicos) {
-      const pasajero = await tx.pasajero.create({ data: { empresaId, nombre: chico.nombre, apellido: chico.apellido } });
+      const casa = datos.paradas[chico.parada];
+      const pasajero = await tx.pasajero.create({
+        data: { empresaId, nombre: chico.nombre, apellido: chico.apellido, direccion: casa.direccion, lat: casa.lat, lng: casa.lng },
+      });
       for (const sentido of [ida, vuelta]) {
         const paradaId = sentido?.paradaDe.get(chico.parada);
         if (sentido && paradaId) await tx.pasajeroRecorrido.create({ data: { pasajeroId: pasajero.id, recorridoId: sentido.recorrido.id, paradaId } });
@@ -202,6 +205,7 @@ export async function crearConAsistente(req: Request, res: Response) {
       const clave = claveContacto(chico.contacto);
       const { link } = await guardarInvitacion(tx, {
         empresaId,
+        nombre: chico.contacto.nombre,
         email: chico.contacto.email ?? null,
         telefono: chico.contacto.telefono ?? null,
         rol: 'padre',
@@ -217,6 +221,7 @@ export async function crearConAsistente(req: Request, res: Response) {
       const contacto = datos.conductor.contacto;
       const { link } = await guardarInvitacion(tx, {
         empresaId,
+        nombre: contacto.nombre,
         email: contacto.email ?? null,
         telefono: contacto.telefono ?? null,
         rol: 'conductor',

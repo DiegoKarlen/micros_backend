@@ -17,6 +17,8 @@ const NOMBRES_ROL: Record<RolMembresia, string> = {
 
 type DatosInvitacion = {
   empresaId: string;
+  // Cómo se llama (para mostrarla mientras no acepta)
+  nombre?: string | null;
   // Sin email, la invitación se comparte con el link (WhatsApp) y el email se pide al aceptarla
   email?: string | null;
   telefono?: string | null;
@@ -40,6 +42,7 @@ export async function guardarInvitacion(prisma: Prisma.TransactionClient, datos:
   const invitacion = await prisma.invitacion.create({
     data: {
       empresaId: datos.empresaId,
+      nombre: datos.nombre ?? null,
       email: datos.email ?? null,
       telefono: datos.telefono ?? null,
       rol: datos.rol,
@@ -89,6 +92,7 @@ export async function crearYEnviarInvitacion(datos: DatosInvitacion) {
 
 export const datosInvitacion = (invitacion: {
   id: string;
+  nombre?: string | null;
   email: string | null;
   telefono: string | null;
   rol: RolMembresia;
@@ -98,6 +102,7 @@ export const datosInvitacion = (invitacion: {
   creadaEn: Date;
 }) => ({
   id: invitacion.id,
+  nombre: invitacion.nombre ?? null,
   email: invitacion.email,
   telefono: invitacion.telefono,
   rol: invitacion.rol,

@@ -11,6 +11,8 @@ import {
   listarMensajesRapidos,
   marcarMensajeLeido,
   responderMensaje,
+  avisarALaEmpresa,
+  esquemaAvisarEmpresa,
 } from '../controllers/mensajesController';
 import { accesoEmpresa } from '../middleware/autenticacion';
 import { validar } from '../middleware/validar';
@@ -21,6 +23,8 @@ const conId = validar({ params: esquemaParamsId });
 export const rutasMensajes = Router();
 rutasMensajes.get('/', accesoEmpresa('empresa', 'conductor', 'padre'), listarMensajes);
 rutasMensajes.post('/', accesoEmpresa('empresa', 'conductor'), validar({ body: esquemaEnviarMensaje }), enviarMensaje);
+// Un padre les escribe a los responsables de la empresa ("Avisar a la empresa" en la app)
+rutasMensajes.post('/a-la-empresa', accesoEmpresa('padre'), validar({ body: esquemaAvisarEmpresa }), avisarALaEmpresa);
 rutasMensajes.post('/:id/respuestas', accesoEmpresa('empresa', 'conductor', 'padre'), validar({ params: esquemaParamsId, body: esquemaResponder }), responderMensaje);
 rutasMensajes.post('/:id/leido', accesoEmpresa('empresa', 'conductor', 'padre'), conId, marcarMensajeLeido);
 

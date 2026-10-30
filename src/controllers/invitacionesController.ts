@@ -13,6 +13,7 @@ import { generarToken, hashearToken } from '../utils/tokens';
 // Con email, celular o los dos: sin email se comparte el link (por ejemplo, por WhatsApp)
 export const esquemaCrearInvitacion = z
   .object({
+    nombre: esquemaTextoOpcional(150),
     email: esquemaEmail.optional(),
     telefono: esquemaTelefono.optional(),
     rol: z.enum(RolMembresia),
@@ -38,9 +39,10 @@ export const esquemaAceptarInvitacion = z.object({
 });
 
 /**
- * Crea una invitación en la empresa activa y la manda por email.
+ * Crea una invitación en la empresa activa y la manda por email (si tiene); vuelve con el link.
  * - Admin del sistema y rol empresa: cualquier rol; para padres, pasajeroId opcional.
  * - Conductor: solo padres, y con pasajeroId de un pasajero de sus recorridos.
+ * - Padre: solo otro familiar de uno de sus hijos ("Sumar a otro familiar" en la app).
  */
 export async function crearInvitacion(req: Request, res: Response) {
   const usuario = req.usuario;
