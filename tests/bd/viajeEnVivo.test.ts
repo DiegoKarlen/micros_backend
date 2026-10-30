@@ -213,6 +213,17 @@ describe('durante el viaje', () => {
     expect(hijo).toMatchObject({ estado: 'subio', marcadoEn: expect.any(String) });
   });
 
+  it('el otro padre ve que el micro ya atendió esa parada, sin saber quién sube ahí', async () => {
+    const respuesta = await como(a.padreDos, a.empresa.id).get(`/api/viajes/${viajeId}`);
+
+    // Parada 1: Hijo1 subió y Hijo3 no viaja; parada 2 (la suya): Hijo2 sigue pendiente
+    expect(respuesta.body.paradas).toEqual([
+      expect.objectContaining({ orden: 1, propia: false, atendida: true, atendidaEn: expect.any(String) }),
+      expect.objectContaining({ orden: 2, propia: true, atendida: false, atendidaEn: null }),
+    ]);
+    expect(JSON.stringify(respuesta.body)).not.toContain(a.hijoUno.id);
+  });
+
   it('valida el estado y que el pasajero sea del viaje', async () => {
     const conductor = como(a.conductor, a.empresa.id);
     expect((await conductor.put(`/api/viajes/${viajeId}/pasajeros/${a.hijoUno.id}`, { estado: 'pendiente' })).status).toBe(400);
