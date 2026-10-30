@@ -78,11 +78,13 @@ const MATRIZ: [Metodo, string, Rol[]][] = [
 
   ['get', '/api/invitaciones', GESTION_Y_CONDUCTOR],
   ['post', '/api/invitaciones', GESTION_Y_CONDUCTOR],
+  ['post', `/api/invitaciones/${id}/link`, GESTION_Y_CONDUCTOR],
   ['delete', `/api/invitaciones/${id}`, GESTION_Y_CONDUCTOR],
 
   ['get', '/api/recorridos', GESTION_Y_CONDUCTOR],
   ['get', `/api/recorridos/${id}`, GESTION_Y_CONDUCTOR],
   ['post', '/api/recorridos', GESTION],
+  ['post', '/api/recorridos/asistente', GESTION],
   ['put', `/api/recorridos/${id}`, GESTION],
   ['delete', `/api/recorridos/${id}`, GESTION],
   ['post', `/api/recorridos/${id}/paradas`, GESTION],

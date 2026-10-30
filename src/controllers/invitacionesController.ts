@@ -1,23 +1,26 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { RolMembresia } from '../generated/prisma/enums';
-import { crearYEnviarInvitacion, datosInvitacion } from '../services/invitacionService';
+import { crearYEnviarInvitacion, datosInvitacion, DIAS_VIGENCIA_INVITACION, linkDeInvitacion } from '../services/invitacionService';
 import { filtroPasajerosVisibles, gestionaEmpresa } from '../services/visibilidadService';
-import { hashearContrasena } from '../utils/contrasenas';
+import { hashearContrasena, verificarContrasena } from '../utils/contrasenas';
 import { ErrorHttp, noAutenticado, sinPermiso } from '../utils/errores';
 import { esquemaEmail, esquemaId, esquemaTelefono, esquemaTextoOpcional } from '../utils/esquemas';
 import { esquemaContrasena } from '../utils/politicaContrasena';
 import { obtenerPrisma } from '../utils/prisma';
-import { hashearToken } from '../utils/tokens';
+import { generarToken, hashearToken } from '../utils/tokens';
 
-export const esquemaCrearInvitacion = z.object({
-  email: esquemaEmail,
-  telefono: esquemaTelefono.optional(),
-  rol: z.enum(RolMembresia),
-  // Solo para rol padre: al aceptar queda vinculado con este pasajero
-  pasajeroId: esquemaId.optional(),
-  parentesco: esquemaTextoOpcional(50),
-});
+// Con email, celular o los dos: sin email se comparte el link (por ejemplo, por WhatsApp)
+export const esquemaCrearInvitacion = z
+  .object({
+    email: esquemaEmail.optional(),
+    telefono: esquemaTelefono.optional(),
+    rol: z.enum(RolMembresia),
+    // Solo para rol padre: al aceptar queda vinculado con este pasajero
+    pasajeroId: esquemaId.optional(),
+    parentesco: esquemaTextoOpcional(50),
+  })
+  .refine((d) => d.email || d.telefono, { message: 'Indicá el email o el celular', path: ['email'] });
 
 export const esquemaListarInvitaciones = z.object({ rol: z.enum(RolMembresia).optional() });
 
@@ -25,6 +28,8 @@ export const esquemaTokenInvitacion = z.object({ token: z.string().min(1).max(20
 
 export const esquemaAceptarInvitacion = z.object({
   token: z.string().min(1).max(200),
+  // Solo si la invitación no tiene email (se compartió por link): con qué email entra
+  email: esquemaEmail.optional(),
   // Obligatorios solo si el email todavía no tiene usuario
   nombre: z.string().trim().min(1).max(100).optional(),
   apellido: z.string().trim().min(1).max(100).optional(),
@@ -62,7 +67,8 @@ export async function crearInvitacion(req: Request, res: Response) {
   }
 
   const invitacion = await crearYEnviarInvitacion({ ...datos, empresaId: empresa.id, invitadoPor: usuario });
-  res.status(201).json(datosInvitacion(invitacion));
+  // El link solo se devuelve a quien invita, para que lo comparta
+  res.status(201).json({ ...datosInvitacion(invitacion), link: invitacion.link });
 }
 
 // Invitaciones pendientes (sin aceptar): la empresa ve todas; el conductor, las que mandó él.
@@ -99,6 +105,28 @@ export async function cancelarInvitacion(req: Request, res: Response) {
   res.status(204).end();
 }
 
+/**
+ * Un link nuevo para una invitación pendiente (el token en claro no se guarda, así que se
+ * cambia: el link anterior deja de andar) y otros 7 días de vigencia. Mismos permisos que cancelar.
+ */
+export async function nuevoLinkDeInvitacion(req: Request, res: Response) {
+  const usuario = req.usuario;
+  const empresa = req.empresaActiva;
+  if (!usuario || !empresa) throw noAutenticado();
+  const token = generarToken();
+  const actualizadas = await obtenerPrisma().invitacion.updateMany({
+    where: {
+      id: req.params.id as string,
+      empresaId: empresa.id,
+      aceptadaEn: null,
+      ...(gestionaEmpresa(usuario, empresa) ? {} : { invitadoPorId: usuario.id }),
+    },
+    data: { token: hashearToken(token), venceEn: new Date(Date.now() + DIAS_VIGENCIA_INVITACION * 24 * 60 * 60 * 1000) },
+  });
+  if (actualizadas.count === 0) throw new ErrorHttp(404, 'Invitación no encontrada o ya aceptada', 'NO_ENCONTRADO');
+  res.json({ link: linkDeInvitacion(token) });
+}
+
 async function buscarPorToken(token: string) {
   const invitacion = await obtenerPrisma().invitacion.findUnique({
     where: { token: hashearToken(token) },
@@ -123,12 +151,18 @@ export async function consultarInvitacion(req: Request, res: Response) {
     vencida: invitacion.venceEn <= new Date(),
     aceptada: Boolean(invitacion.aceptadaEn),
     usuarioExistente,
+    // Se compartió por link: la persona elige con qué email entra
+    pideEmail: !invitacion.email,
   });
 }
 
 /**
  * Acepta una invitación. Si el email ya tiene usuario se le suma la membresía
  * (o se reactiva si la tenía); si no, se crea el usuario con nombre, apellido y contraseña.
+ * Si la invitación no tenía email (se compartió el link), el email lo pone quien acepta y, si ya
+ * tiene usuario, tiene que poner su contraseña (el link solo no alcanza para sumarse a esa cuenta).
+ * Un padre se vincula además con los hijos de sus otras invitaciones pendientes en la empresa
+ * (mismo celular o email), y un conductor invitado con su camioneta queda como su chofer habitual.
  */
 export async function aceptarInvitacion(req: Request, res: Response) {
   const datos = req.body as z.infer<typeof esquemaAceptarInvitacion>;
@@ -139,11 +173,16 @@ export async function aceptarInvitacion(req: Request, res: Response) {
   if (invitacion.empresa.estado !== 'activa') {
     throw new ErrorHttp(409, 'La empresa no está activa', 'EMPRESA_INACTIVA');
   }
-  if (!invitacion.email) throw new ErrorHttp(400, 'La invitación no tiene email', 'INVITACION_SIN_EMAIL');
-  const email = invitacion.email;
+  const email = invitacion.email ?? datos.email;
+  if (!email) throw new ErrorHttp(400, 'Indicá tu email', 'EMAIL_REQUERIDO');
 
   const prisma = obtenerPrisma();
   const existente = await prisma.usuario.findUnique({ where: { email } });
+  if (existente && !invitacion.email) {
+    if (!datos.contrasena || !(await verificarContrasena(datos.contrasena, existente.passwordHash))) {
+      throw new ErrorHttp(401, 'Ese email ya tiene cuenta: poné su contraseña para sumarte', 'CONTRASENA_INCORRECTA');
+    }
+  }
   if (!existente && (!datos.nombre || !datos.apellido || !datos.contrasena)) {
     throw new ErrorHttp(400, 'Completá nombre, apellido y contraseña', 'DATOS_INCOMPLETOS');
   }
@@ -180,18 +219,42 @@ export async function aceptarInvitacion(req: Request, res: Response) {
       },
     });
 
-    // Invitación de padre con pasajero: queda vinculado (si el pasajero sigue en la empresa)
-    if (invitacion.rol === 'padre' && invitacion.pasajeroId) {
-      const pasajero = await tx.pasajero.findFirst({
-        where: { id: invitacion.pasajeroId, empresaId: invitacion.empresaId },
-        select: { id: true },
+    // Invitación de padre con pasajero: queda vinculado (si el pasajero sigue en la empresa), y
+    // también con los de sus otras invitaciones pendientes (hermanos: un solo link alcanza)
+    if (invitacion.rol === 'padre') {
+      // Mismo celular (solo los dígitos: "099 123 456" = "099123456") o mismo email
+      const digitos = (telefono: string | null) => telefono?.replace(/\D/g, '') || null;
+      const mismoContacto = (otra: { telefono: string | null; email: string | null }) =>
+        (digitos(invitacion.telefono) !== null && digitos(otra.telefono) === digitos(invitacion.telefono)) ||
+        (invitacion.email !== null && otra.email === invitacion.email);
+      const pendientes = await tx.invitacion.findMany({
+        where: { empresaId: invitacion.empresaId, rol: 'padre', aceptadaEn: null, venceEn: { gt: new Date() }, id: { not: invitacion.id } },
       });
-      if (pasajero) {
-        await tx.padrePasajero.upsert({
-          where: { padreId_pasajeroId: { padreId: usuario.id, pasajeroId: pasajero.id } },
-          update: {},
-          create: { padreId: usuario.id, pasajeroId: pasajero.id, parentesco: invitacion.parentesco },
-        });
+      const otras = pendientes.filter(mismoContacto);
+      if (otras.length) {
+        await tx.invitacion.updateMany({ where: { id: { in: otras.map((o) => o.id) } }, data: { aceptadaEn: new Date() } });
+      }
+      for (const { pasajeroId, parentesco } of [invitacion, ...otras]) {
+        if (!pasajeroId) continue;
+        const pasajero = await tx.pasajero.findFirst({ where: { id: pasajeroId, empresaId: invitacion.empresaId }, select: { id: true } });
+        if (pasajero) {
+          await tx.padrePasajero.upsert({
+            where: { padreId_pasajeroId: { padreId: usuario.id, pasajeroId: pasajero.id } },
+            update: {},
+            create: { padreId: usuario.id, pasajeroId: pasajero.id, parentesco },
+          });
+        }
+      }
+    }
+
+    // Conductor invitado con su camioneta: chofer habitual y conductor de sus recorridos sin conductor
+    if (invitacion.rol === 'conductor' && invitacion.camionetaId) {
+      const camioneta = await tx.camioneta.findFirst({ where: { id: invitacion.camionetaId, empresaId: invitacion.empresaId } });
+      if (camioneta) {
+        if (!camioneta.conductorHabitualId) {
+          await tx.camioneta.update({ where: { id: camioneta.id }, data: { conductorHabitualId: usuario.id } });
+        }
+        await tx.recorrido.updateMany({ where: { camionetaId: camioneta.id, conductorId: null }, data: { conductorId: usuario.id } });
       }
     }
   });

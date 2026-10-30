@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { ErrorHttp, noAutenticado } from '../utils/errores';
-import { esquemaTextoOpcional } from '../utils/esquemas';
+import { esquemaId, esquemaTextoOpcional } from '../utils/esquemas';
 import { obtenerPrisma } from '../utils/prisma';
 
 export const esquemaCamioneta = z.object({
@@ -13,8 +13,21 @@ export const esquemaCamioneta = z.object({
     .pipe(z.string().min(5, 'Patente inválida').max(10, 'Patente inválida')),
   marcaModelo: esquemaTextoOpcional(100),
   capacidad: z.number().int().min(1, 'Tiene que tener al menos un lugar').max(100),
+  // El chofer de siempre (un conductor activo de la empresa); null: sin chofer habitual
+  conductorHabitualId: esquemaId.nullable().optional(),
   activa: z.boolean().default(true),
 });
+
+// Con el chofer habitual (id, nombre y apellido) para mostrarlo y proponerlo en el asistente
+const incluirChofer = { conductorHabitual: { select: { id: true, nombre: true, apellido: true } } } as const;
+
+export async function verificarConductor(empresaId: string, conductorId: string | null | undefined) {
+  if (!conductorId) return;
+  const membresia = await obtenerPrisma().membresia.findFirst({
+    where: { usuarioId: conductorId, empresaId, rol: 'conductor', activa: true },
+  });
+  if (!membresia) throw new ErrorHttp(400, 'El conductor no es de esta empresa', 'REFERENCIA_INVALIDA');
+}
 
 const empresaDe = (req: Request) => {
   if (!req.empresaActiva) throw noAutenticado();
@@ -42,19 +55,22 @@ export async function listarCamionetas(req: Request, res: Response) {
       ...(busqueda ? { OR: [{ patente: { contains: busqueda } }, { marcaModelo: { contains: busqueda } }] } : {}),
     },
     orderBy: { patente: 'asc' },
+    include: incluirChofer,
   });
   res.json(camionetas);
 }
 
 export async function obtenerCamioneta(req: Request, res: Response) {
-  res.json(await buscarCamioneta(req.params.id as string, empresaDe(req)));
+  const camioneta = await buscarCamioneta(req.params.id as string, empresaDe(req));
+  res.json(await obtenerPrisma().camioneta.findUniqueOrThrow({ where: { id: camioneta.id }, include: incluirChofer }));
 }
 
 export async function crearCamioneta(req: Request, res: Response) {
   const empresaId = empresaDe(req);
   const datos = req.body as z.infer<typeof esquemaCamioneta>;
   await verificarPatenteLibre(empresaId, datos.patente);
-  res.status(201).json(await obtenerPrisma().camioneta.create({ data: { ...datos, empresaId } }));
+  await verificarConductor(empresaId, datos.conductorHabitualId);
+  res.status(201).json(await obtenerPrisma().camioneta.create({ data: { ...datos, empresaId }, include: incluirChofer }));
 }
 
 export async function actualizarCamioneta(req: Request, res: Response) {
@@ -63,7 +79,8 @@ export async function actualizarCamioneta(req: Request, res: Response) {
   await buscarCamioneta(id, empresaId);
   const datos = req.body as z.infer<typeof esquemaCamioneta>;
   await verificarPatenteLibre(empresaId, datos.patente, id);
-  res.json(await obtenerPrisma().camioneta.update({ where: { id }, data: datos }));
+  await verificarConductor(empresaId, datos.conductorHabitualId);
+  res.json(await obtenerPrisma().camioneta.update({ where: { id }, data: datos, include: incluirChofer }));
 }
 
 // Si ya se usó en recorridos o viajes no se borra: se desactiva.

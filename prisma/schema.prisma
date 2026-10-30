@@ -81,18 +81,18 @@ enum TipoAviso {
 // ---------- Empresas y usuarios ----------
 
 model Empresa {
-  id            String        @id @default(uuid()) @db.Char(36)
-  razonSocial   String        @map("razon_social") @db.VarChar(200)
+  id                   String        @id @default(uuid()) @db.Char(36)
+  razonSocial          String        @map("razon_social") @db.VarChar(200)
   // Identificación fiscal del país (RUT, CUIT, RFC, NIT...): única dentro de cada país
-  identificacionFiscal String @map("identificacion_fiscal") @db.VarChar(30)
+  identificacionFiscal String        @map("identificacion_fiscal") @db.VarChar(30)
   // País (ISO 3166-1 alfa-2, "UY") y zona horaria (IANA): "hoy" de sus recorridos, ausencias e historial
-  pais          String        @default("UY") @db.Char(2)
-  zonaHoraria   String        @default("America/Montevideo") @map("zona_horaria") @db.VarChar(50)
-  emailContacto String?       @map("email_contacto") @db.VarChar(200)
-  telefono      String?       @db.VarChar(30)
-  estado        EstadoEmpresa @default(activa)
-  creadaEn      DateTime      @default(now()) @map("creada_en")
-  actualizadaEn DateTime      @updatedAt @map("actualizada_en")
+  pais                 String        @default("UY") @db.Char(2)
+  zonaHoraria          String        @default("America/Montevideo") @map("zona_horaria") @db.VarChar(50)
+  emailContacto        String?       @map("email_contacto") @db.VarChar(200)
+  telefono             String?       @db.VarChar(30)
+  estado               EstadoEmpresa @default(activa)
+  creadaEn             DateTime      @default(now()) @map("creada_en")
+  actualizadaEn        DateTime      @updatedAt @map("actualizada_en")
 
   membresias          Membresia[]
   invitaciones        Invitacion[]
@@ -123,11 +123,12 @@ model Usuario {
   creadoEn       DateTime  @default(now()) @map("creado_en")
   actualizadoEn  DateTime  @updatedAt @map("actualizado_en")
 
-  membresias              Membresia[]          @relation("MembresiaUsuario")
-  membresiasCreadas       Membresia[]          @relation("MembresiaCreadaPor")
+  membresias              Membresia[]              @relation("MembresiaUsuario")
+  membresiasCreadas       Membresia[]              @relation("MembresiaCreadaPor")
   invitacionesEnviadas    Invitacion[]
   dispositivos            Dispositivo[]
   recorridosComoConductor Recorrido[]
+  camionetasHabituales    Camioneta[]
   viajesComoConductor     Viaje[]
   hijos                   PadrePasajero[]
   ausenciasAvisadas       Ausencia[]
@@ -172,13 +173,17 @@ model Invitacion {
   // Solo para rol padre: al aceptar se vincula con este pasajero (padre_pasajero)
   pasajeroId    String?      @map("pasajero_id") @db.Char(36)
   parentesco    String?      @db.VarChar(50)
+  // Solo para rol conductor: al aceptar queda como chofer habitual de esta camioneta y de sus
+  // recorridos sin conductor
+  camionetaId   String?      @map("camioneta_id") @db.Char(36)
   venceEn       DateTime     @map("vence_en")
   aceptadaEn    DateTime?    @map("aceptada_en")
   creadaEn      DateTime     @default(now()) @map("creada_en")
 
-  empresa     Empresa   @relation(fields: [empresaId], references: [id])
-  invitadoPor Usuario   @relation(fields: [invitadoPorId], references: [id])
-  pasajero    Pasajero? @relation(fields: [pasajeroId], references: [id], onDelete: SetNull)
+  empresa     Empresa    @relation(fields: [empresaId], references: [id])
+  invitadoPor Usuario    @relation(fields: [invitadoPorId], references: [id])
+  pasajero    Pasajero?  @relation(fields: [pasajeroId], references: [id], onDelete: SetNull)
+  camioneta   Camioneta? @relation(fields: [camionetaId], references: [id], onDelete: SetNull)
 
   @@index([empresaId])
   @@index([pasajeroId])
@@ -251,18 +256,18 @@ model FranjaPrecio {
 }
 
 model PeriodoSuscripcion {
-  id                String     @id @default(uuid()) @db.Char(36)
-  empresaId         String     @map("empresa_id") @db.Char(36)
+  id               String     @id @default(uuid()) @db.Char(36)
+  empresaId        String     @map("empresa_id") @db.Char(36)
   // formato "2026-10"
-  periodo           String     @db.Char(7)
-  pasajerosActivos  Int        @map("pasajeros_activos")
-  franjaId          String     @map("franja_id") @db.Char(36)
-  monto             Decimal    @db.Decimal(12, 2)
-  estadoPago        EstadoPago @default(pendiente) @map("estado_pago")
-  pagadoEn          DateTime?  @map("pagado_en") @db.Date
-  nota              String?    @db.Text
-  creadoEn          DateTime   @default(now()) @map("creado_en")
-  actualizadoEn     DateTime   @updatedAt @map("actualizado_en")
+  periodo          String     @db.Char(7)
+  pasajerosActivos Int        @map("pasajeros_activos")
+  franjaId         String     @map("franja_id") @db.Char(36)
+  monto            Decimal    @db.Decimal(12, 2)
+  estadoPago       EstadoPago @default(pendiente) @map("estado_pago")
+  pagadoEn         DateTime?  @map("pagado_en") @db.Date
+  nota             String?    @db.Text
+  creadoEn         DateTime   @default(now()) @map("creado_en")
+  actualizadoEn    DateTime   @updatedAt @map("actualizado_en")
 
   empresa Empresa      @relation(fields: [empresaId], references: [id])
   franja  FranjaPrecio @relation(fields: [franjaId], references: [id])
@@ -275,18 +280,22 @@ model PeriodoSuscripcion {
 // ---------- Flota, destinos y recorridos ----------
 
 model Camioneta {
-  id            String   @id @default(uuid()) @db.Char(36)
-  empresaId     String   @map("empresa_id") @db.Char(36)
-  patente       String   @db.VarChar(10)
-  marcaModelo   String?  @map("marca_modelo") @db.VarChar(100)
-  capacidad     Int
-  activa        Boolean  @default(true)
-  creadaEn      DateTime @default(now()) @map("creada_en")
-  actualizadaEn DateTime @updatedAt @map("actualizada_en")
+  id                  String   @id @default(uuid()) @db.Char(36)
+  empresaId           String   @map("empresa_id") @db.Char(36)
+  patente             String   @db.VarChar(10)
+  marcaModelo         String?  @map("marca_modelo") @db.VarChar(100)
+  capacidad           Int
+  // El chofer de siempre: el asistente de recorridos lo propone al elegir la camioneta
+  conductorHabitualId String?  @map("conductor_habitual_id") @db.Char(36)
+  activa              Boolean  @default(true)
+  creadaEn            DateTime @default(now()) @map("creada_en")
+  actualizadaEn       DateTime @updatedAt @map("actualizada_en")
 
-  empresa    Empresa     @relation(fields: [empresaId], references: [id])
-  recorridos Recorrido[]
-  viajes     Viaje[]
+  empresa           Empresa      @relation(fields: [empresaId], references: [id])
+  conductorHabitual Usuario?     @relation(fields: [conductorHabitualId], references: [id], onDelete: SetNull)
+  recorridos        Recorrido[]
+  viajes            Viaje[]
+  invitaciones      Invitacion[]
 
   @@index([empresaId])
   @@map("camioneta")
@@ -330,11 +339,11 @@ model Recorrido {
   conductor Usuario?   @relation(fields: [conductorId], references: [id])
   camioneta Camioneta? @relation(fields: [camionetaId], references: [id])
 
-  paradas    Parada[]
-  pasajeros  PasajeroRecorrido[]
-  viajes     Viaje[]
-  ausencias  Ausencia[]
-  mensajes   Mensaje[]
+  paradas   Parada[]
+  pasajeros PasajeroRecorrido[]
+  viajes    Viaje[]
+  ausencias Ausencia[]
+  mensajes  Mensaje[]
 
   @@index([empresaId])
   @@index([destinoId])
@@ -353,9 +362,9 @@ model Parada {
   lng          Decimal    @db.Decimal(10, 7)
   horaEstimada DateTime?  @map("hora_estimada") @db.Time(0)
 
-  recorrido        Recorrido           @relation(fields: [recorridoId], references: [id], onDelete: Cascade)
-  pasajeros        PasajeroRecorrido[]
-  viajesPasajeros  ViajePasajero[]
+  recorrido       Recorrido           @relation(fields: [recorridoId], references: [id], onDelete: Cascade)
+  pasajeros       PasajeroRecorrido[]
+  viajesPasajeros ViajePasajero[]
 
   @@unique([recorridoId, orden])
   @@map("parada")

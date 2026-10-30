@@ -8,6 +8,7 @@ import {
   esquemaCrearInvitacion,
   esquemaTokenInvitacion,
   listarInvitaciones,
+  nuevoLinkDeInvitacion,
 } from '../controllers/invitacionesController';
 import { accesoEmpresa } from '../middleware/autenticacion';
 import { validar } from '../middleware/validar';
@@ -25,3 +26,5 @@ rutasInvitaciones.post('/', empresaYConductor, validar({ body: esquemaCrearInvit
 rutasInvitaciones.post('/aceptar', validar({ body: esquemaAceptarInvitacion }), aceptarInvitacion);
 rutasInvitaciones.get('/:token', validar({ params: esquemaTokenInvitacion }), consultarInvitacion);
 rutasInvitaciones.delete('/:id', empresaYConductor, validar({ params: esquemaParamsId }), cancelarInvitacion);
+// Un link nuevo para compartir una pendiente (por WhatsApp); el anterior deja de andar
+rutasInvitaciones.post('/:id/link', empresaYConductor, validar({ params: esquemaParamsId }), nuevoLinkDeInvitacion);

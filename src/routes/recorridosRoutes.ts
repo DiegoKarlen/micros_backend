@@ -14,6 +14,7 @@ import {
   obtenerRecorrido,
   reordenarParadas,
 } from '../controllers/recorridosController';
+import { crearConAsistente, esquemaAsistenteRecorrido } from '../controllers/asistenteRecorridoController';
 import { accesoEmpresa } from '../middleware/autenticacion';
 import { validar } from '../middleware/validar';
 import { esquemaParamsId } from '../utils/esquemas';
@@ -29,6 +30,8 @@ const conParada = validar({ params: esquemaParamsParada });
 rutasRecorridos.get('/', empresaYConductor, listarRecorridos);
 rutasRecorridos.get('/:id', empresaYConductor, conId, obtenerRecorrido);
 rutasRecorridos.post('/', empresa, validar({ body: esquemaRecorrido }), crearRecorrido);
+// Asistente: la ida y la vuelta con sus casas, chicos e invitaciones, en un solo paso
+rutasRecorridos.post('/asistente', empresa, validar({ body: esquemaAsistenteRecorrido }), crearConAsistente);
 rutasRecorridos.put('/:id', empresa, conId, validar({ body: esquemaRecorrido }), actualizarRecorrido);
 rutasRecorridos.delete('/:id', empresa, conId, eliminarRecorrido);
 
