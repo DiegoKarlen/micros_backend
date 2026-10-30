@@ -68,7 +68,7 @@ export async function posicionActual(viajeId: string): Promise<Posicion | null> 
 
 /**
  * Detalle del viaje según la vista. Para un padre: paradas sin dirección (solo orden,
- * coordenadas y si es la suya) y solo sus hijos.
+ * coordenadas y si es la suya; la dirección, solo la de las suyas) y solo sus hijos.
  */
 export async function detalleViaje(viaje: ViajeCompleto, vista: VistaViaje, usuarioId: string) {
   const propios = viaje.pasajeros.filter((vp) => vp.pasajero.padres.some((p) => p.padreId === usuarioId));
@@ -101,7 +101,11 @@ export async function detalleViaje(viaje: ViajeCompleto, vista: VistaViaje, usua
       lat: Number(parada.lat),
       lng: Number(parada.lng),
       horaEstimada: horaATexto(parada.horaEstimada),
-      ...(vista === 'padre' ? { propia: paradasPropias.has(parada.id) } : { direccion: parada.direccion }),
+      ...(vista === 'padre'
+        ? paradasPropias.has(parada.id)
+          ? { propia: true, direccion: parada.direccion }
+          : { propia: false }
+        : { direccion: parada.direccion }),
     })),
     pasajeros: pasajeros.map((vp) => ({
       id: vp.pasajero.id,
