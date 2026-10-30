@@ -1,7 +1,7 @@
 /**
  * Simula un viaje en vivo contra la API, como lo haría la app del conductor: entra con el
- * conductor, inicia el viaje de un recorrido del día (o sigue el que ya está en curso), recorre
- * las paradas en orden mandando un lote de posiciones cada pocos segundos, marca a los chicos
+ * conductor, inicia el viaje de un recorrido del día (o sigue el que ya está en curso), arranca
+ * un poco antes de la primera parada (para ver los avisos de "llegando"), recorre las paradas en orden mandando un lote de posiciones cada pocos segundos, marca a los chicos
  * en su parada, avisa la llegada al destino y termina el viaje.
  *
  *   npm run simular -- [opciones]
@@ -11,6 +11,7 @@
  *   --email=conductor@ejemplo.local  --contrasena=Micros2026!
  *   --intervalo=5              segundos entre lotes (la app manda cada 5–10 s)
  *   --velocidad=40             km/h
+ *   --desde=2000               metros antes de la primera parada donde arranca el micro (0: arranca en la parada)
  *   --sin-marcar               no marca a los pasajeros
  *   --sin-terminar             deja el viaje en curso al llegar
  *
@@ -33,6 +34,7 @@ const EMAIL = argumentos.email ?? 'conductor@ejemplo.local';
 const CONTRASENA = argumentos.contrasena ?? process.env.CONTRASENA_SEMILLA ?? 'Micros2026!';
 const INTERVALO_S = Number(argumentos.intervalo ?? 5);
 const VELOCIDAD_KMH = Number(argumentos.velocidad ?? 40);
+const DESDE_M = Number(argumentos.desde ?? 2000);
 const PASO_S = 1; // un punto por segundo, como el GPS del celular
 const ESPERA_EN_PARADA_S = 10;
 
@@ -132,6 +134,31 @@ async function principal() {
     }
   };
 
+  const recorrer = async (desde: Punto, hasta: Punto) => {
+    const direccion = rumbo(desde, hasta);
+    const pasos = Math.max(1, Math.ceil(distancia(desde, hasta) / metrosPorPaso));
+    for (let paso = 1; paso <= pasos; paso += 1) {
+      const t = paso / pasos;
+      await registrar({ lat: desde.lat + (hasta.lat - desde.lat) * t, lng: desde.lng + (hasta.lng - desde.lng) * t }, VELOCIDAD_KMH, direccion);
+    }
+  };
+
+  // Arranca antes de la primera parada, llegando del lado contrario a la segunda, así el padre
+  // ve "El micro va a buscar a…", cuánto falta y el aviso "llegando"
+  const [primera, segunda] = paradas;
+  if (DESDE_M > 0 && primera) {
+    const hacia = segunda ?? { lat: primera.lat + 0.001, lng: primera.lng };
+    const metrosPorGradoLat = 111320;
+    const metrosPorGradoLng = 111320 * Math.cos((primera.lat * Math.PI) / 180);
+    const [dx, dy] = [(hacia.lng - primera.lng) * metrosPorGradoLng, (hacia.lat - primera.lat) * metrosPorGradoLat];
+    const largo = Math.hypot(dx, dy) || 1;
+    const inicio = { lat: primera.lat - (dy / largo) * (DESDE_M / metrosPorGradoLat), lng: primera.lng - (dx / largo) * (DESDE_M / metrosPorGradoLng) };
+    console.log(`[${hora()}] Arranco a ${DESDE_M} m de la primera parada`);
+    // Unos segundos quieto, para que se vea dónde arranca
+    for (let s = 0; s < ESPERA_EN_PARADA_S; s += PASO_S) await registrar(inicio, 0, 0);
+    await recorrer(inicio, primera);
+  }
+
   for (let i = 0; i < paradas.length; i += 1) {
     const parada = paradas[i];
     console.log(`[${hora()}] Parada ${parada.orden} (${parada.tipo}): ${parada.direccion}`);
@@ -142,17 +169,7 @@ async function principal() {
 
     const siguiente = paradas[i + 1];
     if (!siguiente) break;
-    const total = distancia(parada, siguiente);
-    const direccion = rumbo(parada, siguiente);
-    const pasos = Math.max(1, Math.ceil(total / metrosPorPaso));
-    for (let paso = 1; paso <= pasos; paso += 1) {
-      const t = paso / pasos;
-      await registrar(
-        { lat: parada.lat + (siguiente.lat - parada.lat) * t, lng: parada.lng + (siguiente.lng - parada.lng) * t },
-        VELOCIDAD_KMH,
-        direccion,
-      );
-    }
+    await recorrer(parada, siguiente);
   }
   await enviarLote();
 

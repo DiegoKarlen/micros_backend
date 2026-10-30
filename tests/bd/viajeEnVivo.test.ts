@@ -151,18 +151,17 @@ describe('qué ve cada uno', () => {
     expect(respuesta.body.paradas[0]).toMatchObject({ direccion: 'Casa A VivoA' });
   });
 
-  it('un padre ve el recorrido sin direcciones, su parada marcada y solo a sus hijos', async () => {
+  it('un padre ve el recorrido sin direcciones ajenas, su parada marcada con su dirección y solo a sus hijos', async () => {
     const respuesta = await como(a.padreDos, a.empresa.id).get(`/api/viajes/${viajeId}`);
 
     expect(respuesta.status).toBe(200);
     expect(respuesta.body.pasajeros.map((p: { id: string }) => p.id)).toEqual([a.hijoDos.id]);
     expect(respuesta.body.paradas).toEqual([
       expect.objectContaining({ orden: 1, propia: false }),
-      expect.objectContaining({ orden: 2, propia: true }),
+      expect.objectContaining({ orden: 2, propia: true, direccion: 'Casa B VivoA' }),
     ]);
     const texto = JSON.stringify(respuesta.body);
     expect(texto).not.toContain('Casa A');
-    expect(texto).not.toContain('Casa B');
     expect(texto).not.toContain(a.hijoUno.id);
     expect(texto).not.toContain('observaciones');
   });
