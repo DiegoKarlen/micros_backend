@@ -139,7 +139,7 @@ export async function invitarResponsable(req: Request, res: Response) {
     rol: 'empresa',
     invitadoPor: req.usuario,
   });
-  res.status(201).json(datosInvitacion(invitacion));
+  res.status(201).json({ ...datosInvitacion(invitacion), link: invitacion.link });
 }
 
 export const esquemaParamsEmpresa = z.object({ id: esquemaId });

@@ -17,6 +17,8 @@ import {
   obtenerPasajero,
   quitarAsignacion,
   vincularPadre,
+  esquemaFijarRecorridos,
+  fijarRecorridosDelPasajero,
 } from '../controllers/pasajerosController';
 import { accesoEmpresa } from '../middleware/autenticacion';
 import { validar } from '../middleware/validar';
@@ -43,6 +45,8 @@ rutasPasajeros.post('/:id/padres', empresa, conId, validar({ body: esquemaVincul
 rutasPasajeros.delete('/:id/padres/:padreId', empresa, validar({ params: esquemaParamsPadre }), desvincularPadre);
 
 rutasPasajeros.post('/:id/recorridos', empresaYConductor, conId, validar({ body: esquemaAsignacion }), asignarRecorrido);
+// Los recorridos en que va (tildados): la parada sale de su casa
+rutasPasajeros.put('/:id/recorridos', empresaYConductor, conId, validar({ body: esquemaFijarRecorridos }), fijarRecorridosDelPasajero);
 rutasPasajeros.put(
   '/:id/recorridos/:asignacionId',
   empresa,

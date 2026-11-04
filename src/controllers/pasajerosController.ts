@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '../generated/prisma/client';
+import { fijarRecorridos, moverACasa } from '../services/casaService';
 import { filtroPasajerosVisibles, filtroRecorridosVisibles, gestionaEmpresa } from '../services/visibilidadService';
 import { ErrorHttp, noAutenticado } from '../utils/errores';
-import { esquemaFecha, esquemaId, esquemaTextoOpcional, fechaATexto } from '../utils/esquemas';
+import { esquemaFecha, esquemaId, esquemaLatitud, esquemaLongitud, esquemaTextoOpcional, fechaATexto } from '../utils/esquemas';
 import { obtenerPrisma } from '../utils/prisma';
 
 const esquemaAsignacion = z.object({
@@ -12,16 +13,44 @@ const esquemaAsignacion = z.object({
   desde: esquemaFecha.nullable().optional(),
 });
 
+// Un lugar con su dirección y su punto en el mapa
+const esquemaLugar = z.object({
+  direccion: z.string().trim().min(3, 'Ingresá la dirección').max(255),
+  lat: esquemaLatitud,
+  lng: esquemaLongitud,
+});
+
 const camposPasajero = {
   nombre: z.string().trim().min(1, 'Ingresá el nombre').max(100),
-  apellido: z.string().trim().min(1, 'Ingresá el apellido').max(100),
+  apellido: z.string().trim().max(100).default(''),
   fechaNacimiento: esquemaFecha.nullable().optional(),
   observaciones: esquemaTextoOpcional(2000),
+  // Su casa (de acá salen sus paradas) y, si en la vuelta se lo deja en otro lado, esa dirección
+  casa: esquemaLugar.nullable().optional(),
+  casaVuelta: esquemaLugar.nullable().optional(),
 };
 
-// Al crear se puede asignar a un recorrido; para el conductor es obligatorio (y a uno suyo).
-export const esquemaCrearPasajero = z.object({ ...camposPasajero, asignacion: esquemaAsignacion.optional() });
+// Al crear se lo puede sumar a recorridos (con su casa) o, como antes, asignar a una parada;
+// para el conductor es obligatorio (y a uno suyo).
+export const esquemaCrearPasajero = z.object({
+  ...camposPasajero,
+  asignacion: esquemaAsignacion.optional(),
+  recorridoIds: z.array(esquemaId).max(20).optional(),
+});
 export const esquemaActualizarPasajero = z.object({ ...camposPasajero, activo: z.boolean().default(true) });
+export const esquemaFijarRecorridos = z.object({ recorridoIds: z.array(esquemaId).max(20) });
+
+// casa / casaVuelta del body → columnas (undefined: no se toca; null: se borra)
+function columnasDeCasa(datos: { casa?: z.infer<typeof esquemaLugar> | null; casaVuelta?: z.infer<typeof esquemaLugar> | null }) {
+  return {
+    ...(datos.casa !== undefined
+      ? { direccion: datos.casa?.direccion ?? null, lat: datos.casa?.lat ?? null, lng: datos.casa?.lng ?? null }
+      : {}),
+    ...(datos.casaVuelta !== undefined
+      ? { direccionVuelta: datos.casaVuelta?.direccion ?? null, latVuelta: datos.casaVuelta?.lat ?? null, lngVuelta: datos.casaVuelta?.lng ?? null }
+      : {}),
+  };
+}
 export const esquemaListarPasajeros = z.object({
   busqueda: z.string().trim().max(100).optional(),
   recorridoId: esquemaId.optional(),
@@ -39,6 +68,8 @@ export const esquemaActualizarAsignacion = z.object({
 export const esquemaParamsAsignacion = z.object({ id: esquemaId, asignacionId: esquemaId });
 
 const incluirDetalle = {
+  // La familia que todavía no entró: invitaciones de padre pendientes para este chico
+  invitaciones: { where: { rol: 'padre' as const, aceptadaEn: null }, orderBy: { creadaEn: 'asc' as const } },
   padres: {
     include: { padre: { select: { id: true, nombre: true, apellido: true, email: true, telefono: true } } },
   },
@@ -60,7 +91,20 @@ const datosPasajero = (pasajero: PasajeroDetalle) => ({
   fechaNacimiento: fechaATexto(pasajero.fechaNacimiento),
   observaciones: pasajero.observaciones,
   activo: pasajero.activo,
+  casa: pasajero.direccion && pasajero.lat != null && pasajero.lng != null ? { direccion: pasajero.direccion, lat: Number(pasajero.lat), lng: Number(pasajero.lng) } : null,
+  casaVuelta:
+    pasajero.direccionVuelta && pasajero.latVuelta != null && pasajero.lngVuelta != null
+      ? { direccion: pasajero.direccionVuelta, lat: Number(pasajero.latVuelta), lng: Number(pasajero.lngVuelta) }
+      : null,
   padres: pasajero.padres.map((v) => ({ ...v.padre, parentesco: v.parentesco })),
+  familiaPendiente: pasajero.invitaciones.map((i) => ({
+    invitacionId: i.id,
+    nombre: i.nombre,
+    telefono: i.telefono,
+    email: i.email,
+    parentesco: i.parentesco,
+    vencida: i.venceEn <= new Date(),
+  })),
   recorridos: pasajero.recorridos.map((a) => ({
     asignacionId: a.id,
     activo: a.activo,
@@ -98,6 +142,15 @@ async function verificarAsignacion(req: Request, recorridoId: string, paradaId: 
   if (!parada) throw new ErrorHttp(400, 'La parada no es de ese recorrido', 'REFERENCIA_INVALIDA');
 }
 
+// Todos tienen que ser recorridos visibles para quien los elige (el conductor, solo los suyos)
+async function verificarRecorridos(req: Request, recorridoIds: string[]) {
+  const { usuario, empresa } = contexto(req);
+  const visibles = await obtenerPrisma().recorrido.count({
+    where: { AND: [{ id: { in: recorridoIds } }, filtroRecorridosVisibles(usuario, empresa)] },
+  });
+  if (visibles !== new Set(recorridoIds).size) throw new ErrorHttp(404, 'Recorrido no encontrado', 'NO_ENCONTRADO');
+}
+
 export async function listarPasajeros(req: Request, res: Response) {
   const { usuario, empresa } = contexto(req);
   const { busqueda, recorridoId, activo } = esquemaListarPasajeros.parse(req.query);
@@ -122,18 +175,24 @@ export async function obtenerPasajero(req: Request, res: Response) {
 
 export async function crearPasajero(req: Request, res: Response) {
   const { usuario, empresa } = contexto(req);
-  const { asignacion, ...datos } = req.body as z.infer<typeof esquemaCrearPasajero>;
-  if (!gestionaEmpresa(usuario, empresa) && !asignacion) {
+  const { asignacion, recorridoIds, casa, casaVuelta, ...datos } = req.body as z.infer<typeof esquemaCrearPasajero>;
+  if (!gestionaEmpresa(usuario, empresa) && !asignacion && !recorridoIds?.length) {
     throw new ErrorHttp(400, 'Asigná el pasajero a uno de tus recorridos', 'ASIGNACION_REQUERIDA');
   }
   if (asignacion) await verificarAsignacion(req, asignacion.recorridoId, asignacion.paradaId);
+  if (recorridoIds?.length) await verificarRecorridos(req, recorridoIds);
 
-  const pasajero = await obtenerPrisma().pasajero.create({
-    data: {
-      ...datos,
-      empresaId: empresa.id,
-      ...(asignacion ? { recorridos: { create: asignacion } } : {}),
-    },
+  const pasajero = await obtenerPrisma().$transaction(async (tx) => {
+    const creado = await tx.pasajero.create({
+      data: {
+        ...datos,
+        ...columnasDeCasa({ casa, casaVuelta }),
+        empresaId: empresa.id,
+        ...(asignacion ? { recorridos: { create: asignacion } } : {}),
+      },
+    });
+    if (recorridoIds?.length) await fijarRecorridos(tx, creado.id, recorridoIds);
+    return creado;
   });
   res.status(201).json(datosPasajero(await buscarPasajero(req, pasajero.id)));
 }
@@ -141,7 +200,12 @@ export async function crearPasajero(req: Request, res: Response) {
 export async function actualizarPasajero(req: Request, res: Response) {
   const id = req.params.id as string;
   await buscarPasajero(req, id);
-  await obtenerPrisma().pasajero.update({ where: { id }, data: req.body as z.infer<typeof esquemaActualizarPasajero> });
+  const { casa, casaVuelta, ...datos } = req.body as z.infer<typeof esquemaActualizarPasajero>;
+  // Si cambió la casa, sus paradas se mueven con ella
+  await obtenerPrisma().$transaction(async (tx) => {
+    await tx.pasajero.update({ where: { id }, data: { ...datos, ...columnasDeCasa({ casa, casaVuelta }) } });
+    if (casa !== undefined || casaVuelta !== undefined) await moverACasa(tx, id);
+  });
   res.json(datosPasajero(await buscarPasajero(req, id)));
 }
 
@@ -188,6 +252,29 @@ export async function desvincularPadre(req: Request, res: Response) {
 }
 
 // ---------- Asignación a recorridos ----------
+
+/**
+ * En qué recorridos va el chico (se tildan): entra en cada uno en la parada de su casa (que se crea
+ * o se comparte sola) y sale de los que no están. El conductor solo toca sus recorridos: los
+ * otros quedan como estaban.
+ */
+export async function fijarRecorridosDelPasajero(req: Request, res: Response) {
+  const { usuario, empresa } = contexto(req);
+  const pasajero = await buscarPasajero(req, req.params.id as string);
+  const { recorridoIds } = req.body as z.infer<typeof esquemaFijarRecorridos>;
+  await verificarRecorridos(req, recorridoIds);
+  let finales = [...new Set(recorridoIds)];
+  if (!gestionaEmpresa(usuario, empresa)) {
+    const actuales = pasajero.recorridos.filter((a) => a.activo).map((a) => a.recorrido.id);
+    const visibles = await obtenerPrisma().recorrido.findMany({
+      where: { AND: [{ id: { in: actuales } }, filtroRecorridosVisibles(usuario, empresa)] },
+      select: { id: true },
+    });
+    finales = [...finales, ...actuales.filter((id) => !visibles.some((v) => v.id === id))];
+  }
+  await obtenerPrisma().$transaction((tx) => fijarRecorridos(tx, pasajero.id, finales));
+  res.json(datosPasajero(await buscarPasajero(req, pasajero.id)));
+}
 
 export async function asignarRecorrido(req: Request, res: Response) {
   const pasajero = await buscarPasajero(req, req.params.id as string);

@@ -130,8 +130,8 @@ export async function sembrar(prisma: PrismaClient): Promise<void> {
   });
 
   const hijos = [
-    { padre: padreUno, nombre: 'Tomás', paradaIda: ida.paradas[0], paradaVuelta: vuelta.paradas[2] },
-    { padre: padreDos, nombre: 'Valentina', paradaIda: ida.paradas[1], paradaVuelta: vuelta.paradas[1] },
+    { padre: padreUno, nombre: 'Tomás', casa: casaUno, paradaIda: ida.paradas[0], paradaVuelta: vuelta.paradas[2] },
+    { padre: padreDos, nombre: 'Valentina', casa: casaDos, paradaIda: ida.paradas[1], paradaVuelta: vuelta.paradas[1] },
   ];
 
   for (const hijo of hijos) {
@@ -141,6 +141,8 @@ export async function sembrar(prisma: PrismaClient): Promise<void> {
         nombre: hijo.nombre,
         apellido: hijo.padre.apellido,
         fechaNacimiento: new Date('2017-03-15'),
+        // Su casa: de acá salen sus paradas
+        ...hijo.casa,
         padres: { create: { padreId: hijo.padre.id, parentesco: hijo.padre.nombre === 'Sofía' ? 'madre' : 'padre' } },
         recorridos: {
           create: [

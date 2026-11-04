@@ -141,6 +141,46 @@ export async function enviarMensaje(req: Request, res: Response) {
   res.status(201).json({ id: mensaje.id, texto, recorridoId, destinatarios: destinatarios.length, enviadoEn: mensaje.enviadoEn });
 }
 
+export const esquemaAvisarEmpresa = z.object({
+  texto: z.string().trim().min(1).max(1000),
+  // De qué chico se trata (uno de sus hijos), para que la empresa sepa
+  pasajeroId: esquemaId.optional(),
+});
+
+/**
+ * "Avisar a la empresa" desde la app: un padre les escribe a los responsables de la empresa (por
+ * ejemplo, que la dirección de su hijo está mal). Le contestan con las respuestas de siempre.
+ */
+export async function avisarALaEmpresa(req: Request, res: Response) {
+  const { usuario, empresa } = contexto(req);
+  const { texto, pasajeroId } = req.body as z.infer<typeof esquemaAvisarEmpresa>;
+  const prisma = obtenerPrisma();
+  let sobre = '';
+  if (pasajeroId) {
+    const hijo = await prisma.pasajero.findFirst({ where: { id: pasajeroId, empresaId: empresa.id, padres: { some: { padreId: usuario.id } } } });
+    if (!hijo) throw noEncontrado('Pasajero');
+    sobre = ` (${hijo.nombre} ${hijo.apellido})`.replace(' )', ')');
+  }
+  const responsables = await prisma.membresia.findMany({
+    where: { empresaId: empresa.id, rol: 'empresa', activa: true, usuarioId: { not: usuario.id } },
+    select: { usuarioId: true },
+  });
+  if (!responsables.length) throw new ErrorHttp(400, 'La empresa no tiene responsables a quienes avisar', 'SIN_DESTINATARIOS');
+  const textoFinal = `${texto}${sobre}`;
+  const mensaje = await prisma.mensaje.create({
+    data: {
+      empresaId: empresa.id,
+      autorId: usuario.id,
+      texto: textoFinal,
+      destinatarios: { createMany: { data: responsables.map((r) => ({ usuarioId: r.usuarioId })) } },
+    },
+  });
+  await avisar(
+    responsables.map((r) => ({ usuarioId: r.usuarioId, tipo: 'mensaje' as const, texto: `${usuario.nombre} ${usuario.apellido}: ${textoFinal}`, mensajeId: mensaje.id })),
+  );
+  res.status(201).json({ id: mensaje.id, texto: textoFinal, destinatarios: responsables.length, enviadoEn: mensaje.enviadoEn });
+}
+
 export const esquemaResponder = z.object({ texto: z.string().trim().min(1).max(1000) });
 
 // Un destinatario le contesta a quien le escribió (solo a esa persona)
