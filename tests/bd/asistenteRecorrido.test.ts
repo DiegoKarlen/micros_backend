@@ -25,6 +25,8 @@ const paradas = [
 ];
 const datosBase = () => {
   const s = sufijo();
+  // Celular único por prueba y solo con dígitos (se comparan los dígitos: el sufijo tiene letras)
+  const celular = String(parseInt(s, 16)).padStart(10, '0').slice(-6);
   return {
     destino: { nombre: `Escuela Asistente ${s}`, tipo: 'escuela', direccion: 'Av. 18 de Julio 1360', lat: -34.9055, lng: -56.186 },
     camioneta: { patente: `AS${s.slice(0, 4).toUpperCase()}`, marcaModelo: 'Sprinter', capacidad: 19 },
@@ -35,8 +37,8 @@ const datosBase = () => {
     horaVuelta: '17:05',
     paradas,
     chicos: [
-      { nombre: 'Tomás', apellido: 'López', parada: 0, contacto: { nombre: 'Martín López', telefono: `099 ${s.slice(0, 3)} 001` } },
-      { nombre: 'Sofía', apellido: 'López', parada: 0, contacto: { nombre: 'Martín López', telefono: `099${s.slice(0, 3)}001` } },
+      { nombre: 'Tomás', apellido: 'López', parada: 0, contacto: { nombre: 'Martín López', telefono: `099 ${celular.slice(0, 3)} ${celular.slice(3)}` } },
+      { nombre: 'Sofía', apellido: 'López', parada: 0, contacto: { nombre: 'Martín López', telefono: `099${celular}` } },
       { nombre: 'Valentina', apellido: 'Gómez', parada: 1, viaja: 'ida', contacto: { nombre: 'Lucía Gómez', email: `lucia-${s}@test.local` } },
       { nombre: 'Joaquín', apellido: 'Rodríguez', parada: 2, viaja: 'vuelta' },
     ],
