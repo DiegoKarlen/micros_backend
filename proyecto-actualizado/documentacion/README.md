@@ -13,5 +13,5 @@ Este es el set de documentos finales para rehacer MICROS desde cero, validado po
 
 Salen de los 6 documentos y definen cómo se va a construir, sin código todavía:
 
-7. **7 · Modelo de datos (MER).md**: las tablas de la base, qué guarda cada una, cómo se relacionan (con diagramas) y qué regla cuida cada restricción.
-8. **8 · Estructura de la API.md**: las reglas para no mezclar ni duplicar endpoints, los módulos con sus servicios y controladores, todos los endpoints, el tiempo real y las tareas programadas.
+7. **7 · Modelo de datos.md** y **7 · Modelo de datos.docx**: modelo de datos: las 43 tablas, sus campos y relaciones, con el MER general y uno por área (Mermaid).
+8. **8 · Diseño de la API.md** y **8 · Diseño de la API.docx**: diseño de la API: 19 módulos ordenados por recurso, con sus controladores, servicios y endpoints, tiempo real y tareas programadas.
