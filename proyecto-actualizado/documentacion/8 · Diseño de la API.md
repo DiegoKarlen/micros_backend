@@ -415,7 +415,7 @@ Una sola conexión por usuario, autenticada con el token de acceso. El servidor 
 | `viaje:{id}:conductor` | El conductor del viaje | `pasajero:ausencia` (cambios de último momento, V-11), `pasajero:domicilio-del-dia` |
 | `seguimiento:{viajeId}:{pasajeroId}` | La familia, solo dentro de su ventana | `seguimiento:ubicacion`, `seguimiento:estado` (ya filtrados, RN-26, RN-50) |
 
-El conductor no manda nada por socket: marcas y ubicaciones van por HTTP en lotes, para que funcionen igual con y sin señal.
+**Ida y vuelta de las posiciones.** El celular del conductor no usa el socket para mandar: marcas y ubicaciones van al servidor por HTTP en lotes, para que no se pierdan sin señal. El servidor las reenvía al instante por socket a quien corresponde: la familia, dentro de su ventana, y la empresa. El celular de la familia no pide la posición: le llega sola. Solo al abrir la pantalla del viaje la pide una vez, para mostrar dónde está el micro en ese momento.
 
 ## Tareas programadas
 
