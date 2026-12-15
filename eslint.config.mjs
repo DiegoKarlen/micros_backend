@@ -3,7 +3,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'node_modules', 'src/generated'] },
+  // proyecto-actualizado/ es la versión 2.0: tiene su propia configuración
+  { ignores: ['dist', 'coverage', 'node_modules', 'src/generated', 'proyecto-actualizado'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
