@@ -1,3 +1,5 @@
+> **Este archivo es de la versión 1** (el código de la raíz). Para trabajar en MICROS 2.0 leé [proyecto-actualizado/codigo/AGENTS.md](proyecto-actualizado/codigo/AGENTS.md).
+
 # micros_backend
 
 API de la app de ubicación de micros escolares (Node 20+, Express 5, TypeScript, Prisma 7 con MySQL 8, Zod, date-fns, Socket.IO).
