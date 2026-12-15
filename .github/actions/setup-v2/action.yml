@@ -1,0 +1,17 @@
+name: Setup MICROS 2.0
+description: Node (versión de .nvmrc), pnpm con caché y pnpm install en proyecto-actualizado/codigo
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+      with:
+        package_json_file: proyecto-actualizado/codigo/package.json
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: proyecto-actualizado/codigo/.nvmrc
+        cache: pnpm
+        cache-dependency-path: proyecto-actualizado/codigo/pnpm-lock.yaml
+    - name: Install dependencies
+      shell: bash
+      working-directory: proyecto-actualizado/codigo
+      run: pnpm install --frozen-lockfile
