@@ -16,3 +16,6 @@ web-build/
 
 # Reporte generado por scripts/traceability.mjs
 traceability.md
+
+# Cliente de Prisma: lo genera pnpm install (postinstall) o pnpm --filter @micros/backend db:generate
+backend/src/generated/

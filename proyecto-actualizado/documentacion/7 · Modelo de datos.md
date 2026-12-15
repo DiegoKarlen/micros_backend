@@ -88,7 +88,7 @@ Por la decisión D-43, todo lo técnico va en inglés: tablas, campos, valores d
 | configuracion_cuotas | `fee_settings` |
 | cuota_pago | `fee_payment` |
 | franja | `price_tier` |
-| membresia_mes | `membership_month` |
+| membresia_periodo | `membership_period` |
 | membresia_pago | `membership_payment` |
 | parametro | `parameter` |
 | registro_cambio | `change_log` |
@@ -307,14 +307,14 @@ erDiagram
   price_tier {
     bigint id PK
   }
-  membership_month {
+  membership_period {
     bigint id PK
     bigint company_id FK
     bigint price_tier_id FK
   }
   membership_payment {
     bigint id PK
-    bigint membership_month_id FK
+    bigint membership_period_id FK
   }
   parameter {
     varchar key PK
@@ -371,8 +371,8 @@ erDiagram
   message ||--o{ message : "reply_to_id"
   message ||--o{ message_recipient : "message_id"
   family ||--o{ fee_payment : "family_id"
-  price_tier ||--o{ membership_month : "price_tier_id"
-  membership_month ||--o{ membership_payment : "membership_month_id"
+  price_tier ||--o{ membership_period : "price_tier_id"
+  membership_period ||--o{ membership_payment : "membership_period_id"
 ```
 
 En los diagramas, PK marca la clave primaria, FK una clave foránea, y cada línea une "uno" (la barra) con "muchos" (la pata de gallo). GitHub los dibuja solos.
@@ -761,6 +761,9 @@ erDiagram
     varchar address_line
     decimal lat
     decimal lng
+    enum status
+    bigint resolved_by FK
+    datetime resolved_at
     boolean active
     bigint created_by FK
     datetime created_at
@@ -879,6 +882,9 @@ Domicilio de la familia, con nombre corto (E-05).
 | address_line | VARCHAR(255) |  |
 | lat | DECIMAL(9,6) |  |
 | lng | DECIMAL(9,6) |  |
+| status | ENUM | PENDING, ACCEPTED, REJECTED. Uno nuevo de un pasajero ya asignado queda PENDING hasta que la empresa lo acepta (RN-23, E-14) |
+| resolved_by | BIGINT | → user, nulo |
+| resolved_at | DATETIME |  |
 | active | BOOLEAN |  |
 | created_by | BIGINT | → user |
 | created_at | DATETIME | Fecha de alta |
@@ -1474,10 +1480,10 @@ erDiagram
     date valid_from
     date valid_to
   }
-  membership_month {
+  membership_period {
     bigint id PK
     bigint company_id FK
-    char month
+    date starts_on
     bigint price_tier_id FK
     int peak_passengers
     decimal amount_usd
@@ -1486,7 +1492,7 @@ erDiagram
   }
   membership_payment {
     bigint id PK
-    bigint membership_month_id FK
+    bigint membership_period_id FK
     enum method
     varchar reference
     date paid_on
@@ -1512,8 +1518,8 @@ erDiagram
     json after
     datetime created_at
   }
-  price_tier ||--o{ membership_month : "price_tier_id"
-  membership_month ||--o{ membership_payment : "membership_month_id"
+  price_tier ||--o{ membership_period : "price_tier_id"
+  membership_period ||--o{ membership_payment : "membership_period_id"
 ```
 
 #### price_tier
@@ -1529,31 +1535,31 @@ Precio por cantidad de pasajeros activos (P-05, RN-11).
 | valid_from | DATE |  |
 | valid_to | DATE | Nulo: vigente |
 
-#### membership_month
+#### membership_period
 
-Un mes de membresía de una empresa (P-06, P-07).
+Un período de membresía de una empresa, de un vencimiento al siguiente (D-42, P-06, P-07).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
 | company_id | BIGINT | → company |
-| month | CHAR(7) | AAAA-MM |
-| price_tier_id | BIGINT | → price_tier. La más alta del mes (RN-10) |
+| starts_on | DATE | Primer día del período: el día del mes en que la empresa se registró (D-42) |
+| price_tier_id | BIGINT | → price_tier. La más alta del período (RN-10) |
 | peak_passengers | INT |  |
 | amount_usd | DECIMAL(10,2) |  |
-| due_on | DATE | Día de pago del mes siguiente (RN-13) |
+| due_on | DATE | Vencimiento y fin del período: el mismo día del mes siguiente o, si ese mes no lo tiene, su último día (D-42, RN-13) |
 | status | ENUM | IN_PROGRESS, UNPAID, PAID |
 
-**Índices:** Único (company_id, month).
+**Índices:** Único (company_id, starts_on).
 
 #### membership_payment
 
-Registro del pago de un mes (P-18, RN-12).
+Registro del pago de un período (P-18, RN-12).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| membership_month_id | BIGINT | → membership_month |
+| membership_period_id | BIGINT | → membership_period |
 | method | ENUM | MANUAL (ONLINE más adelante, X-05) |
 | reference | VARCHAR(120) |  |
 | paid_on | DATE |  |
@@ -1604,6 +1610,6 @@ Según RN-70, el borrado automático (parámetro de retención) alcanza solo a e
 | R · Recorridos | route, route_destination, stop, route_assignment, stop_passenger, destination |
 | E · Empresa | company, company_member, invitation, vehicle, passenger, address_change, change_log |
 | C · Mensualidades | fee_settings, fee_payment, family |
-| P · Plataforma | price_tier, membership_month, membership_payment, parameter, terms_version |
+| P · Plataforma | price_tier, membership_period, membership_payment, parameter, terms_version |
 | A · Cuentas | user, session, device, password_reset_token, login_attempt |
 | H · Historial | trip, location, mark, absence (consultas) |

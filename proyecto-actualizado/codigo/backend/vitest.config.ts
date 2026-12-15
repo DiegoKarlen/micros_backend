@@ -10,7 +10,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       // index.ts solo arranca el servidor; lo que hace se prueba a través de createApp()
-      exclude: ['src/index.ts', 'src/**/*.test.ts'],
+      exclude: ['src/index.ts', 'src/**/*.test.ts', 'src/generated/**'],
       reporter: ['text', 'lcov'],
       thresholds: { lines: 80, branches: 80 },
     },

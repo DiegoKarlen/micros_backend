@@ -86,7 +86,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: micros-ci
-          MYSQL_DATABASE: micros_test
+          MYSQL_DATABASE: micros
         ports:
           - 3306:3306
         options: >-
@@ -95,11 +95,21 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     env:
-      # Base descartable del CI, solo existe durante este job
-      DATABASE_URL: mysql://root:micros-ci@127.0.0.1:3306/micros_test
+      # Bases descartables del CI, solo existen durante este job
+      DATABASE_URL: mysql://root:micros-ci@127.0.0.1:3306/micros
+      DATABASE_URL_TEST: mysql://root:micros-ci@127.0.0.1:3306/micros_test
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-v2
+      - name: Apply migrations
+        run: pnpm --filter @micros/backend db:migrate
+      - name: Schema and migrations match
+        # Falla si schema.prisma tiene un cambio sin su migración
+        run: pnpm --filter @micros/backend db:check
+      - name: Seed
+        run: pnpm --filter @micros/backend db:seed
+        env:
+          SEED_PASSWORD: micros-ci-seed
       - run: pnpm --filter @micros/backend test:integration
 
   audit:

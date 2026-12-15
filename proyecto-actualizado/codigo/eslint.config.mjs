@@ -5,7 +5,17 @@ import tseslint from 'typescript-eslint';
 
 // Configuración única de ESLint para todo el monorepo.
 export default tseslint.config(
-  { ignores: ['**/node_modules', '**/dist', '**/coverage', '**/.expo', 'app/android', 'app/ios'] },
+  {
+    ignores: [
+      '**/node_modules',
+      '**/dist',
+      '**/coverage',
+      '**/.expo',
+      'app/android',
+      'app/ios',
+      'backend/src/generated',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

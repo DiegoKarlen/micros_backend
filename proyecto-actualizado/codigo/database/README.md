@@ -17,6 +17,13 @@ Queda en `localhost:3308` (el 3307 lo usa la versión 1, así pueden correr las 
 - `docker compose down`: apagarla (los datos quedan en el volumen `micros2-mysql-data`).
 - `docker compose down -v`: apagarla **y borrar los datos**. Solo en desarrollo.
 
-## Qué viene después
+## Esquema y datos de ejemplo
 
-El esquema (Prisma), las migraciones y los datos de ejemplo llegan en la Fase 2, a partir del documento 7 (`../../documentacion/7 · Modelo de datos.md`).
+El esquema (Prisma), las migraciones y los datos de ejemplo están en `../backend/prisma`. Con la base levantada, desde `backend/`:
+
+```bash
+pnpm db:migrate   # crea las tablas
+pnpm db:seed      # carga la empresa de ejemplo
+```
+
+Los comandos y las reglas están en `../backend/AGENTS.md`.
