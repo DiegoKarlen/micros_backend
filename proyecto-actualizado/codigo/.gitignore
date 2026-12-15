@@ -13,3 +13,6 @@ app/android/
 app/ios/
 web-build/
 *.tsbuildinfo
+
+# Reporte generado por scripts/traceability.mjs
+traceability.md
