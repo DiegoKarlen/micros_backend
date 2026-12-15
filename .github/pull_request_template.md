@@ -6,7 +6,13 @@
 
 ## Requerimientos que implementa
 
-<!-- Códigos de los docs 3, 5 y 6. Ejemplo: V-02, V-06, RN-08. Si no implementa ninguno (configuración, docs), explicá por qué. -->
+<!--
+Códigos de los docs 3, 5 y 6, por ejemplo: V-02, V-06, RN-08. El CI (job traceability) exige al menos uno.
+Solo si el título empieza con chore, ci, docs, build o refactor y no implementa ninguno,
+dejá la línea "Requerimientos: ninguno" y explicá abajo por qué. Si citás códigos, borrala.
+-->
+
+Requerimientos: ninguno
 
 -
 

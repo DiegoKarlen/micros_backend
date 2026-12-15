@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # MICROS 2.0 (pnpm workspace). Las dependencias de Expo se actualizan con `npx expo install --fix`, no con Dependabot.
+  - package-ecosystem: npm
+    directory: /proyecto-actualizado/codigo
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: expo
+      - dependency-name: "expo-*"
+      - dependency-name: react-native
+      - dependency-name: jest-expo
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/setup-v2
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci

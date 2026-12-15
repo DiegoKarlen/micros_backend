@@ -1,0 +1,198 @@
+# CI de MICROS 2.0 (proyecto-actualizado/codigo). El check obligatorio es el job "ci-v2".
+name: CI v2
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: proyecto-actualizado/codigo
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            code:
+              - 'proyecto-actualizado/codigo/**'
+              - '.github/workflows/ci-v2.yml'
+              - '.github/actions/setup-v2/**'
+
+  lint:
+    name: lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-v2
+      - run: pnpm lint
+      - run: pnpm format:check
+
+  typecheck:
+    name: typecheck
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-v2
+      - run: pnpm typecheck
+
+  unit:
+    name: unit tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-v2
+      # Cobertura con umbral de 80 % en líneas y ramas para backend y shared (en sus vitest.config)
+      - run: pnpm test:coverage
+      - run: node --test "scripts/*.test.mjs"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: proyecto-actualizado/codigo/*/coverage/
+          if-no-files-found: ignore
+
+  integration:
+    name: integration tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: micros-ci
+          MYSQL_DATABASE: micros_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pmicros-ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      # Base descartable del CI, solo existe durante este job
+      DATABASE_URL: mysql://root:micros-ci@127.0.0.1:3306/micros_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-v2
+      - run: pnpm --filter @micros/backend test:integration
+
+  audit:
+    name: audit
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-v2
+      - run: pnpm audit --audit-level high
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  traceability:
+    name: traceability
+    # Dependabot no completa la plantilla: sus PR (build(deps)) quedan fuera
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: PR cites requirements
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Los comentarios HTML de la plantilla no cuentan
+          body="$(printf '%s' "$PR_BODY" | perl -0pe 's/<!--.*?-->//gs')"
+          code_pattern='\b(V|F|N|R|E|C|P|A|H|M|X|UX|RN|RNF|D)-\d{2}\b'
+          if printf '%s\n%s' "$PR_TITLE" "$body" | grep -qP "$code_pattern"; then
+            echo "OK: el PR cita requerimientos."
+            exit 0
+          fi
+          if printf '%s' "$PR_TITLE" | grep -qP '^(chore|ci|docs|build|refactor)(\([^)]*\))?!?:'; then
+            if printf '%s' "$body" | grep -qiP '^\s*Requerimientos:\s*ninguno\s*$'; then
+              echo "OK: cambio sin requerimientos (${PR_TITLE%%:*})."
+              exit 0
+            fi
+            echo "::error::Un PR de tipo chore, ci, docs, build o refactor sin requerimientos tiene que tener la línea 'Requerimientos: ninguno' en el cuerpo."
+            exit 1
+          fi
+          echo "::error::El título o el cuerpo del PR tiene que citar al menos un requerimiento (por ejemplo V-02 o RN-08)."
+          exit 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: proyecto-actualizado/codigo/.nvmrc
+      - name: Traceability report
+        run: |
+          node scripts/traceability.mjs traceability.md
+          cat traceability.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: traceability
+          path: proyecto-actualizado/codigo/traceability.md
+
+  ci-v2:
+    name: ci-v2
+    if: always()
+    needs:
+      [
+        changes,
+        lint,
+        typecheck,
+        unit,
+        integration,
+        audit,
+        secrets,
+        traceability,
+      ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Result
+        working-directory: .
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "::error::Al menos un job del CI v2 falló o se canceló."
+              exit 1
+            fi
+          done
+          echo "Todos los jobs pasaron o se saltearon."

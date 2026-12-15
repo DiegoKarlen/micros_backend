@@ -55,8 +55,23 @@ Alcances: `backend`, `frontend`, `app`, `shared`, `database`, `docs`.
 
 1. Que sea chico: una sola cosa. Si pasa de ~400 líneas cambiadas (sin contar lockfiles), probablemente conviene partirlo.
 2. Completá la plantilla: qué requerimientos implementa (códigos de los docs 3, 5 y 6), qué tests agregaste y el checklist de la Definition of Done.
-3. Corré `pnpm lint`, `pnpm typecheck` y `pnpm test` antes de subirlo.
-4. Esperá el CI en verde y la revisión de la otra persona. No se mergea un PR propio sin revisión.
+   - El CI exige al menos un código en el título o el cuerpo (por ejemplo `V-02`).
+   - Si el título empieza con `chore`, `ci`, `docs`, `build` o `refactor` y no implementa ningún requerimiento, dejá la línea `Requerimientos: ninguno` de la plantilla.
+3. Antes de subirlo, desde `codigo/`:
+
+   ```bash
+   pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:coverage
+   ```
+
+4. Esperá el check **`ci-v2`** en verde y la revisión de la otra persona. No se mergea un PR propio sin revisión.
+
+### Qué revisa el CI
+
+`.github/workflows/ci-v2.yml` corre en cada PR: lint y formato, typecheck, unit tests con cobertura (80 % de líneas y ramas en backend y shared), integration tests contra MySQL 8, `pnpm audit` (vulnerabilidades altas), gitleaks (secretos) y la trazabilidad. El job `ci-v2` junta todos: es el que tiene que estar en verde. La tabla con cada job y cómo correrlo local está en [AGENTS.md](AGENTS.md#ci).
+
+En cada PR, el job `traceability` deja como artefacto `traceability.md`, con qué archivos de test cubren cada código de requerimiento. Local se genera con `pnpm traceability`.
+
+Dependabot abre PRs semanales para las dependencias de `codigo/` y para las acciones de GitHub. Expo, React Native y jest-expo no los actualiza Dependabot: se actualizan con `npx expo install --fix` cuando se cambia de SDK.
 
 ## 5. Definition of Done
 

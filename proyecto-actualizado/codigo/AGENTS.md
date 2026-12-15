@@ -50,14 +50,34 @@ Desde `codigo/`, con la versión de Node de `.nvmrc` y pnpm (`corepack enable`):
 pnpm install         # instala todo el monorepo
 pnpm lint            # ESLint en todos los paquetes
 pnpm typecheck       # TypeScript en todos los paquetes
-pnpm test            # tests de todos los paquetes
+pnpm test            # tests de todos los paquetes y de scripts/
+pnpm test:coverage   # tests con cobertura (mínimo 80 % de líneas y ramas en backend y shared)
 pnpm format          # Prettier
+pnpm traceability    # genera traceability.md: qué tests cubren cada código de requerimiento
 pnpm --filter @micros/backend dev    # levanta la API
 pnpm --filter @micros/frontend dev   # levanta la web
 pnpm --filter @micros/app start      # levanta Metro para la app
 ```
 
-Antes de dar algo por terminado tienen que pasar `pnpm lint`, `pnpm typecheck` y `pnpm test`.
+Antes de dar algo por terminado tienen que pasar `pnpm lint`, `pnpm format:check`, `pnpm typecheck` y `pnpm test:coverage`.
+
+## CI
+
+Cada PR corre `.github/workflows/ci-v2.yml`. El check que tiene que estar en verde para mergear es **`ci-v2`**, que junta a todos los demás:
+
+| Job                 | Qué revisa                                                               | Cómo correrlo local (desde `codigo/`)                                                  |
+| ------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `lint`              | ESLint y formato de Prettier                                             | `pnpm lint` y `pnpm format:check`                                                      |
+| `typecheck`         | TypeScript en todos los paquetes                                         | `pnpm typecheck`                                                                       |
+| `unit tests`        | Tests con cobertura; backend y shared necesitan 80 % de líneas y ramas   | `pnpm test:coverage` y `node --test "scripts/*.test.mjs"`                              |
+| `integration tests` | Tests del backend contra MySQL 8 (desde la Fase 2)                       | `pnpm --filter @micros/backend test:integration`, con la base de `database/` levantada |
+| `audit`             | Dependencias con vulnerabilidades altas o críticas                       | `pnpm audit --audit-level high`                                                        |
+| `secrets`           | gitleaks busca claves o contraseñas en los commits                       | `gitleaks git` (si lo tenés instalado)                                                 |
+| `traceability`      | Que el PR cite requerimientos, y el reporte de qué tests cubren cada uno | `pnpm traceability`                                                                    |
+
+Si el PR no toca `proyecto-actualizado/codigo/`, los jobs de código se saltean y `ci-v2` pasa igual. `secrets` y `traceability` corren siempre.
+
+**Regla de trazabilidad:** el título o el cuerpo del PR tiene que citar al menos un código de requerimiento (`V-02`, `RN-08`, `RNF-19`…). La única excepción: si el título empieza con `chore`, `ci`, `docs`, `build` o `refactor` y no implementa ningún requerimiento, el cuerpo lleva la línea `Requerimientos: ninguno`. Los comentarios de la plantilla no cuentan.
 
 ## Reglas obligatorias
 
