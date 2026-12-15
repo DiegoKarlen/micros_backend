@@ -6,277 +6,373 @@
 
 Define todas las tablas de la base de datos de la versión 1, sus campos y cómo se relacionan, antes de escribir código. Cada tabla cita entre paréntesis las funcionalidades (documento 3) y las reglas (documento 5) que la necesitan. Al final hay una tabla de control con la tabla que corresponde a cada módulo.
 
+## Nombres técnicos (D-43)
+
+Por la decisión D-43, todo lo técnico va en inglés: tablas, campos, valores de los enums, rutas, campos del JSON, eventos de Socket.IO, servicios y tareas. Lo que ve el usuario (pantallas, avisos, mensajes de error) sigue en español. Este glosario es el que se usa en este documento, en el 8 y en el código.
+
+### Palabras del dominio
+
+| Español | Inglés |
+|---|---|
+| pasajero | passenger |
+| familia | family |
+| familiar (responsable o autorizado) | family member |
+| responsable | guardian |
+| autorizado | authorized |
+| empresa | company |
+| conductor | driver |
+| vehículo | vehicle |
+| recorrido | route |
+| parada | stop |
+| destino | destination |
+| domicilio | address |
+| viaje | trip |
+| ida / vuelta | outbound / return |
+| marca (subió, no está, bajó) | mark |
+| ubicación | location |
+| ausencia | absence |
+| aviso | notification |
+| mensaje | message |
+| mensaje rápido | quick message |
+| mensualidad / cuota | fee |
+| membresía | membership |
+| franja | price tier |
+| seguimiento | tracking |
+| registro de cambios | change log |
+| parámetro | parameter |
+| términos | terms |
+| sesión | session |
+| dispositivo | device |
+| invitación | invitation |
+
+### Tablas
+
+| Español | Inglés |
+|---|---|
+| usuario | `user` |
+| sesion | `session` |
+| dispositivo | `device` |
+| token_recuperacion | `password_reset_token` |
+| intento_ingreso | `login_attempt` |
+| terminos_version | `terms_version` |
+| consentimiento | `consent` |
+| empresa | `company` |
+| vinculo_empresa | `company_member` |
+| invitacion | `invitation` |
+| vehiculo | `vehicle` |
+| destino | `destination` |
+| familia | `family` |
+| pasajero | `passenger` |
+| familiar | `family_member` |
+| domicilio | `address` |
+| domicilio_cambio | `address_change` |
+| plan_semanal | `weekly_plan` |
+| domicilio_por_fecha | `address_by_date` |
+| ausencia | `absence` |
+| recorrido | `route` |
+| recorrido_destino | `route_destination` |
+| parada | `stop` |
+| asignacion | `route_assignment` |
+| parada_pasajero | `stop_passenger` |
+| viaje | `trip` |
+| viaje_parada | `trip_stop` |
+| viaje_pasajero | `trip_passenger` |
+| marca | `mark` |
+| ubicacion | `location` |
+| aviso | `notification` |
+| envio_push | `push_delivery` |
+| preferencia_aviso | `notification_preference` |
+| mensaje | `message` |
+| mensaje_destinatario | `message_recipient` |
+| mensaje_rapido | `quick_message` |
+| configuracion_cuotas | `fee_settings` |
+| cuota_pago | `fee_payment` |
+| franja | `price_tier` |
+| membresia_mes | `membership_month` |
+| membresia_pago | `membership_payment` |
+| parametro | `parameter` |
+| registro_cambio | `change_log` |
+
+Los campos y los valores de los enums ya figuran en inglés en cada tabla. Reglas para nombrar los que se agreguen:
+
+- Fecha con hora: termina en `_at` (`created_at`, `deleted_at`). Fecha sin hora: termina en `_on` (`paid_on`, `due_on`) o es `date`, `start_date`, `end_date`.
+- Booleanos en forma de afirmación: `active`, `is_system_admin`, `fees_enabled`.
+- Valores de enums en mayúscula con guion bajo: `IN_PROGRESS`, `NO_SHOW`.
+- En el JSON de la API, los mismos nombres en `camelCase` (`created_at` → `createdAt`).
+
+Los diagramas de las versiones en Word todavía muestran los nombres en español: se regeneran aparte. Los de este archivo (Mermaid) ya están en inglés.
+
 ## Convenciones
 
 - **Base:** MySQL 8, con Prisma como hoy (D-14, API propia).
-- **Nombres:** tablas y campos en español, en singular y en minúscula con guion bajo (`viaje_pasajero`). Las fechas terminan en `_en` (con hora) o son `fecha`, `desde`, `hasta` (sin hora).
-- **Claves:** cada tabla tiene `id` autoincremental, salvo las que se identifican por otra clave (por ejemplo, `parametro` por `clave`). Las claves foráneas terminan en `_id`.
-- **Empresa:** toda tabla con datos de una empresa tiene `empresa_id`, directo o a través de su tabla madre. Así se cumple el aislamiento entre empresas (RN-08).
-- **Bajas lógicas:** nada de lo dado de alta se borra. Se marca con `activo`, `estado` o `baja_en` (RN-71).
+- **Nombres:** tablas y campos en inglés (D-43), en singular y en minúscula con guion bajo (`trip_passenger`). Las fechas con hora terminan en `_at`; las fechas sin hora terminan en `_on` o son `date`, `start_date`, `end_date`. El glosario está en [Nombres técnicos (D-43)](#nombres-técnicos-d-43).
+- **Claves:** cada tabla tiene `id` autoincremental, salvo las que se identifican por otra clave (por ejemplo, `parameter` por `key`). Las claves foráneas terminan en `_id`.
+- **Empresa:** toda tabla con datos de una empresa tiene `company_id`, directo o a través de su tabla madre. Así se cumple el aislamiento entre empresas (RN-08).
+- **Bajas lógicas:** nada de lo dado de alta se borra. Se marca con `active`, `status` o `deactivated_at` (RN-71).
 - **Fechas y horas:** se guardan en UTC. "Hoy", los horarios y los vencimientos se calculan con la zona horaria de la empresa (RNF-19).
-- **Sin señal:** lo que manda el celular del conductor (inicio de viaje, marcas, ubicaciones) lleva un `id_cliente` único, para que un reintento no duplique nada (V-07, V-13).
+- **Sin señal:** lo que manda el celular del conductor (inicio de viaje, marcas, ubicaciones) lleva un `client_id` único, para que un reintento no duplique nada (V-07, V-13).
 
 ## Diagrama general
 
-Muestra todas las tablas, con su clave y sus claves foráneas, agrupadas por área. Para que se pueda leer, no dibuja las relaciones con `usuario` ni con `empresa`, que llegan a casi todas las tablas, ni las de auditoría (`creado_por`, `registrado_por`, etc.). Esas se ven en el diagrama de cada área y en las tablas de campos.
+Muestra todas las tablas, con su clave y sus claves foráneas, agrupadas por área. Para que se pueda leer, no dibuja las relaciones con `user` ni con `company`, que llegan a casi todas las tablas, ni las de auditoría (`created_by`, `recorded_by`, etc.). Esas se ven en el diagrama de cada área y en las tablas de campos.
 
 ```mermaid
 erDiagram
-  usuario {
+  user {
     bigint id PK
-    bigint empresa_activa_id FK
+    bigint active_company_id FK
   }
-  sesion {
+  session {
     bigint id PK
-    bigint usuario_id FK
-    bigint dispositivo_id FK
+    bigint user_id FK
+    bigint device_id FK
   }
-  dispositivo {
+  device {
     bigint id PK
-    bigint usuario_id FK
+    bigint user_id FK
   }
-  token_recuperacion {
+  password_reset_token {
     bigint id PK
-    bigint usuario_id FK
+    bigint user_id FK
   }
-  intento_ingreso {
-    bigint id PK
-  }
-  terminos_version {
+  login_attempt {
     bigint id PK
   }
-  consentimiento {
-    bigint id PK
-    bigint usuario_id FK
-    bigint terminos_version_id FK
-  }
-  empresa {
+  terms_version {
     bigint id PK
   }
-  vinculo_empresa {
+  consent {
     bigint id PK
-    bigint usuario_id FK
-    bigint empresa_id FK
+    bigint user_id FK
+    bigint terms_version_id FK
   }
-  invitacion {
-    bigint id PK
-    bigint empresa_id FK
-    bigint pasajero_id FK
-  }
-  vehiculo {
-    bigint id PK
-    bigint empresa_id FK
-    bigint conductor_habitual_id FK
-  }
-  destino {
-    bigint id PK
-    bigint empresa_id FK
-  }
-  familia {
-    bigint id PK
-    bigint empresa_id FK
-  }
-  pasajero {
-    bigint id PK
-    bigint empresa_id FK
-    bigint familia_id FK
-    bigint destino_id FK
-  }
-  familiar {
-    bigint id PK
-    bigint usuario_id FK
-    bigint pasajero_id FK
-  }
-  domicilio {
-    bigint id PK
-    bigint familia_id FK
-  }
-  domicilio_cambio {
-    bigint id PK
-    bigint domicilio_id FK
-  }
-  plan_semanal {
-    bigint id PK
-    bigint pasajero_id FK
-    bigint domicilio_id FK
-    bigint destino_id FK
-  }
-  domicilio_por_fecha {
-    bigint id PK
-    bigint pasajero_id FK
-    bigint domicilio_id FK
-  }
-  ausencia {
-    bigint id PK
-    bigint pasajero_id FK
-  }
-  recorrido {
-    bigint id PK
-    bigint empresa_id FK
-    bigint vehiculo_id FK
-    bigint conductor_id FK
-    bigint pareja_id FK
-  }
-  recorrido_destino {
-    bigint id PK
-    bigint recorrido_id FK
-    bigint destino_id FK
-  }
-  parada {
-    bigint id PK
-    bigint recorrido_id FK
-  }
-  asignacion {
-    bigint id PK
-    bigint recorrido_id FK
-    bigint pasajero_id FK
-  }
-  parada_pasajero {
-    bigint id PK
-    bigint parada_id FK
-    bigint pasajero_id FK
-    bigint domicilio_id FK
-  }
-  viaje {
-    bigint id PK
-    bigint empresa_id FK
-    bigint recorrido_id FK
-    bigint conductor_id FK
-    bigint vehiculo_id FK
-  }
-  viaje_parada {
-    bigint id PK
-    bigint viaje_id FK
-    bigint parada_id FK
-    bigint destino_id FK
-  }
-  viaje_pasajero {
-    bigint id PK
-    bigint viaje_id FK
-    bigint pasajero_id FK
-    bigint parada_casa_id FK
-    bigint parada_destino_id FK
-  }
-  marca {
-    bigint id PK
-    bigint viaje_pasajero_id FK
-    bigint usuario_id FK
-    bigint corrige_marca_id FK
-  }
-  ubicacion {
-    bigint id PK
-    bigint viaje_id FK
-  }
-  aviso {
-    bigint id PK
-    bigint usuario_id FK
-    bigint empresa_id FK
-    bigint pasajero_id FK
-    bigint viaje_id FK
-    bigint mensaje_id FK
-  }
-  envio_push {
-    bigint id PK
-    bigint aviso_id FK
-    bigint dispositivo_id FK
-  }
-  preferencia_aviso {
-    bigint usuario_id PK
-    enum tipo PK
-  }
-  mensaje {
-    bigint id PK
-    bigint empresa_id FK
-    bigint autor_id FK
-    bigint recorrido_id FK
-    bigint destino_id FK
-    bigint pasajero_id FK
-    bigint respuesta_a_id FK
-  }
-  mensaje_destinatario {
-    bigint mensaje_id PK
-    bigint usuario_id PK
-  }
-  mensaje_rapido {
-    bigint id PK
-    bigint empresa_id FK
-  }
-  configuracion_cuotas {
-    bigint empresa_id PK
-  }
-  cuota_pago {
-    bigint id PK
-    bigint familia_id FK
-  }
-  franja {
+  company {
     bigint id PK
   }
-  membresia_mes {
+  company_member {
     bigint id PK
-    bigint empresa_id FK
-    bigint franja_id FK
+    bigint user_id FK
+    bigint company_id FK
   }
-  membresia_pago {
+  invitation {
     bigint id PK
-    bigint membresia_mes_id FK
+    bigint company_id FK
+    bigint passenger_id FK
   }
-  parametro {
-    varchar clave PK
-  }
-  registro_cambio {
+  vehicle {
     bigint id PK
-    bigint empresa_id FK
-    bigint usuario_id FK
+    bigint company_id FK
+    bigint regular_driver_id FK
   }
-  dispositivo ||--o{ sesion : "dispositivo_id"
-  terminos_version ||--o{ consentimiento : "terminos_version_id"
-  pasajero ||--o{ invitacion : "pasajero_id"
-  familia ||--o{ pasajero : "familia_id"
-  destino ||--o{ pasajero : "destino_id"
-  pasajero ||--o{ familiar : "pasajero_id"
-  familia ||--o{ domicilio : "familia_id"
-  domicilio ||--o{ domicilio_cambio : "domicilio_id"
-  pasajero ||--o{ plan_semanal : "pasajero_id"
-  domicilio ||--o{ plan_semanal : "domicilio_id"
-  destino ||--o{ plan_semanal : "destino_id"
-  pasajero ||--o{ domicilio_por_fecha : "pasajero_id"
-  domicilio ||--o{ domicilio_por_fecha : "domicilio_id"
-  pasajero ||--o{ ausencia : "pasajero_id"
-  vehiculo ||--o{ recorrido : "vehiculo_id"
-  recorrido ||--o{ recorrido : "pareja_id"
-  recorrido ||--o{ recorrido_destino : "recorrido_id"
-  destino ||--o{ recorrido_destino : "destino_id"
-  recorrido ||--o{ parada : "recorrido_id"
-  recorrido ||--o{ asignacion : "recorrido_id"
-  pasajero ||--o{ asignacion : "pasajero_id"
-  parada ||--o{ parada_pasajero : "parada_id"
-  pasajero ||--o{ parada_pasajero : "pasajero_id"
-  domicilio ||--o{ parada_pasajero : "domicilio_id"
-  recorrido ||--o{ viaje : "recorrido_id"
-  vehiculo ||--o{ viaje : "vehiculo_id"
-  viaje ||--o{ viaje_parada : "viaje_id"
-  parada ||--o{ viaje_parada : "parada_id"
-  destino ||--o{ viaje_parada : "destino_id"
-  viaje ||--o{ viaje_pasajero : "viaje_id"
-  pasajero ||--o{ viaje_pasajero : "pasajero_id"
-  viaje_parada ||--o{ viaje_pasajero : "parada_casa_id"
-  viaje_parada ||--o{ viaje_pasajero : "parada_destino_id"
-  viaje_pasajero ||--o{ marca : "viaje_pasajero_id"
-  marca ||--o{ marca : "corrige_marca_id"
-  viaje ||--o{ ubicacion : "viaje_id"
-  pasajero ||--o{ aviso : "pasajero_id"
-  viaje ||--o{ aviso : "viaje_id"
-  mensaje ||--o{ aviso : "mensaje_id"
-  aviso ||--o{ envio_push : "aviso_id"
-  dispositivo ||--o{ envio_push : "dispositivo_id"
-  recorrido ||--o{ mensaje : "recorrido_id"
-  destino ||--o{ mensaje : "destino_id"
-  pasajero ||--o{ mensaje : "pasajero_id"
-  mensaje ||--o{ mensaje : "respuesta_a_id"
-  mensaje ||--o{ mensaje_destinatario : "mensaje_id"
-  familia ||--o{ cuota_pago : "familia_id"
-  franja ||--o{ membresia_mes : "franja_id"
-  membresia_mes ||--o{ membresia_pago : "membresia_mes_id"
+  destination {
+    bigint id PK
+    bigint company_id FK
+  }
+  family {
+    bigint id PK
+    bigint company_id FK
+  }
+  passenger {
+    bigint id PK
+    bigint company_id FK
+    bigint family_id FK
+    bigint destination_id FK
+  }
+  family_member {
+    bigint id PK
+    bigint user_id FK
+    bigint passenger_id FK
+  }
+  address {
+    bigint id PK
+    bigint family_id FK
+  }
+  address_change {
+    bigint id PK
+    bigint address_id FK
+  }
+  weekly_plan {
+    bigint id PK
+    bigint passenger_id FK
+    bigint address_id FK
+    bigint destination_id FK
+  }
+  address_by_date {
+    bigint id PK
+    bigint passenger_id FK
+    bigint address_id FK
+  }
+  absence {
+    bigint id PK
+    bigint passenger_id FK
+  }
+  route {
+    bigint id PK
+    bigint company_id FK
+    bigint vehicle_id FK
+    bigint driver_id FK
+    bigint paired_route_id FK
+  }
+  route_destination {
+    bigint id PK
+    bigint route_id FK
+    bigint destination_id FK
+  }
+  stop {
+    bigint id PK
+    bigint route_id FK
+  }
+  route_assignment {
+    bigint id PK
+    bigint route_id FK
+    bigint passenger_id FK
+  }
+  stop_passenger {
+    bigint id PK
+    bigint stop_id FK
+    bigint passenger_id FK
+    bigint address_id FK
+  }
+  trip {
+    bigint id PK
+    bigint company_id FK
+    bigint route_id FK
+    bigint driver_id FK
+    bigint vehicle_id FK
+  }
+  trip_stop {
+    bigint id PK
+    bigint trip_id FK
+    bigint stop_id FK
+    bigint destination_id FK
+  }
+  trip_passenger {
+    bigint id PK
+    bigint trip_id FK
+    bigint passenger_id FK
+    bigint home_stop_id FK
+    bigint destination_stop_id FK
+  }
+  mark {
+    bigint id PK
+    bigint trip_passenger_id FK
+    bigint user_id FK
+    bigint corrects_mark_id FK
+  }
+  location {
+    bigint id PK
+    bigint trip_id FK
+  }
+  notification {
+    bigint id PK
+    bigint user_id FK
+    bigint company_id FK
+    bigint passenger_id FK
+    bigint trip_id FK
+    bigint message_id FK
+  }
+  push_delivery {
+    bigint id PK
+    bigint notification_id FK
+    bigint device_id FK
+  }
+  notification_preference {
+    bigint user_id PK
+    enum type PK
+  }
+  message {
+    bigint id PK
+    bigint company_id FK
+    bigint author_id FK
+    bigint route_id FK
+    bigint destination_id FK
+    bigint passenger_id FK
+    bigint reply_to_id FK
+  }
+  message_recipient {
+    bigint message_id PK
+    bigint user_id PK
+  }
+  quick_message {
+    bigint id PK
+    bigint company_id FK
+  }
+  fee_settings {
+    bigint company_id PK
+  }
+  fee_payment {
+    bigint id PK
+    bigint family_id FK
+  }
+  price_tier {
+    bigint id PK
+  }
+  membership_month {
+    bigint id PK
+    bigint company_id FK
+    bigint price_tier_id FK
+  }
+  membership_payment {
+    bigint id PK
+    bigint membership_month_id FK
+  }
+  parameter {
+    varchar key PK
+  }
+  change_log {
+    bigint id PK
+    bigint company_id FK
+    bigint user_id FK
+  }
+  device ||--o{ session : "device_id"
+  terms_version ||--o{ consent : "terms_version_id"
+  passenger ||--o{ invitation : "passenger_id"
+  family ||--o{ passenger : "family_id"
+  destination ||--o{ passenger : "destination_id"
+  passenger ||--o{ family_member : "passenger_id"
+  family ||--o{ address : "family_id"
+  address ||--o{ address_change : "address_id"
+  passenger ||--o{ weekly_plan : "passenger_id"
+  address ||--o{ weekly_plan : "address_id"
+  destination ||--o{ weekly_plan : "destination_id"
+  passenger ||--o{ address_by_date : "passenger_id"
+  address ||--o{ address_by_date : "address_id"
+  passenger ||--o{ absence : "passenger_id"
+  vehicle ||--o{ route : "vehicle_id"
+  route ||--o{ route : "paired_route_id"
+  route ||--o{ route_destination : "route_id"
+  destination ||--o{ route_destination : "destination_id"
+  route ||--o{ stop : "route_id"
+  route ||--o{ route_assignment : "route_id"
+  passenger ||--o{ route_assignment : "passenger_id"
+  stop ||--o{ stop_passenger : "stop_id"
+  passenger ||--o{ stop_passenger : "passenger_id"
+  address ||--o{ stop_passenger : "address_id"
+  route ||--o{ trip : "route_id"
+  vehicle ||--o{ trip : "vehicle_id"
+  trip ||--o{ trip_stop : "trip_id"
+  stop ||--o{ trip_stop : "stop_id"
+  destination ||--o{ trip_stop : "destination_id"
+  trip ||--o{ trip_passenger : "trip_id"
+  passenger ||--o{ trip_passenger : "passenger_id"
+  trip_stop ||--o{ trip_passenger : "home_stop_id"
+  trip_stop ||--o{ trip_passenger : "destination_stop_id"
+  trip_passenger ||--o{ mark : "trip_passenger_id"
+  mark ||--o{ mark : "corrects_mark_id"
+  trip ||--o{ location : "trip_id"
+  passenger ||--o{ notification : "passenger_id"
+  trip ||--o{ notification : "trip_id"
+  message ||--o{ notification : "message_id"
+  notification ||--o{ push_delivery : "notification_id"
+  device ||--o{ push_delivery : "device_id"
+  route ||--o{ message : "route_id"
+  destination ||--o{ message : "destination_id"
+  passenger ||--o{ message : "passenger_id"
+  message ||--o{ message : "reply_to_id"
+  message ||--o{ message_recipient : "message_id"
+  family ||--o{ fee_payment : "family_id"
+  price_tier ||--o{ membership_month : "price_tier_id"
+  membership_month ||--o{ membership_payment : "membership_month_id"
 ```
 
 En los diagramas, PK marca la clave primaria, FK una clave foránea, y cada línea une "uno" (la barra) con "muchos" (la pata de gallo). GitHub los dibuja solos.
@@ -284,87 +380,87 @@ En los diagramas, PK marca la clave primaria, FK una clave foránea, y cada lín
 ## Conceptos nuevos que aparecen en el modelo
 
 - **Familia:** agrupa a los hermanos. Comparten domicilios, responsables y cuota (C-02, F-16). No es una pantalla nueva: se crea sola cuando la empresa da de alta un pasajero con un responsable nuevo, y se reutiliza cuando el responsable ya tiene otro hijo en la empresa.
-- **Foto del viaje:** al iniciar, el viaje copia sus paradas y pasajeros en `viaje_parada` y `viaje_pasajero` (RN-41). Por eso un cambio del recorrido no afecta un viaje en curso, y el historial queda fiel.
-- **Marca:** cada toque del conductor que se ejecuta queda en `marca`, incluidas las correcciones. El estado actual del pasajero queda en `viaje_pasajero.estado`.
-- **Un solo viaje en curso por recorrido:** lo garantiza la base con el campo `en_curso_recorrido_id`, que es único y solo tiene valor mientras el viaje está en curso (V-03).
+- **Foto del viaje:** al iniciar, el viaje copia sus paradas y pasajeros en `trip_stop` y `trip_passenger` (RN-41). Por eso un cambio del recorrido no afecta un viaje en curso, y el historial queda fiel.
+- **Marca:** cada toque del conductor que se ejecuta queda en `mark`, incluidas las correcciones. El estado actual del pasajero queda en `trip_passenger.status`.
+- **Un solo viaje en curso por recorrido:** lo garantiza la base con el campo `in_progress_route_id`, que es único y solo tiene valor mientras el viaje está en curso (V-03).
 
 ## Tablas por área
 ### 1. Cuentas y acceso
 
 ```mermaid
 erDiagram
-  usuario {
+  user {
     bigint id PK
     varchar email
     varchar password_hash
-    varchar nombre
-    varchar apellido
-    varchar telefono
+    varchar first_name
+    varchar last_name
+    varchar phone
     varchar google_sub
     varchar apple_sub
-    boolean es_admin_sistema
-    bigint empresa_activa_id FK
-    smallint minutos_llegando
-    enum estado
-    datetime borrado_en
-    datetime creado_en
+    boolean is_system_admin
+    bigint active_company_id FK
+    smallint arriving_notice_minutes
+    enum status
+    datetime deleted_at
+    datetime created_at
   }
-  sesion {
+  session {
     bigint id PK
-    bigint usuario_id FK
-    char familia_token
+    bigint user_id FK
+    char token_family
     char token_hash
-    datetime expira_en
-    datetime revocada_en
-    bigint dispositivo_id FK
-    datetime creado_en
+    datetime expires_at
+    datetime revoked_at
+    bigint device_id FK
+    datetime created_at
   }
-  dispositivo {
+  device {
     bigint id PK
-    bigint usuario_id FK
-    varchar token_push
-    enum plataforma
-    datetime ultimo_uso_en
-    datetime creado_en
+    bigint user_id FK
+    varchar push_token
+    enum platform
+    datetime last_used_at
+    datetime created_at
   }
-  token_recuperacion {
+  password_reset_token {
     bigint id PK
-    bigint usuario_id FK
+    bigint user_id FK
     char token_hash
-    datetime expira_en
-    datetime usado_en
-    datetime creado_en
+    datetime expires_at
+    datetime used_at
+    datetime created_at
   }
-  intento_ingreso {
+  login_attempt {
     bigint id PK
     varchar email
     varchar ip
-    boolean exitoso
-    datetime creado_en
+    boolean succeeded
+    datetime created_at
   }
-  terminos_version {
+  terms_version {
     bigint id PK
-    enum tipo
+    enum type
     varchar version
     varchar url
-    datetime publicada_en
-    bigint publicada_por FK
+    datetime published_at
+    bigint published_by FK
   }
-  consentimiento {
+  consent {
     bigint id PK
-    bigint usuario_id FK
-    bigint terminos_version_id FK
-    datetime aceptado_en
+    bigint user_id FK
+    bigint terms_version_id FK
+    datetime accepted_at
   }
-  usuario ||--o{ sesion : "usuario_id"
-  dispositivo ||--o{ sesion : "dispositivo_id"
-  usuario ||--o{ dispositivo : "usuario_id"
-  usuario ||--o{ token_recuperacion : "usuario_id"
-  usuario ||--o{ consentimiento : "usuario_id"
-  terminos_version ||--o{ consentimiento : "terminos_version_id"
+  user ||--o{ session : "user_id"
+  device ||--o{ session : "device_id"
+  user ||--o{ device : "user_id"
+  user ||--o{ password_reset_token : "user_id"
+  user ||--o{ consent : "user_id"
+  terms_version ||--o{ consent : "terms_version_id"
 ```
 
-#### usuario
+#### user
 
 Una persona, con una sola cuenta por email (RN-74).
 
@@ -373,60 +469,60 @@ Una persona, con una sola cuenta por email (RN-74).
 | id | BIGINT | PK, autoincremental |
 | email | VARCHAR(190) | Único |
 | password_hash | VARCHAR(255) | Nulo si solo entra con Google o Apple |
-| nombre | VARCHAR(80) |  |
-| apellido | VARCHAR(80) |  |
-| telefono | VARCHAR(30) |  |
+| first_name | VARCHAR(80) |  |
+| last_name | VARCHAR(80) |  |
+| phone | VARCHAR(30) |  |
 | google_sub | VARCHAR(64) | Único, nulo |
 | apple_sub | VARCHAR(64) | Único, nulo |
-| es_admin_sistema | BOOLEAN | Administrador del sistema |
-| empresa_activa_id | BIGINT | → empresa. Última empresa elegida (A-04) |
-| minutos_llegando | SMALLINT | 5 por defecto (F-13) |
-| estado | ENUM | ACTIVO, BORRADO (borrado lógico, RN-07) |
-| borrado_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| is_system_admin | BOOLEAN | Administrador del sistema |
+| active_company_id | BIGINT | → company. Última empresa elegida (A-04) |
+| arriving_notice_minutes | SMALLINT | 5 por defecto (F-13) |
+| status | ENUM | ACTIVE, DELETED (borrado lógico, RN-07) |
+| deleted_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-#### sesion
+#### session
 
 Sesión con renovación y detección de robo (A-06).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| usuario_id | BIGINT | → usuario |
-| familia_token | CHAR(36) | Agrupa las renovaciones de una misma sesión |
+| user_id | BIGINT | → user |
+| token_family | CHAR(36) | Agrupa las renovaciones de una misma sesión |
 | token_hash | CHAR(64) | Único. Hash del token de renovación |
-| expira_en | DATETIME |  |
-| revocada_en | DATETIME |  |
-| dispositivo_id | BIGINT | → dispositivo, nulo |
-| creado_en | DATETIME | Fecha de alta |
+| expires_at | DATETIME |  |
+| revoked_at | DATETIME |  |
+| device_id | BIGINT | → device, nulo |
+| created_at | DATETIME | Fecha de alta |
 
-#### dispositivo
+#### device
 
 Celular o navegador con su token de push (A-12).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| usuario_id | BIGINT | → usuario |
-| token_push | VARCHAR(255) | Único |
-| plataforma | ENUM | ANDROID, IOS, WEB |
-| ultimo_uso_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| user_id | BIGINT | → user |
+| push_token | VARCHAR(255) | Único |
+| platform | ENUM | ANDROID, IOS, WEB |
+| last_used_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-#### token_recuperacion
+#### password_reset_token
 
 Link de recuperar contraseña: un uso, 1 hora (A-08).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| usuario_id | BIGINT | → usuario |
+| user_id | BIGINT | → user |
 | token_hash | CHAR(64) | Único |
-| expira_en | DATETIME |  |
-| usado_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| expires_at | DATETIME |  |
+| used_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-#### intento_ingreso
+#### login_attempt
 
 Para el bloqueo por intentos (A-07).
 
@@ -435,1079 +531,1079 @@ Para el bloqueo por intentos (A-07).
 | id | BIGINT | PK, autoincremental |
 | email | VARCHAR(190) |  |
 | ip | VARCHAR(45) |  |
-| exitoso | BOOLEAN |  |
-| creado_en | DATETIME | Fecha de alta |
+| succeeded | BOOLEAN |  |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** (email, creado_en); (ip, creado_en).
+**Índices:** (email, created_at); (ip, created_at).
 
-#### terminos_version
+#### terms_version
 
 Versiones publicadas de términos, privacidad y consentimiento (P-19).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| tipo | ENUM | TERMINOS, PRIVACIDAD, CONSENTIMIENTO |
+| type | ENUM | TERMS, PRIVACY, CONSENT |
 | version | VARCHAR(20) |  |
 | url | VARCHAR(255) | Texto publicado |
-| publicada_en | DATETIME |  |
-| publicada_por | BIGINT | → usuario |
+| published_at | DATETIME |  |
+| published_by | BIGINT | → user |
 
-#### consentimiento
+#### consent
 
 Quién aceptó qué versión y cuándo (F-02, RN-72).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| usuario_id | BIGINT | → usuario |
-| terminos_version_id | BIGINT | → terminos_version |
-| aceptado_en | DATETIME |  |
+| user_id | BIGINT | → user |
+| terms_version_id | BIGINT | → terms_version |
+| accepted_at | DATETIME |  |
 
-**Índices:** Único (usuario_id, terminos_version_id).
+**Índices:** Único (user_id, terms_version_id).
 
 ### 2. Empresa
 
 ```mermaid
 erDiagram
-  empresa {
+  company {
     bigint id PK
-    varchar nombre
-    char pais
-    varchar zona_horaria
-    varchar identificacion_fiscal
-    varchar contacto_nombre
-    varchar contacto_telefono
-    varchar contacto_email
-    enum estado
-    date prueba_hasta
-    datetime suspendida_en
-    boolean cuotas_activo
-    datetime creado_en
+    varchar name
+    char country
+    varchar time_zone
+    varchar tax_id
+    varchar contact_name
+    varchar contact_phone
+    varchar contact_email
+    enum status
+    date trial_ends_on
+    datetime suspended_at
+    boolean fees_enabled
+    datetime created_at
   }
-  vinculo_empresa {
+  company_member {
     bigint id PK
-    bigint usuario_id FK
-    bigint empresa_id FK
-    enum rol
-    enum estado
-    datetime baja_en
-    datetime creado_en
+    bigint user_id FK
+    bigint company_id FK
+    enum role
+    enum status
+    datetime deactivated_at
+    datetime created_at
   }
-  invitacion {
+  invitation {
     bigint id PK
-    bigint empresa_id FK
-    enum rol
-    bigint pasajero_id FK
-    varchar nombre
-    varchar celular
+    bigint company_id FK
+    enum role
+    bigint passenger_id FK
+    varchar name
+    varchar mobile_phone
     varchar email
     char token_hash
-    bigint invitado_por FK
-    datetime expira_en
-    datetime usada_en
-    bigint usada_por FK
-    datetime cancelada_en
-    datetime creado_en
+    bigint invited_by FK
+    datetime expires_at
+    datetime used_at
+    bigint used_by FK
+    datetime canceled_at
+    datetime created_at
   }
-  vehiculo {
+  vehicle {
     bigint id PK
-    bigint empresa_id FK
-    varchar matricula
-    smallint lugares
-    bigint conductor_habitual_id FK
-    boolean activo
-    datetime creado_en
+    bigint company_id FK
+    varchar license_plate
+    smallint seats
+    bigint regular_driver_id FK
+    boolean active
+    datetime created_at
   }
-  destino {
+  destination {
     bigint id PK
-    bigint empresa_id FK
-    varchar nombre
-    varchar direccion
+    bigint company_id FK
+    varchar name
+    varchar address_line
     decimal lat
     decimal lng
-    boolean activo
-    datetime creado_en
+    boolean active
+    datetime created_at
   }
-  empresa ||--o{ vinculo_empresa : "empresa_id"
-  empresa ||--o{ invitacion : "empresa_id"
-  empresa ||--o{ vehiculo : "empresa_id"
-  empresa ||--o{ destino : "empresa_id"
+  company ||--o{ company_member : "company_id"
+  company ||--o{ invitation : "company_id"
+  company ||--o{ vehicle : "company_id"
+  company ||--o{ destination : "company_id"
 ```
 
-#### empresa
+#### company
 
 La cuenta de una empresa de transporte (o conductor independiente).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| nombre | VARCHAR(120) |  |
-| pais | CHAR(2) | Código ISO |
-| zona_horaria | VARCHAR(50) | Ej. America/Montevideo (RNF-19) |
-| identificacion_fiscal | VARCHAR(30) | Única por país, nula |
-| contacto_nombre | VARCHAR(120) |  |
-| contacto_telefono | VARCHAR(30) |  |
-| contacto_email | VARCHAR(190) |  |
-| estado | ENUM | EN_PRUEBA, ACTIVA, SUSPENDIDA, BAJA (P-02) |
-| prueba_hasta | DATE | Fin del período de prueba (P-14) |
-| suspendida_en | DATETIME |  |
-| cuotas_activo | BOOLEAN | Módulo de mensualidades, apagado por defecto (C-01) |
-| creado_en | DATETIME | Fecha de alta |
+| name | VARCHAR(120) |  |
+| country | CHAR(2) | Código ISO |
+| time_zone | VARCHAR(50) | Ej. America/Montevideo (RNF-19) |
+| tax_id | VARCHAR(30) | Única por país, nula |
+| contact_name | VARCHAR(120) |  |
+| contact_phone | VARCHAR(30) |  |
+| contact_email | VARCHAR(190) |  |
+| status | ENUM | TRIAL, ACTIVE, SUSPENDED, INACTIVE (P-02) |
+| trial_ends_on | DATE | Fin del período de prueba (P-14) |
+| suspended_at | DATETIME |  |
+| fees_enabled | BOOLEAN | Módulo de mensualidades, apagado por defecto (C-01) |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** Único (pais, identificacion_fiscal).
+**Índices:** Único (country, tax_id).
 
-#### vinculo_empresa
+#### company_member
 
 Rol de un usuario en una empresa: administrador o conductor (A-02).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| usuario_id | BIGINT | → usuario |
-| empresa_id | BIGINT | → empresa |
-| rol | ENUM | ADMIN, CONDUCTOR |
-| estado | ENUM | ACTIVO, BAJA |
-| baja_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| user_id | BIGINT | → user |
+| company_id | BIGINT | → company |
+| role | ENUM | ADMIN, DRIVER |
+| status | ENUM | ACTIVE, INACTIVE |
+| deactivated_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** Único (usuario_id, empresa_id, rol).
+**Índices:** Único (user_id, company_id, role).
 
-#### invitacion
+#### invitation
 
 Link de invitación de un uso, 7 días (A-01, RN-02).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| rol | ENUM | ADMIN, CONDUCTOR, RESPONSABLE, AUTORIZADO |
-| pasajero_id | BIGINT | → pasajero. Solo RESPONSABLE y AUTORIZADO |
-| nombre | VARCHAR(120) | A quién se invita |
-| celular | VARCHAR(30) |  |
+| company_id | BIGINT | → company |
+| role | ENUM | ADMIN, DRIVER, GUARDIAN, AUTHORIZED |
+| passenger_id | BIGINT | → passenger. Solo GUARDIAN y AUTHORIZED |
+| name | VARCHAR(120) | A quién se invita |
+| mobile_phone | VARCHAR(30) |  |
 | email | VARCHAR(190) | Nulo |
 | token_hash | CHAR(64) | Único |
-| invitado_por | BIGINT | → usuario |
-| expira_en | DATETIME |  |
-| usada_en | DATETIME |  |
-| usada_por | BIGINT | → usuario |
-| cancelada_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| invited_by | BIGINT | → user |
+| expires_at | DATETIME |  |
+| used_at | DATETIME |  |
+| used_by | BIGINT | → user |
+| canceled_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-#### vehiculo
+#### vehicle
 
 Vehículo de la empresa (E-03).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| matricula | VARCHAR(20) | Única en la empresa |
-| lugares | SMALLINT | Capacidad (R-10) |
-| conductor_habitual_id | BIGINT | → usuario, nulo |
-| activo | BOOLEAN | Se desactiva, no se borra (RN-33) |
-| creado_en | DATETIME | Fecha de alta |
+| company_id | BIGINT | → company |
+| license_plate | VARCHAR(20) | Única en la empresa |
+| seats | SMALLINT | Capacidad (R-10) |
+| regular_driver_id | BIGINT | → user, nulo |
+| active | BOOLEAN | Se desactiva, no se borra (RN-33) |
+| created_at | DATETIME | Fecha de alta |
 
-#### destino
+#### destination
 
 Escuela o club, elegido en el mapa (R-14).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| nombre | VARCHAR(120) |  |
-| direccion | VARCHAR(255) |  |
+| company_id | BIGINT | → company |
+| name | VARCHAR(120) |  |
+| address_line | VARCHAR(255) |  |
 | lat | DECIMAL(9,6) |  |
 | lng | DECIMAL(9,6) |  |
-| activo | BOOLEAN | RN-33 |
-| creado_en | DATETIME | Fecha de alta |
+| active | BOOLEAN | RN-33 |
+| created_at | DATETIME | Fecha de alta |
 
 ### 3. Pasajeros y familias
 
 ```mermaid
 erDiagram
-  familia {
+  family {
     bigint id PK
-    bigint empresa_id FK
-    varchar nombre
-    tinyint dia_vencimiento_cuota
-    datetime creado_en
+    bigint company_id FK
+    varchar name
+    tinyint fee_due_day
+    datetime created_at
   }
-  pasajero {
+  passenger {
     bigint id PK
-    bigint empresa_id FK
-    bigint familia_id FK
-    varchar nombre
-    varchar apellido
-    varchar documento
-    enum estado
-    bigint destino_id FK
-    boolean viaja_ida
-    boolean viaja_vuelta
-    datetime activado_en
-    datetime baja_en
-    datetime creado_en
+    bigint company_id FK
+    bigint family_id FK
+    varchar first_name
+    varchar last_name
+    varchar document_number
+    enum status
+    bigint destination_id FK
+    boolean rides_outbound
+    boolean rides_return
+    datetime activated_at
+    datetime deactivated_at
+    datetime created_at
   }
-  familiar {
+  family_member {
     bigint id PK
-    bigint usuario_id FK
-    bigint pasajero_id FK
-    enum tipo
-    bigint invitado_por FK
-    datetime baja_en
-    datetime creado_en
+    bigint user_id FK
+    bigint passenger_id FK
+    enum type
+    bigint invited_by FK
+    datetime deactivated_at
+    datetime created_at
   }
-  domicilio {
+  address {
     bigint id PK
-    bigint familia_id FK
-    varchar nombre_corto
-    varchar direccion
+    bigint family_id FK
+    varchar short_name
+    varchar address_line
     decimal lat
     decimal lng
-    boolean activo
-    bigint creado_por FK
-    datetime creado_en
+    boolean active
+    bigint created_by FK
+    datetime created_at
   }
-  domicilio_cambio {
+  address_change {
     bigint id PK
-    bigint domicilio_id FK
-    varchar direccion
+    bigint address_id FK
+    varchar address_line
     decimal lat
     decimal lng
-    bigint solicitado_por FK
-    enum estado
-    bigint resuelto_por FK
-    datetime resuelto_en
-    datetime creado_en
+    bigint requested_by FK
+    enum status
+    bigint resolved_by FK
+    datetime resolved_at
+    datetime created_at
   }
-  plan_semanal {
+  weekly_plan {
     bigint id PK
-    bigint pasajero_id FK
-    tinyint dia_semana
-    enum sentido
-    bigint domicilio_id FK
-    bigint destino_id FK
+    bigint passenger_id FK
+    tinyint weekday
+    enum direction
+    bigint address_id FK
+    bigint destination_id FK
   }
-  domicilio_por_fecha {
+  address_by_date {
     bigint id PK
-    bigint pasajero_id FK
-    date fecha
-    enum sentido
-    bigint domicilio_id FK
-    bigint creado_por FK
-    datetime cancelado_en
-    datetime creado_en
+    bigint passenger_id FK
+    date date
+    enum direction
+    bigint address_id FK
+    bigint created_by FK
+    datetime canceled_at
+    datetime created_at
   }
-  ausencia {
+  absence {
     bigint id PK
-    bigint pasajero_id FK
-    date desde
-    date hasta
-    enum sentido
-    enum origen
-    bigint creada_por FK
-    datetime cancelada_en
-    datetime creado_en
+    bigint passenger_id FK
+    date start_date
+    date end_date
+    enum direction
+    enum source
+    bigint created_by FK
+    datetime canceled_at
+    datetime created_at
   }
-  familia ||--o{ pasajero : "familia_id"
-  pasajero ||--o{ familiar : "pasajero_id"
-  familia ||--o{ domicilio : "familia_id"
-  domicilio ||--o{ domicilio_cambio : "domicilio_id"
-  pasajero ||--o{ plan_semanal : "pasajero_id"
-  domicilio ||--o{ plan_semanal : "domicilio_id"
-  pasajero ||--o{ domicilio_por_fecha : "pasajero_id"
-  domicilio ||--o{ domicilio_por_fecha : "domicilio_id"
-  pasajero ||--o{ ausencia : "pasajero_id"
+  family ||--o{ passenger : "family_id"
+  passenger ||--o{ family_member : "passenger_id"
+  family ||--o{ address : "family_id"
+  address ||--o{ address_change : "address_id"
+  passenger ||--o{ weekly_plan : "passenger_id"
+  address ||--o{ weekly_plan : "address_id"
+  passenger ||--o{ address_by_date : "passenger_id"
+  address ||--o{ address_by_date : "address_id"
+  passenger ||--o{ absence : "passenger_id"
 ```
 
-#### familia
+#### family
 
 Agrupa a los hermanos: comparten domicilios, responsables y cuota (C-02).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| nombre | VARCHAR(120) | Ej. "Familia Pérez" |
-| dia_vencimiento_cuota | TINYINT | Nulo: usa el de la empresa (C-02) |
-| creado_en | DATETIME | Fecha de alta |
+| company_id | BIGINT | → company |
+| name | VARCHAR(120) | Ej. "Familia Pérez" |
+| fee_due_day | TINYINT | Nulo: usa el de la empresa (C-02) |
+| created_at | DATETIME | Fecha de alta |
 
-#### pasajero
+#### passenger
 
 Quien viaja (E-04).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| familia_id | BIGINT | → familia |
-| nombre | VARCHAR(80) |  |
-| apellido | VARCHAR(80) |  |
-| documento | VARCHAR(30) | Nulo hasta que lo carga la familia. Único en la empresa (RN-20) |
-| estado | ENUM | ESPERANDO_FAMILIA, LISTO, BAJA (E-12) |
-| destino_id | BIGINT | → destino. Destino por defecto |
-| viaja_ida | BOOLEAN |  |
-| viaja_vuelta | BOOLEAN |  |
-| activado_en | DATETIME | Cuenta para la franja (RN-10) |
-| baja_en | DATETIME | RN-14 |
-| creado_en | DATETIME | Fecha de alta |
+| company_id | BIGINT | → company |
+| family_id | BIGINT | → family |
+| first_name | VARCHAR(80) |  |
+| last_name | VARCHAR(80) |  |
+| document_number | VARCHAR(30) | Nulo hasta que lo carga la familia. Único en la empresa (RN-20) |
+| status | ENUM | WAITING_FOR_FAMILY, READY, INACTIVE (E-12) |
+| destination_id | BIGINT | → destination. Destino por defecto |
+| rides_outbound | BOOLEAN |  |
+| rides_return | BOOLEAN |  |
+| activated_at | DATETIME | Cuenta para la franja (RN-10) |
+| deactivated_at | DATETIME | RN-14 |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** Único (empresa_id, documento).
+**Índices:** Único (company_id, document_number).
 
-#### familiar
+#### family_member
 
 Responsable o autorizado de un pasajero (F-14, E-07).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| usuario_id | BIGINT | → usuario |
-| pasajero_id | BIGINT | → pasajero |
-| tipo | ENUM | RESPONSABLE, AUTORIZADO |
-| invitado_por | BIGINT | → usuario |
-| baja_en | DATETIME | Quitar un autorizado |
-| creado_en | DATETIME | Fecha de alta |
+| user_id | BIGINT | → user |
+| passenger_id | BIGINT | → passenger |
+| type | ENUM | GUARDIAN, AUTHORIZED |
+| invited_by | BIGINT | → user |
+| deactivated_at | DATETIME | Quitar un autorizado |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** Único (usuario_id, pasajero_id).
+**Índices:** Único (user_id, passenger_id).
 
-#### domicilio
+#### address
 
 Domicilio de la familia, con nombre corto (E-05).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| familia_id | BIGINT | → familia |
-| nombre_corto | VARCHAR(40) | Ej. "Casa de mamá" |
-| direccion | VARCHAR(255) |  |
+| family_id | BIGINT | → family |
+| short_name | VARCHAR(40) | Ej. "Casa de mamá" |
+| address_line | VARCHAR(255) |  |
 | lat | DECIMAL(9,6) |  |
 | lng | DECIMAL(9,6) |  |
-| activo | BOOLEAN |  |
-| creado_por | BIGINT | → usuario |
-| creado_en | DATETIME | Fecha de alta |
+| active | BOOLEAN |  |
+| created_by | BIGINT | → user |
+| created_at | DATETIME | Fecha de alta |
 
-#### domicilio_cambio
+#### address_change
 
 Cambio de un domicilio en uso, esperando que la empresa lo acepte (E-14, RN-23).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| domicilio_id | BIGINT | → domicilio |
-| direccion | VARCHAR(255) | Nueva |
+| address_id | BIGINT | → address |
+| address_line | VARCHAR(255) | Nueva |
 | lat | DECIMAL(9,6) |  |
 | lng | DECIMAL(9,6) |  |
-| solicitado_por | BIGINT | → usuario |
-| estado | ENUM | PENDIENTE, ACEPTADO, RECHAZADO |
-| resuelto_por | BIGINT | → usuario |
-| resuelto_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| requested_by | BIGINT | → user |
+| status | ENUM | PENDING, ACCEPTED, REJECTED |
+| resolved_by | BIGINT | → user |
+| resolved_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-#### plan_semanal
+#### weekly_plan
 
 Por día y sentido, domicilio y destino (R-09, RN-24).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| pasajero_id | BIGINT | → pasajero |
-| dia_semana | TINYINT | 1 (lunes) a 7 |
-| sentido | ENUM | IDA, VUELTA |
-| domicilio_id | BIGINT | → domicilio |
-| destino_id | BIGINT | → destino |
+| passenger_id | BIGINT | → passenger |
+| weekday | TINYINT | 1 (lunes) a 7 |
+| direction | ENUM | OUTBOUND, RETURN |
+| address_id | BIGINT | → address |
+| destination_id | BIGINT | → destination |
 
-**Índices:** Único (pasajero_id, dia_semana, sentido).
+**Índices:** Único (passenger_id, weekday, direction).
 
-#### domicilio_por_fecha
+#### address_by_date
 
 "Mañana va a lo de la abuela" (F-19, RN-27).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| pasajero_id | BIGINT | → pasajero |
-| fecha | DATE |  |
-| sentido | ENUM | IDA, VUELTA |
-| domicilio_id | BIGINT | → domicilio |
-| creado_por | BIGINT | → usuario |
-| cancelado_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| passenger_id | BIGINT | → passenger |
+| date | DATE |  |
+| direction | ENUM | OUTBOUND, RETURN |
+| address_id | BIGINT | → address |
+| created_by | BIGINT | → user |
+| canceled_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** (pasajero_id, fecha).
+**Índices:** (passenger_id, date).
 
-#### ausencia
+#### absence
 
 No viaja hoy, mañana o un rango (F-11, R-11, RN-46).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| pasajero_id | BIGINT | → pasajero |
-| desde | DATE |  |
-| hasta | DATE |  |
-| sentido | ENUM | IDA, VUELTA, AMBOS |
-| origen | ENUM | FAMILIA, EMPRESA |
-| creada_por | BIGINT | → usuario |
-| cancelada_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| passenger_id | BIGINT | → passenger |
+| start_date | DATE |  |
+| end_date | DATE |  |
+| direction | ENUM | OUTBOUND, RETURN, BOTH |
+| source | ENUM | FAMILY, COMPANY |
+| created_by | BIGINT | → user |
+| canceled_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** (pasajero_id, desde, hasta).
+**Índices:** (passenger_id, start_date, end_date).
 
 ### 4. Recorridos
 
 ```mermaid
 erDiagram
-  recorrido {
+  route {
     bigint id PK
-    bigint empresa_id FK
-    varchar nombre
-    enum sentido
-    tinyint dias_semana
-    time hora_salida
-    bigint vehiculo_id FK
-    bigint conductor_id FK
-    bigint pareja_id FK
-    enum estado
-    tinyint paso_asistente
-    datetime creado_en
+    bigint company_id FK
+    varchar name
+    enum direction
+    tinyint weekdays
+    time departure_time
+    bigint vehicle_id FK
+    bigint driver_id FK
+    bigint paired_route_id FK
+    enum status
+    tinyint wizard_step
+    datetime created_at
   }
-  recorrido_destino {
+  route_destination {
     bigint id PK
-    bigint recorrido_id FK
-    bigint destino_id FK
-    smallint orden
-    time hora_entrada
-    time hora_salida
+    bigint route_id FK
+    bigint destination_id FK
+    smallint sort_order
+    time entry_time
+    time departure_time
   }
-  parada {
+  stop {
     bigint id PK
-    bigint recorrido_id FK
-    smallint orden
-    varchar nombre
-    varchar direccion
+    bigint route_id FK
+    smallint sort_order
+    varchar name
+    varchar address_line
     decimal lat
     decimal lng
-    smallint minutos_desde_salida
+    smallint minutes_from_departure
     boolean manual
-    boolean activa
-    datetime creado_en
+    boolean active
+    datetime created_at
   }
-  asignacion {
+  route_assignment {
     bigint id PK
-    bigint recorrido_id FK
-    bigint pasajero_id FK
-    date desde
-    date hasta
-    bigint creado_por FK
-    datetime baja_en
-    datetime creado_en
+    bigint route_id FK
+    bigint passenger_id FK
+    date start_date
+    date end_date
+    bigint created_by FK
+    datetime deactivated_at
+    datetime created_at
   }
-  parada_pasajero {
+  stop_passenger {
     bigint id PK
-    bigint parada_id FK
-    bigint pasajero_id FK
-    bigint domicilio_id FK
+    bigint stop_id FK
+    bigint passenger_id FK
+    bigint address_id FK
   }
-  recorrido ||--o{ recorrido : "pareja_id"
-  recorrido ||--o{ recorrido_destino : "recorrido_id"
-  recorrido ||--o{ parada : "recorrido_id"
-  recorrido ||--o{ asignacion : "recorrido_id"
-  parada ||--o{ parada_pasajero : "parada_id"
+  route ||--o{ route : "paired_route_id"
+  route ||--o{ route_destination : "route_id"
+  route ||--o{ stop : "route_id"
+  route ||--o{ route_assignment : "route_id"
+  stop ||--o{ stop_passenger : "stop_id"
 ```
 
-#### recorrido
+#### route
 
 Un sentido de un recorrido, con sus días y horario (RN-30).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| nombre | VARCHAR(120) |  |
-| sentido | ENUM | IDA, VUELTA |
-| dias_semana | TINYINT | Máscara de bits, lunes = 1 |
-| hora_salida | TIME |  |
-| vehiculo_id | BIGINT | → vehiculo, nulo |
-| conductor_id | BIGINT | → usuario, nulo (RN-09) |
-| pareja_id | BIGINT | → recorrido. La vuelta de una ida y al revés (R-05) |
-| estado | ENUM | BORRADOR, ACTIVO, INACTIVO (R-04, R-17) |
-| paso_asistente | TINYINT | Último paso del borrador |
-| creado_en | DATETIME | Fecha de alta |
+| company_id | BIGINT | → company |
+| name | VARCHAR(120) |  |
+| direction | ENUM | OUTBOUND, RETURN |
+| weekdays | TINYINT | Máscara de bits, lunes = 1 |
+| departure_time | TIME |  |
+| vehicle_id | BIGINT | → vehicle, nulo |
+| driver_id | BIGINT | → user, nulo (RN-09) |
+| paired_route_id | BIGINT | → route. La vuelta de una ida y al revés (R-05) |
+| status | ENUM | DRAFT, ACTIVE, INACTIVE (R-04, R-17) |
+| wizard_step | TINYINT | Último paso del borrador |
+| created_at | DATETIME | Fecha de alta |
 
-#### recorrido_destino
+#### route_destination
 
 Destinos del recorrido, en orden (R-12).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| recorrido_id | BIGINT | → recorrido |
-| destino_id | BIGINT | → destino |
-| orden | SMALLINT |  |
-| hora_entrada | TIME |  |
-| hora_salida | TIME |  |
+| route_id | BIGINT | → route |
+| destination_id | BIGINT | → destination |
+| sort_order | SMALLINT |  |
+| entry_time | TIME |  |
+| departure_time | TIME |  |
 
-**Índices:** Único (recorrido_id, destino_id).
+**Índices:** Único (route_id, destination_id).
 
-#### parada
+#### stop
 
 Parada del recorrido, en orden (R-01, R-02, R-16).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| recorrido_id | BIGINT | → recorrido |
-| orden | SMALLINT |  |
-| nombre | VARCHAR(80) |  |
-| direccion | VARCHAR(255) |  |
+| route_id | BIGINT | → route |
+| sort_order | SMALLINT |  |
+| name | VARCHAR(80) |  |
+| address_line | VARCHAR(255) |  |
 | lat | DECIMAL(9,6) |  |
 | lng | DECIMAL(9,6) |  |
-| minutos_desde_salida | SMALLINT | Para la hora estimada (R-06) |
+| minutes_from_departure | SMALLINT | Para la hora estimada (R-06) |
 | manual | BOOLEAN | Parada a mano (R-16) |
-| activa | BOOLEAN |  |
-| creado_en | DATETIME | Fecha de alta |
+| active | BOOLEAN |  |
+| created_at | DATETIME | Fecha de alta |
 
-#### asignacion
+#### route_assignment
 
 Pasajero en un recorrido, con fechas opcionales (R-08).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| recorrido_id | BIGINT | → recorrido |
-| pasajero_id | BIGINT | → pasajero |
-| desde | DATE | Nulo: desde hoy |
-| hasta | DATE | Nulo: sin fin |
-| creado_por | BIGINT | → usuario |
-| baja_en | DATETIME |  |
-| creado_en | DATETIME | Fecha de alta |
+| route_id | BIGINT | → route |
+| passenger_id | BIGINT | → passenger |
+| start_date | DATE | Nulo: desde hoy |
+| end_date | DATE | Nulo: sin fin |
+| created_by | BIGINT | → user |
+| deactivated_at | DATETIME |  |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** (recorrido_id, pasajero_id).
+**Índices:** (route_id, passenger_id).
 
-#### parada_pasajero
+#### stop_passenger
 
 En qué parada sube o baja un pasajero según el domicilio (R-02).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| parada_id | BIGINT | → parada |
-| pasajero_id | BIGINT | → pasajero |
-| domicilio_id | BIGINT | → domicilio |
+| stop_id | BIGINT | → stop |
+| passenger_id | BIGINT | → passenger |
+| address_id | BIGINT | → address |
 
-**Índices:** Único (parada_id, pasajero_id, domicilio_id).
+**Índices:** Único (stop_id, passenger_id, address_id).
 
 ### 5. Viajes
 
 ```mermaid
 erDiagram
-  viaje {
+  trip {
     bigint id PK
-    bigint empresa_id FK
-    bigint recorrido_id FK
-    date fecha
-    enum sentido
-    enum estado
-    bigint en_curso_recorrido_id
-    bigint conductor_id FK
-    bigint vehiculo_id FK
-    char id_cliente
-    datetime iniciado_en
-    datetime terminado_en
-    varchar motivo_cancelacion
+    bigint company_id FK
+    bigint route_id FK
+    date date
+    enum direction
+    enum status
+    bigint in_progress_route_id
+    bigint driver_id FK
+    bigint vehicle_id FK
+    char client_id
+    datetime started_at
+    datetime finished_at
+    varchar cancellation_reason
   }
-  viaje_parada {
+  trip_stop {
     bigint id PK
-    bigint viaje_id FK
-    smallint orden
-    enum tipo
-    bigint parada_id FK
-    bigint destino_id FK
-    varchar nombre
+    bigint trip_id FK
+    smallint sort_order
+    enum type
+    bigint stop_id FK
+    bigint destination_id FK
+    varchar name
     decimal lat
     decimal lng
-    time hora_estimada
-    datetime llegada_en
-    datetime salida_en
+    time estimated_time
+    datetime arrived_at
+    datetime departed_at
   }
-  viaje_pasajero {
+  trip_passenger {
     bigint id PK
-    bigint viaje_id FK
-    bigint pasajero_id FK
-    bigint parada_casa_id FK
-    bigint parada_destino_id FK
-    enum estado
-    datetime llegando_avisado_en
-    datetime actualizado_en
+    bigint trip_id FK
+    bigint passenger_id FK
+    bigint home_stop_id FK
+    bigint destination_stop_id FK
+    enum status
+    datetime arriving_notified_at
+    datetime updated_at
   }
-  marca {
+  mark {
     bigint id PK
-    bigint viaje_pasajero_id FK
-    enum estado
-    char id_cliente
-    datetime tomada_en
-    datetime recibida_en
-    bigint usuario_id FK
-    bigint corrige_marca_id FK
+    bigint trip_passenger_id FK
+    enum status
+    char client_id
+    datetime captured_at
+    datetime received_at
+    bigint user_id FK
+    bigint corrects_mark_id FK
   }
-  ubicacion {
+  location {
     bigint id PK
-    bigint viaje_id FK
+    bigint trip_id FK
     decimal lat
     decimal lng
-    smallint precision_m
-    decimal velocidad
-    smallint rumbo
-    datetime tomada_en
-    datetime recibida_en
+    smallint accuracy_m
+    decimal speed
+    smallint heading
+    datetime captured_at
+    datetime received_at
   }
-  viaje ||--o{ viaje_parada : "viaje_id"
-  viaje ||--o{ viaje_pasajero : "viaje_id"
-  viaje_parada ||--o{ viaje_pasajero : "parada_casa_id"
-  viaje_parada ||--o{ viaje_pasajero : "parada_destino_id"
-  viaje_pasajero ||--o{ marca : "viaje_pasajero_id"
-  marca ||--o{ marca : "corrige_marca_id"
-  viaje ||--o{ ubicacion : "viaje_id"
+  trip ||--o{ trip_stop : "trip_id"
+  trip ||--o{ trip_passenger : "trip_id"
+  trip_stop ||--o{ trip_passenger : "home_stop_id"
+  trip_stop ||--o{ trip_passenger : "destination_stop_id"
+  trip_passenger ||--o{ mark : "trip_passenger_id"
+  mark ||--o{ mark : "corrects_mark_id"
+  trip ||--o{ location : "trip_id"
 ```
 
-#### viaje
+#### trip
 
 Una realización de un recorrido en una fecha (V-02).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| recorrido_id | BIGINT | → recorrido |
-| fecha | DATE | En la zona horaria de la empresa |
-| sentido | ENUM | IDA, VUELTA |
-| estado | ENUM | EN_CURSO, TERMINADO, CANCELADO, CERRADO_AUTOMATICO |
-| en_curso_recorrido_id | BIGINT | Igual a recorrido_id mientras está en curso, nulo después. Único: garantiza un solo viaje en curso (V-03) |
-| conductor_id | BIGINT | → usuario. Se conserva aunque se dé de baja (RN-73) |
-| vehiculo_id | BIGINT | → vehiculo |
-| id_cliente | CHAR(36) | Único. Evita duplicados al reintentar sin señal |
-| iniciado_en | DATETIME |  |
-| terminado_en | DATETIME |  |
-| motivo_cancelacion | VARCHAR(255) |  |
+| company_id | BIGINT | → company |
+| route_id | BIGINT | → route |
+| date | DATE | En la zona horaria de la empresa |
+| direction | ENUM | OUTBOUND, RETURN |
+| status | ENUM | IN_PROGRESS, FINISHED, CANCELED, AUTO_CLOSED |
+| in_progress_route_id | BIGINT | Igual a route_id mientras está en curso, nulo después. Único: garantiza un solo viaje en curso (V-03) |
+| driver_id | BIGINT | → user. Se conserva aunque se dé de baja (RN-73) |
+| vehicle_id | BIGINT | → vehicle |
+| client_id | CHAR(36) | Único. Evita duplicados al reintentar sin señal |
+| started_at | DATETIME |  |
+| finished_at | DATETIME |  |
+| cancellation_reason | VARCHAR(255) |  |
 
-**Índices:** Único (en_curso_recorrido_id); (empresa_id, fecha).
+**Índices:** Único (in_progress_route_id); (company_id, date).
 
-#### viaje_parada
+#### trip_stop
 
 Foto de las paradas y destinos del día al iniciar (RN-41).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| viaje_id | BIGINT | → viaje |
-| orden | SMALLINT |  |
-| tipo | ENUM | DOMICILIO, DESTINO |
-| parada_id | BIGINT | → parada, nulo |
-| destino_id | BIGINT | → destino, nulo |
-| nombre | VARCHAR(120) |  |
+| trip_id | BIGINT | → trip |
+| sort_order | SMALLINT |  |
+| type | ENUM | ADDRESS, DESTINATION |
+| stop_id | BIGINT | → stop, nulo |
+| destination_id | BIGINT | → destination, nulo |
+| name | VARCHAR(120) |  |
 | lat | DECIMAL(9,6) |  |
 | lng | DECIMAL(9,6) |  |
-| hora_estimada | TIME |  |
-| llegada_en | DATETIME | "Llegué a [destino]" (V-08) |
-| salida_en | DATETIME | "Salí de [destino]" (V-18) |
+| estimated_time | TIME |  |
+| arrived_at | DATETIME | "Llegué a [destino]" (V-08) |
+| departed_at | DATETIME | "Salí de [destino]" (V-18) |
 
-#### viaje_pasajero
+#### trip_passenger
 
 Cada pasajero en el viaje y su estado actual.
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| viaje_id | BIGINT | → viaje |
-| pasajero_id | BIGINT | → pasajero |
-| parada_casa_id | BIGINT | → viaje_parada. Donde sube (ida) o baja (vuelta) |
-| parada_destino_id | BIGINT | → viaje_parada. Su destino |
-| estado | ENUM | PENDIENTE, SUBIO, NO_ESTA, BAJO, NO_VIAJA |
-| llegando_avisado_en | DATETIME | N-02 sale una sola vez (RN-51) |
-| actualizado_en | DATETIME |  |
+| trip_id | BIGINT | → trip |
+| passenger_id | BIGINT | → passenger |
+| home_stop_id | BIGINT | → trip_stop. Donde sube (ida) o baja (vuelta) |
+| destination_stop_id | BIGINT | → trip_stop. Su destino |
+| status | ENUM | PENDING, BOARDED, NO_SHOW, DROPPED_OFF, NOT_RIDING |
+| arriving_notified_at | DATETIME | N-02 sale una sola vez (RN-51) |
+| updated_at | DATETIME |  |
 
-**Índices:** Único (viaje_id, pasajero_id).
+**Índices:** Único (trip_id, passenger_id).
 
-#### marca
+#### mark
 
 Historial de marcas del conductor, incluidas las correcciones (V-05, V-06).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| viaje_pasajero_id | BIGINT | → viaje_pasajero |
-| estado | ENUM | SUBIO, NO_ESTA, BAJO |
-| id_cliente | CHAR(36) | Único (V-07, V-13) |
-| tomada_en | DATETIME | Cuándo terminó la barra en el celular |
-| recibida_en | DATETIME | Cuándo llegó al servidor |
-| usuario_id | BIGINT | → usuario |
-| corrige_marca_id | BIGINT | → marca. Nulo si no es corrección |
+| trip_passenger_id | BIGINT | → trip_passenger |
+| status | ENUM | BOARDED, NO_SHOW, DROPPED_OFF |
+| client_id | CHAR(36) | Único (V-07, V-13) |
+| captured_at | DATETIME | Cuándo terminó la barra en el celular |
+| received_at | DATETIME | Cuándo llegó al servidor |
+| user_id | BIGINT | → user |
+| corrects_mark_id | BIGINT | → mark. Nulo si no es corrección |
 
-#### ubicacion
+#### location
 
 Puntos del GPS durante el viaje (V-12).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| viaje_id | BIGINT | → viaje |
+| trip_id | BIGINT | → trip |
 | lat | DECIMAL(9,6) |  |
 | lng | DECIMAL(9,6) |  |
-| precision_m | SMALLINT |  |
-| velocidad | DECIMAL(5,2) | km/h |
-| rumbo | SMALLINT | Grados |
-| tomada_en | DATETIME |  |
-| recibida_en | DATETIME |  |
+| accuracy_m | SMALLINT |  |
+| speed | DECIMAL(5,2) | km/h |
+| heading | SMALLINT | Grados |
+| captured_at | DATETIME |  |
+| received_at | DATETIME |  |
 
-**Índices:** Único (viaje_id, tomada_en).
+**Índices:** Único (trip_id, captured_at).
 
 ### 6. Avisos y mensajes
 
 ```mermaid
 erDiagram
-  aviso {
+  notification {
     bigint id PK
-    bigint usuario_id FK
-    bigint empresa_id FK
-    enum tipo
-    bigint pasajero_id FK
-    bigint viaje_id FK
-    bigint mensaje_id FK
-    varchar titulo
-    varchar cuerpo
-    json datos
-    datetime leido_en
-    datetime retirado_en
-    datetime creado_en
+    bigint user_id FK
+    bigint company_id FK
+    enum type
+    bigint passenger_id FK
+    bigint trip_id FK
+    bigint message_id FK
+    varchar title
+    varchar body
+    json data
+    datetime read_at
+    datetime withdrawn_at
+    datetime created_at
   }
-  envio_push {
+  push_delivery {
     bigint id PK
-    bigint aviso_id FK
-    bigint dispositivo_id FK
-    enum estado
+    bigint notification_id FK
+    bigint device_id FK
+    enum status
     varchar error
-    datetime creado_en
+    datetime created_at
   }
-  preferencia_aviso {
-    bigint usuario_id PK
-    enum tipo PK
-    boolean activo
+  notification_preference {
+    bigint user_id PK
+    enum type PK
+    boolean active
   }
-  mensaje {
+  message {
     bigint id PK
-    bigint empresa_id FK
-    bigint autor_id FK
-    enum alcance
-    bigint recorrido_id FK
-    bigint destino_id FK
-    bigint pasajero_id FK
-    bigint respuesta_a_id FK
-    text texto
-    datetime creado_en
+    bigint company_id FK
+    bigint author_id FK
+    enum scope
+    bigint route_id FK
+    bigint destination_id FK
+    bigint passenger_id FK
+    bigint reply_to_id FK
+    text text
+    datetime created_at
   }
-  mensaje_destinatario {
-    bigint mensaje_id PK
-    bigint usuario_id PK
-    datetime leido_en
+  message_recipient {
+    bigint message_id PK
+    bigint user_id PK
+    datetime read_at
   }
-  mensaje_rapido {
+  quick_message {
     bigint id PK
-    bigint empresa_id FK
-    varchar texto
-    smallint orden
-    boolean activo
+    bigint company_id FK
+    varchar text
+    smallint sort_order
+    boolean active
   }
-  mensaje ||--o{ aviso : "mensaje_id"
-  aviso ||--o{ envio_push : "aviso_id"
-  mensaje ||--o{ mensaje : "respuesta_a_id"
-  mensaje ||--o{ mensaje_destinatario : "mensaje_id"
+  message ||--o{ notification : "message_id"
+  notification ||--o{ push_delivery : "notification_id"
+  message ||--o{ message : "reply_to_id"
+  message ||--o{ message_recipient : "message_id"
 ```
 
-#### aviso
+#### notification
 
 Aviso automático o de un mensaje, en la bandeja de una persona (N-09).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| usuario_id | BIGINT | → usuario |
-| empresa_id | BIGINT | → empresa |
-| tipo | ENUM | SALIO, LLEGANDO, SUBIO, NO_ESTA, BAJO, LLEGO_DESTINO, SALIO_DESTINO, DEMORADO, AUSENCIA, CORRECCION, DOMICILIO, CUOTA, MEMBRESIA, MENSAJE, OTRO |
-| pasajero_id | BIGINT | → pasajero, nulo |
-| viaje_id | BIGINT | → viaje, nulo |
-| mensaje_id | BIGINT | → mensaje, nulo |
-| titulo | VARCHAR(120) |  |
-| cuerpo | VARCHAR(500) |  |
-| datos | JSON | Para abrir la pantalla correcta |
-| leido_en | DATETIME |  |
-| retirado_en | DATETIME | Retirado por una corrección (N-16) |
-| creado_en | DATETIME | Fecha de alta |
+| user_id | BIGINT | → user |
+| company_id | BIGINT | → company |
+| type | ENUM | DEPARTED, ARRIVING, BOARDED, NO_SHOW, DROPPED_OFF, ARRIVED_AT_DESTINATION, LEFT_DESTINATION, DELAYED, ABSENCE, CORRECTION, ADDRESS, FEE, MEMBERSHIP, MESSAGE, OTHER |
+| passenger_id | BIGINT | → passenger, nulo |
+| trip_id | BIGINT | → trip, nulo |
+| message_id | BIGINT | → message, nulo |
+| title | VARCHAR(120) |  |
+| body | VARCHAR(500) |  |
+| data | JSON | Para abrir la pantalla correcta |
+| read_at | DATETIME |  |
+| withdrawn_at | DATETIME | Retirado por una corrección (N-16) |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** (usuario_id, creado_en).
+**Índices:** (user_id, created_at).
 
-#### envio_push
+#### push_delivery
 
 Cada intento de push de un aviso (N-14).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| aviso_id | BIGINT | → aviso |
-| dispositivo_id | BIGINT | → dispositivo |
-| estado | ENUM | ENVIADO, ACEPTADO, FALLIDO |
+| notification_id | BIGINT | → notification |
+| device_id | BIGINT | → device |
+| status | ENUM | SENT, ACCEPTED, FAILED |
 | error | VARCHAR(255) |  |
-| creado_en | DATETIME | Fecha de alta |
+| created_at | DATETIME | Fecha de alta |
 
-#### preferencia_aviso
+#### notification_preference
 
 Tipos de aviso apagados por cada persona (F-13).
 
 | Campo | Tipo | Nota |
 |---|---|---|
-| usuario_id | BIGINT | PK, → usuario |
-| tipo | ENUM | PK. Mismos tipos que aviso |
-| activo | BOOLEAN |  |
+| user_id | BIGINT | PK, → user |
+| type | ENUM | PK. Mismos tipos que aviso |
+| active | BOOLEAN |  |
 
-#### mensaje
+#### message
 
 Mensaje escrito por una persona (N-10, N-11, N-17, F-18).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| autor_id | BIGINT | → usuario |
-| alcance | ENUM | TODAS, RECORRIDO, DESTINO, FAMILIA, EMPRESA (de la familia a la empresa) |
-| recorrido_id | BIGINT | → recorrido, nulo |
-| destino_id | BIGINT | → destino, nulo |
-| pasajero_id | BIGINT | → pasajero, nulo |
-| respuesta_a_id | BIGINT | → mensaje. Nulo si no es respuesta (N-13) |
-| texto | TEXT |  |
-| creado_en | DATETIME | Fecha de alta |
+| company_id | BIGINT | → company |
+| author_id | BIGINT | → user |
+| scope | ENUM | ALL, ROUTE, DESTINATION, FAMILY, COMPANY (de la familia a la empresa) |
+| route_id | BIGINT | → route, nulo |
+| destination_id | BIGINT | → destination, nulo |
+| passenger_id | BIGINT | → passenger, nulo |
+| reply_to_id | BIGINT | → message. Nulo si no es respuesta (N-13) |
+| text | TEXT |  |
+| created_at | DATETIME | Fecha de alta |
 
-#### mensaje_destinatario
+#### message_recipient
 
 A quién le llegó un mensaje y si lo leyó (N-19).
 
 | Campo | Tipo | Nota |
 |---|---|---|
-| mensaje_id | BIGINT | PK, → mensaje |
-| usuario_id | BIGINT | PK, → usuario |
-| leido_en | DATETIME |  |
+| message_id | BIGINT | PK, → message |
+| user_id | BIGINT | PK, → user |
+| read_at | DATETIME |  |
 
-#### mensaje_rapido
+#### quick_message
 
 Frases listas para el viaje (N-12, V-19).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa. Nulo: frase general del sistema |
-| texto | VARCHAR(200) |  |
-| orden | SMALLINT |  |
-| activo | BOOLEAN |  |
+| company_id | BIGINT | → company. Nulo: frase general del sistema |
+| text | VARCHAR(200) |  |
+| sort_order | SMALLINT |  |
+| active | BOOLEAN |  |
 
 ### 7. Mensualidades
 
 ```mermaid
 erDiagram
-  configuracion_cuotas {
-    bigint empresa_id PK
-    tinyint dia_vencimiento
-    tinyint dias_aviso_previo
-    boolean recordar_dia_vencimiento
-    tinyint repetir_cada_dias
-    time hora_recordatorio
-    varchar texto_recordatorio
-    enum permiso_conductor
+  fee_settings {
+    bigint company_id PK
+    tinyint due_day
+    tinyint reminder_days_before
+    boolean remind_on_due_day
+    tinyint repeat_every_days
+    time reminder_time
+    varchar reminder_text
+    enum driver_permission
   }
-  cuota_pago {
+  fee_payment {
     bigint id PK
-    bigint familia_id FK
-    char mes
-    date pagado_en
-    varchar nota
-    bigint registrado_por FK
-    datetime deshecho_en
-    datetime creado_en
+    bigint family_id FK
+    char month
+    date paid_on
+    varchar note
+    bigint recorded_by FK
+    datetime undone_at
+    datetime created_at
   }
 ```
 
-#### configuracion_cuotas
+#### fee_settings
 
 Configuración del módulo de cada empresa (C-01, C-06, C-07, C-12).
 
 | Campo | Tipo | Nota |
 |---|---|---|
-| empresa_id | BIGINT | PK, → empresa |
-| dia_vencimiento | TINYINT | Por defecto de la empresa |
-| dias_aviso_previo | TINYINT |  |
-| recordar_dia_vencimiento | BOOLEAN |  |
-| repetir_cada_dias | TINYINT | Mientras siga vencida |
-| hora_recordatorio | TIME |  |
-| texto_recordatorio | VARCHAR(500) |  |
-| permiso_conductor | ENUM | NADA, VER, VER_Y_REGISTRAR |
+| company_id | BIGINT | PK, → company |
+| due_day | TINYINT | Por defecto de la empresa |
+| reminder_days_before | TINYINT |  |
+| remind_on_due_day | BOOLEAN |  |
+| repeat_every_days | TINYINT | Mientras siga vencida |
+| reminder_time | TIME |  |
+| reminder_text | VARCHAR(500) |  |
+| driver_permission | ENUM | NONE, VIEW, VIEW_AND_RECORD |
 
-#### cuota_pago
+#### fee_payment
 
 Un mes de una familia marcado como pagado (C-04).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| familia_id | BIGINT | → familia |
-| mes | CHAR(7) | AAAA-MM |
-| pagado_en | DATE |  |
-| nota | VARCHAR(255) |  |
-| registrado_por | BIGINT | → usuario |
-| deshecho_en | DATETIME | Deshacer |
-| creado_en | DATETIME | Fecha de alta |
+| family_id | BIGINT | → family |
+| month | CHAR(7) | AAAA-MM |
+| paid_on | DATE |  |
+| note | VARCHAR(255) |  |
+| recorded_by | BIGINT | → user |
+| undone_at | DATETIME | Deshacer |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** (familia_id, mes).
+**Índices:** (family_id, month).
 
 ### 8. Membresía y sistema
 
 ```mermaid
 erDiagram
-  franja {
+  price_tier {
     bigint id PK
-    int desde_pasajeros
-    int hasta_pasajeros
-    decimal precio_usd
-    date vigente_desde
-    date vigente_hasta
+    int min_passengers
+    int max_passengers
+    decimal price_usd
+    date valid_from
+    date valid_to
   }
-  membresia_mes {
+  membership_month {
     bigint id PK
-    bigint empresa_id FK
-    char mes
-    bigint franja_id FK
-    int pasajeros_max
-    decimal monto_usd
-    date vence_el
-    enum estado
+    bigint company_id FK
+    char month
+    bigint price_tier_id FK
+    int peak_passengers
+    decimal amount_usd
+    date due_on
+    enum status
   }
-  membresia_pago {
+  membership_payment {
     bigint id PK
-    bigint membresia_mes_id FK
-    enum medio
-    varchar referencia
-    date pagado_en
-    bigint registrado_por FK
-    datetime creado_en
+    bigint membership_month_id FK
+    enum method
+    varchar reference
+    date paid_on
+    bigint recorded_by FK
+    datetime created_at
   }
-  parametro {
-    varchar clave PK
-    varchar valor
-    varchar valor_defecto
-    varchar descripcion
-    bigint actualizado_por FK
-    datetime actualizado_en
+  parameter {
+    varchar key PK
+    varchar value
+    varchar default_value
+    varchar description
+    bigint updated_by FK
+    datetime updated_at
   }
-  registro_cambio {
+  change_log {
     bigint id PK
-    bigint empresa_id FK
-    bigint usuario_id FK
-    varchar entidad
-    bigint entidad_id
-    varchar accion
-    json antes
-    json despues
-    datetime creado_en
+    bigint company_id FK
+    bigint user_id FK
+    varchar entity
+    bigint entity_id
+    varchar action
+    json before
+    json after
+    datetime created_at
   }
-  franja ||--o{ membresia_mes : "franja_id"
-  membresia_mes ||--o{ membresia_pago : "membresia_mes_id"
+  price_tier ||--o{ membership_month : "price_tier_id"
+  membership_month ||--o{ membership_payment : "membership_month_id"
 ```
 
-#### franja
+#### price_tier
 
 Precio por cantidad de pasajeros activos (P-05, RN-11).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| desde_pasajeros | INT |  |
-| hasta_pasajeros | INT | Nulo: sin tope |
-| precio_usd | DECIMAL(10,2) |  |
-| vigente_desde | DATE |  |
-| vigente_hasta | DATE | Nulo: vigente |
+| min_passengers | INT |  |
+| max_passengers | INT | Nulo: sin tope |
+| price_usd | DECIMAL(10,2) |  |
+| valid_from | DATE |  |
+| valid_to | DATE | Nulo: vigente |
 
-#### membresia_mes
+#### membership_month
 
 Un mes de membresía de una empresa (P-06, P-07).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa |
-| mes | CHAR(7) | AAAA-MM |
-| franja_id | BIGINT | → franja. La más alta del mes (RN-10) |
-| pasajeros_max | INT |  |
-| monto_usd | DECIMAL(10,2) |  |
-| vence_el | DATE | Día de pago del mes siguiente (RN-13) |
-| estado | ENUM | EN_CURSO, NO_PAGADO, PAGADO |
+| company_id | BIGINT | → company |
+| month | CHAR(7) | AAAA-MM |
+| price_tier_id | BIGINT | → price_tier. La más alta del mes (RN-10) |
+| peak_passengers | INT |  |
+| amount_usd | DECIMAL(10,2) |  |
+| due_on | DATE | Día de pago del mes siguiente (RN-13) |
+| status | ENUM | IN_PROGRESS, UNPAID, PAID |
 
-**Índices:** Único (empresa_id, mes).
+**Índices:** Único (company_id, month).
 
-#### membresia_pago
+#### membership_payment
 
 Registro del pago de un mes (P-18, RN-12).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| membresia_mes_id | BIGINT | → membresia_mes |
-| medio | ENUM | MANUAL (EN_LINEA más adelante, X-05) |
-| referencia | VARCHAR(120) |  |
-| pagado_en | DATE |  |
-| registrado_por | BIGINT | → usuario |
-| creado_en | DATETIME | Fecha de alta |
+| membership_month_id | BIGINT | → membership_month |
+| method | ENUM | MANUAL (ONLINE más adelante, X-05) |
+| reference | VARCHAR(120) |  |
+| paid_on | DATE |  |
+| recorded_by | BIGINT | → user |
+| created_at | DATETIME | Fecha de alta |
 
-#### parametro
+#### parameter
 
 Parámetros configurables sin sacar versión (P-09).
 
 | Campo | Tipo | Nota |
 |---|---|---|
-| clave | VARCHAR(60) | PK |
-| valor | VARCHAR(255) |  |
-| valor_defecto | VARCHAR(255) |  |
-| descripcion | VARCHAR(255) |  |
-| actualizado_por | BIGINT | → usuario |
-| actualizado_en | DATETIME |  |
+| key | VARCHAR(60) | PK |
+| value | VARCHAR(255) |  |
+| default_value | VARCHAR(255) |  |
+| description | VARCHAR(255) |  |
+| updated_by | BIGINT | → user |
+| updated_at | DATETIME |  |
 
-#### registro_cambio
+#### change_log
 
 Bajas y cambios importantes con fecha y usuario (E-09, RN-71).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| empresa_id | BIGINT | → empresa, nulo |
-| usuario_id | BIGINT | → usuario |
-| entidad | VARCHAR(40) | Ej. pasajero, marca, cuota_pago |
-| entidad_id | BIGINT |  |
-| accion | VARCHAR(30) | ALTA, CAMBIO, BAJA, CORRECCION, PAGO, DESHACER |
-| antes | JSON |  |
-| despues | JSON |  |
-| creado_en | DATETIME | Fecha de alta |
+| company_id | BIGINT | → company, nulo |
+| user_id | BIGINT | → user |
+| entity | VARCHAR(40) | Ej. passenger, mark, fee_payment |
+| entity_id | BIGINT |  |
+| action | VARCHAR(30) | CREATE, UPDATE, DEACTIVATE, CORRECTION, PAYMENT, UNDO |
+| before | JSON |  |
+| after | JSON |  |
+| created_at | DATETIME | Fecha de alta |
 
-**Índices:** (empresa_id, creado_en); (entidad, entidad_id).
+**Índices:** (company_id, created_at); (entity, entity_id).
 ## Qué se borra a los 90 días
 
-Según RN-70, el borrado automático (parámetro de retención) alcanza solo a estas tablas: `viaje`, `viaje_parada`, `viaje_pasajero`, `marca`, `ubicacion`, `aviso` y `envio_push`. Todo lo demás, incluidos los mensajes, no se borra por antigüedad. También se limpian solas las tablas técnicas: `sesion` y `token_recuperacion` vencidos e `intento_ingreso` de más de un día.
+Según RN-70, el borrado automático (parámetro de retención) alcanza solo a estas tablas: `trip`, `trip_stop`, `trip_passenger`, `mark`, `location`, `notification` y `push_delivery`. Todo lo demás, incluidos los mensajes, no se borra por antigüedad. También se limpian solas las tablas técnicas: `session` y `password_reset_token` vencidos e `login_attempt` de más de un día.
 
 ## Control: tablas por módulo
 
 | Módulo | Tablas |
 |---|---|
-| V · Viaje | viaje, viaje_parada, viaje_pasajero, marca, ubicacion |
-| F · Familias | familia, familiar, domicilio, plan_semanal, domicilio_por_fecha, ausencia, consentimiento |
-| N · Avisos | aviso, envio_push, preferencia_aviso, dispositivo, mensaje, mensaje_destinatario, mensaje_rapido |
-| R · Recorridos | recorrido, recorrido_destino, parada, asignacion, parada_pasajero, destino |
-| E · Empresa | empresa, vinculo_empresa, invitacion, vehiculo, pasajero, domicilio_cambio, registro_cambio |
-| C · Mensualidades | configuracion_cuotas, cuota_pago, familia |
-| P · Plataforma | franja, membresia_mes, membresia_pago, parametro, terminos_version |
-| A · Cuentas | usuario, sesion, dispositivo, token_recuperacion, intento_ingreso |
-| H · Historial | viaje, ubicacion, marca, ausencia (consultas) |
+| V · Viaje | trip, trip_stop, trip_passenger, mark, location |
+| F · Familias | family, family_member, address, weekly_plan, address_by_date, absence, consent |
+| N · Avisos | notification, push_delivery, notification_preference, device, message, message_recipient, quick_message |
+| R · Recorridos | route, route_destination, stop, route_assignment, stop_passenger, destination |
+| E · Empresa | company, company_member, invitation, vehicle, passenger, address_change, change_log |
+| C · Mensualidades | fee_settings, fee_payment, family |
+| P · Plataforma | price_tier, membership_month, membership_payment, parameter, terms_version |
+| A · Cuentas | user, session, device, password_reset_token, login_attempt |
+| H · Historial | trip, location, mark, absence (consultas) |
