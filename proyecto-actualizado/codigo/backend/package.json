@@ -8,7 +8,9 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:integration": "vitest run -c vitest.integration.config.ts"
   },
   "dependencies": {
     "@micros/shared": "workspace:*",
@@ -19,6 +21,7 @@
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^4.1.12",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
