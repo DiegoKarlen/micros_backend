@@ -1,0 +1,21 @@
+# MySQL 8 local para MICROS 2.0. Usa el puerto 3308: el 3307 es de la versión 1.
+# Las variables salen de database/.env (copiar .env.example).
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: micros2-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: '${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD, copiá .env.example a .env}'
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-micros}
+    ports:
+      - '${MYSQL_PORT:-3308}:3306'
+    volumes:
+      - micros2-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  micros2-mysql-data:

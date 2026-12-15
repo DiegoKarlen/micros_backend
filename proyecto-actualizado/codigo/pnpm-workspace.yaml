@@ -1,0 +1,13 @@
+packages:
+  - shared
+  - backend
+  - frontend
+  - app
+
+# Dependencias que pueden correr scripts al instalarse
+onlyBuiltDependencies:
+  - esbuild
+
+# Opcional (vigilancia de archivos): anda sin su script de instalación
+ignoredBuiltDependencies:
+  - '@parcel/watcher'
