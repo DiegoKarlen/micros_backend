@@ -64,6 +64,16 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Hora:** los services reciben un `clock`. En los tests, `testClock()` permite adelantar el tiempo para probar vencimientos.
 - **Tests unitarios de services:** `testServices()` arma los services reales sobre repositories en memoria (`tests/helpers/memory-repositories.ts`). Un repository nuevo suma su versión en memoria ahí. Los de integración prueban los repositories reales contra MySQL.
 
+## Empresa activa y permisos
+
+- **Empresa activa (A-04):** viaja en el token (`cid`). Al abrir o renovar la sesión, `permissions.resolveActiveCompany` deja la última elegida (`user.active_company_id`) si sigue vigente; si no, la única que tenga; con varias, ninguna hasta que elija con `POST /auth/active-company`, que da tokens nuevos en la misma sesión. Vigente = un rol activo o un pasajero activo como familia, en una empresa en prueba o activa (RN-05).
+- **Matriz de permisos (A-11):** un solo archivo, `src/lib/permissions.ts`. Cada acción dice su alcance (`company` o `platform`) y qué roles la pueden hacer. La ruta la declara con `authorize(services.permissions, 'member.update')` (`src/middleware/authorize.ts`), que deja el `Access` en `res.locals`; el controller lo toma con `getAccess(res)` y se lo pasa al service. El service saca la empresa con `companyScopeOf(access)`, nunca del cliente.
+- **Respuestas:** sin empresa activa, `409 COMPANY_REQUIRED`; sin vínculo vigente con la empresa del token, `404` (RN-08, nunca 403); con vínculo pero sin el rol, `403 FORBIDDEN`. Los roles se revisan en cada pedido: quitar un rol corta el acceso enseguida.
+- **Administrador del sistema (P-12):** entra a cualquier empresa, en cualquier estado, con `POST /admin/companies/:id/enter`, y ahí cuenta como su administrador (`access.asSystemAdmin`). Cada entrada queda en `change_log` con la acción `ENTER`.
+- **Acción nueva:** se suma a `PERMISSIONS` y a la tabla de `tests/permissions.test.ts`, que prueba todos los roles contra cada endpoint y compara con la columna «Quién» del doc 8.
+- **Registro de cambios (RN-71):** las altas, cambios y bajas de empresas y miembros escriben su fila en `change_log` dentro de la misma transacción (`changeLogData`).
+- **Ninguna empresa sin administrador (RN-07, D-44):** `members.update` bloquea la fila de la empresa (`SELECT … FOR UPDATE`) y no aplica un cambio que la deje sin administradores activos (`409 LAST_ADMIN`).
+
 ## Cómo crear un endpoint nuevo
 
 Con `GET /api/v1/health` de ejemplo (RNF-16):

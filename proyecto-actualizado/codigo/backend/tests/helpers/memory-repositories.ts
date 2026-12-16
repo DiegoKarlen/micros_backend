@@ -1,5 +1,9 @@
-import type { MyCompany } from '@micros/shared';
+import type { CompanyRole, CompanyStatus, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
+import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
+import type { CompanyRecord } from '../../src/repositories/company.repository';
+import type { MemberRecord } from '../../src/repositories/member.repository';
+import { OPEN_COMPANY_STATUSES } from '../../src/repositories/membership.repository';
 import type { PasswordResetRecord } from '../../src/repositories/password-reset.repository';
 import type { SessionRecord } from '../../src/repositories/session.repository';
 import type { UserRecord } from '../../src/repositories/user.repository';
@@ -19,11 +23,38 @@ interface StoredUser extends UserRecord {
   deletedEmail: string | null;
 }
 
-type Company = Omit<MyCompany, 'id'> & { id: bigint };
+interface StoredMember {
+  id: bigint;
+  userId: bigint;
+  companyId: bigint;
+  role: MemberRole;
+  status: MemberStatus;
+  deactivatedAt: Date | null;
+  createdAt: Date;
+}
+
+/** Un vínculo de familia (responsable o autorizado de un pasajero) con una empresa. */
+interface StoredFamilyRole {
+  userId: bigint;
+  companyId: bigint;
+  role: 'GUARDIAN' | 'AUTHORIZED';
+  active: boolean;
+}
+
+interface StoredRoute {
+  id: bigint;
+  companyId: bigint;
+  name: string;
+  direction: 'OUTBOUND' | 'RETURN';
+  status: 'DRAFT' | 'ACTIVE' | 'INACTIVE';
+  driverId: bigint | null;
+}
+
+const byId = (a: { id: bigint }, b: { id: bigint }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
  * Repositories en memoria para los tests unitarios: se comportan como los de Prisma
- * (mismas reglas de unicidad y filtros), sin base. Los de integración prueban los reales.
+ * (mismas reglas de unicidad, filtros y empresa activa), sin base. Los de integración prueban los reales.
  */
 export function memoryRepositories() {
   let nextId = 1n;
@@ -33,9 +64,13 @@ export function memoryRepositories() {
   const attempts: { email: string; ip: string; succeeded: boolean; createdAt: Date }[] = [];
   const resets: StoredReset[] = [];
   const devices: { id: bigint; userId: bigint }[] = [];
-  const companies = new Map<bigint, Company[]>();
-  const onlyAdminOf = new Map<bigint, bigint[]>();
-  const tripsInProgress = new Set<bigint>();
+  const companies: CompanyRecord[] = [];
+  const members: StoredMember[] = [];
+  const familyRoles: StoredFamilyRole[] = [];
+  const routes: StoredRoute[] = [];
+  const trips: { companyId: bigint | null; driverId: bigint }[] = [];
+  const changeLog: (ChangeLogEntry & { createdAt: Date })[] = [];
+  const parameters = new Map<string, string>([['trial_days', '30']]);
   let databaseUp = true;
 
   const copy = (user: StoredUser): UserRecord => ({
@@ -50,6 +85,38 @@ export function memoryRepositories() {
     status: user.status,
   });
   const find = (userId: bigint) => users.find((user) => user.id === userId);
+  const findCompany = (companyId: bigint) => companies.find((company) => company.id === companyId);
+
+  const memberRecord = (member: StoredMember): MemberRecord => {
+    const user = find(member.userId)!;
+    return {
+      ...member,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      phone: user.phone,
+      userStatus: user.status,
+    };
+  };
+
+  /** Roles activos del usuario en la empresa, sin mirar el estado de la empresa. */
+  const rolesIn = (userId: bigint, companyId: bigint): CompanyRole[] => [
+    ...new Set<CompanyRole>([
+      ...members
+        .filter((m) => m.userId === userId && m.companyId === companyId && m.status === 'ACTIVE')
+        .map((m) => m.role),
+      ...familyRoles.filter((f) => f.userId === userId && f.companyId === companyId && f.active).map((f) => f.role),
+    ]),
+  ];
+
+  const isActiveDriver = (member: { role: MemberRole; status: MemberStatus }) =>
+    member.role === 'DRIVER' && member.status === 'ACTIVE';
+
+  const activeAdmins = (companyId: bigint) =>
+    members.filter(
+      (m) =>
+        m.companyId === companyId && m.role === 'ADMIN' && m.status === 'ACTIVE' && find(m.userId)?.status === 'ACTIVE',
+    );
 
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
@@ -84,6 +151,9 @@ export function memoryRepositories() {
       async setPasswordHash(userId, passwordHash) {
         find(userId)!.passwordHash = passwordHash;
       },
+      async setActiveCompany(userId, companyId) {
+        find(userId)!.activeCompanyId = companyId;
+      },
       async softDelete(userId, now) {
         const user = find(userId)!;
         Object.assign(user, {
@@ -94,14 +164,45 @@ export function memoryRepositories() {
           activeCompanyId: null,
         });
         for (const session of sessions) if (session.userId === userId) session.revokedAt ??= now;
-        companies.delete(userId);
+        for (const member of members) {
+          if (member.userId === userId && member.status === 'ACTIVE') {
+            Object.assign(member, { status: 'INACTIVE', deactivatedAt: now });
+          }
+        }
+        for (const family of familyRoles) if (family.userId === userId) family.active = false;
       },
     },
 
     memberships: {
-      listCompanies: async (userId) => companies.get(userId) ?? [],
-      companiesWhereOnlyAdmin: async (userId) => onlyAdminOf.get(userId) ?? [],
-      hasTripInProgress: async (userId) => tripsInProgress.has(userId),
+      async listCompanies(userId) {
+        return companies
+          .map((company) => ({
+            id: company.id,
+            name: company.name,
+            status: company.status,
+            roles: rolesIn(userId, company.id),
+          }))
+          .filter((company) => company.roles.length > 0)
+          .sort((a, b) => a.name.localeCompare(b.name));
+      },
+      async companiesWhereOnlyAdmin(userId) {
+        return members
+          .filter((m) => m.userId === userId && m.role === 'ADMIN' && m.status === 'ACTIVE')
+          .filter((m) => activeAdmins(m.companyId).every((other) => other.userId === userId))
+          .map((m) => m.companyId);
+      },
+      hasTripInProgress: async (userId) => trips.some((trip) => trip.driverId === userId),
+      async accessibleCompanyIds(userId) {
+        return companies
+          .filter((company) => OPEN_COMPANY_STATUSES.includes(company.status))
+          .filter((company) => rolesIn(userId, company.id).length > 0)
+          .sort(byId)
+          .map((company) => company.id);
+      },
+      async accessIn(userId, companyId) {
+        const company = findCompany(companyId);
+        return company ? { companyStatus: company.status, roles: rolesIn(userId, companyId) } : null;
+      },
     },
 
     sessions: {
@@ -144,6 +245,11 @@ export function memoryRepositories() {
             const index = devices.findIndex((device) => device.id === session.deviceId);
             if (index >= 0) devices.splice(index, 1);
           }
+        }
+      },
+      async closeOpen(userId, tokenFamily, now) {
+        for (const session of sessions) {
+          if (session.userId === userId && session.tokenFamily === tokenFamily) session.revokedAt ??= now;
         }
       },
       async revokeAll(userId, now, exceptFamily) {
@@ -200,7 +306,177 @@ export function memoryRepositories() {
         return true;
       },
     },
+
+    companies: {
+      async register(data, adminUserId, now) {
+        const company: CompanyRecord = { id: id(), ...data, taxId: null, createdAt: now };
+        companies.push(company);
+        members.push({
+          id: id(),
+          userId: adminUserId,
+          companyId: company.id,
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          deactivatedAt: null,
+          createdAt: now,
+        });
+        find(adminUserId)!.activeCompanyId = company.id;
+        changeLog.push({
+          companyId: company.id,
+          userId: adminUserId,
+          entity: 'company',
+          entityId: company.id,
+          action: 'CREATE',
+          after: { ...data },
+          createdAt: now,
+        });
+        return { ...company };
+      },
+      async findById(companyId) {
+        const company = findCompany(companyId);
+        return company ? { ...company } : null;
+      },
+      async findCurrent(scope) {
+        const company = findCompany(scope.companyId);
+        return company ? { ...company } : null;
+      },
+      async updateCurrent(scope, changes, actorId, now) {
+        const company = findCompany(scope.companyId)!;
+        const keys = Object.keys(changes) as (keyof typeof changes)[];
+        const before = Object.fromEntries(keys.map((key) => [key, company[key]]));
+        Object.assign(company, changes);
+        changeLog.push({
+          companyId: scope.companyId,
+          userId: actorId,
+          entity: 'company',
+          entityId: scope.companyId,
+          action: 'UPDATE',
+          before,
+          after: { ...changes },
+          createdAt: now,
+        });
+        return { ...company };
+      },
+    },
+
+    members: {
+      async list(scope, { role, status, page, pageSize }) {
+        const all = members
+          .filter(
+            (m) => m.companyId === scope.companyId && (!role || m.role === role) && (!status || m.status === status),
+          )
+          .map(memberRecord)
+          .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName) || byId(a, b));
+        return { data: all.slice((page - 1) * pageSize, page * pageSize), total: all.length };
+      },
+      async findById(scope, memberId) {
+        const member = members.find((m) => m.id === memberId && m.companyId === scope.companyId);
+        return member ? memberRecord(member) : null;
+      },
+      async routesOf(scope, userId) {
+        return routes
+          .filter((route) => route.companyId === scope.companyId && route.driverId === userId)
+          .map(({ id: routeId, name, direction, status }) => ({ id: routeId, name, direction, status }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+      },
+      hasTripInProgress: async (scope, userId) =>
+        trips.some((trip) => trip.companyId === scope.companyId && trip.driverId === userId),
+      async update(scope, memberId, changes, actorId, now) {
+        const member = members.find((m) => m.id === memberId && m.companyId === scope.companyId)!;
+        const before = { role: member.role, status: member.status };
+        const after = { role: changes.role ?? member.role, status: changes.status ?? member.status };
+        const taken = members.some(
+          (m) => m !== member && m.userId === member.userId && m.companyId === scope.companyId && m.role === after.role,
+        );
+        if (taken) return 'ROLE_TAKEN';
+        const snapshot = { ...member };
+        Object.assign(member, after);
+        if (after.status === 'INACTIVE' && before.status === 'ACTIVE') member.deactivatedAt = now;
+        if (after.status === 'ACTIVE') member.deactivatedAt = null;
+        if (activeAdmins(scope.companyId).length === 0) {
+          Object.assign(member, snapshot);
+          return 'LAST_ADMIN';
+        }
+        const unassignedRouteIds: bigint[] = [];
+        if (isActiveDriver(before) && !isActiveDriver(after)) {
+          for (const route of routes) {
+            if (route.companyId === scope.companyId && route.driverId === member.userId) {
+              route.driverId = null;
+              unassignedRouteIds.push(route.id);
+            }
+          }
+        }
+        changeLog.push({
+          companyId: scope.companyId,
+          userId: actorId,
+          entity: 'company_member',
+          entityId: memberId,
+          action: after.status === 'INACTIVE' && before.status === 'ACTIVE' ? 'DEACTIVATE' : 'UPDATE',
+          before,
+          after: { ...after, ...(unassignedRouteIds.length > 0 && { unassignedRouteIds }) },
+          createdAt: now,
+        });
+        return memberRecord(member);
+      },
+      async addDriverRole(scope, userId, actorId, now) {
+        let member = members.find((m) => m.userId === userId && m.companyId === scope.companyId && m.role === 'DRIVER');
+        const before = member ? { role: member.role, status: member.status } : null;
+        if (member) Object.assign(member, { status: 'ACTIVE', deactivatedAt: null });
+        else {
+          member = {
+            id: id(),
+            userId,
+            companyId: scope.companyId,
+            role: 'DRIVER',
+            status: 'ACTIVE',
+            deactivatedAt: null,
+            createdAt: now,
+          };
+          members.push(member);
+        }
+        changeLog.push({
+          companyId: scope.companyId,
+          userId: actorId,
+          entity: 'company_member',
+          entityId: member.id,
+          action: before ? 'UPDATE' : 'CREATE',
+          before,
+          after: { role: 'DRIVER', status: 'ACTIVE' },
+          createdAt: now,
+        });
+        return memberRecord(member);
+      },
+    },
+
+    changeLog: {
+      async record(entry, now) {
+        changeLog.push({ ...entry, createdAt: now });
+      },
+    },
+
+    parameters: { getValue: async (key) => parameters.get(key) ?? null },
   };
+
+  /** Crea una empresa con datos de ejemplo. */
+  function createCompany(data: Partial<CompanyRecord> = {}): CompanyRecord {
+    const company: CompanyRecord = {
+      id: id(),
+      name: 'Transporte',
+      country: 'UY',
+      timeZone: 'America/Montevideo',
+      taxId: null,
+      contactName: 'Contacto',
+      contactPhone: '099 000 000',
+      contactEmail: 'contacto@test.local',
+      status: 'ACTIVE',
+      trialEndsOn: null,
+      billingDay: 1,
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+      ...data,
+    };
+    companies.push(company);
+    return company;
+  }
 
   return {
     repositories,
@@ -209,13 +485,56 @@ export function memoryRepositories() {
     devices,
     attempts,
     resets,
+    companies,
+    members,
+    routes,
+    changeLog,
+    parameters,
     setDatabaseUp: (up: boolean) => {
       databaseUp = up;
     },
-    addCompany: (userId: bigint, company: Company) =>
-      companies.set(userId, [...(companies.get(userId) ?? []), company]),
-    setOnlyAdminOf: (userId: bigint, companyIds: bigint[]) => onlyAdminOf.set(userId, companyIds),
-    setTripInProgress: (userId: bigint) => tripsInProgress.add(userId),
+    createCompany,
+    /**
+     * Le da a un usuario roles en una empresa (la crea si no existe): ADMIN y DRIVER como miembro,
+     * GUARDIAN y AUTHORIZED como familia de un pasajero.
+     */
+    addCompany(
+      userId: bigint,
+      company: { id?: bigint; name?: string; status?: CompanyStatus; roles: CompanyRole[] },
+    ): CompanyRecord {
+      const stored =
+        (company.id !== undefined && findCompany(company.id)) ||
+        createCompany({
+          ...(company.id !== undefined && { id: company.id }),
+          ...(company.name && { name: company.name }),
+          ...(company.status && { status: company.status }),
+        });
+      for (const role of company.roles) {
+        if (role === 'ADMIN' || role === 'DRIVER') {
+          members.push({
+            id: id(),
+            userId,
+            companyId: stored.id,
+            role,
+            status: 'ACTIVE',
+            deactivatedAt: null,
+            createdAt: new Date('2026-12-01T12:00:00Z'),
+          });
+        } else {
+          familyRoles.push({ userId, companyId: stored.id, role, active: true });
+        }
+      }
+      return stored;
+    },
+    addRoute(companyId: bigint, driverId: bigint | null, name = 'Ida escuela') {
+      const route: StoredRoute = { id: id(), companyId, name, direction: 'OUTBOUND', status: 'ACTIVE', driverId };
+      routes.push(route);
+      return route;
+    },
+    /** Un viaje en curso de ese conductor, en una empresa (o en ninguna en particular). */
+    setTripInProgress: (userId: bigint, companyId: bigint | null = null) => {
+      trips.push({ companyId, driverId: userId });
+    },
     makeSystemAdmin: (userId: bigint) => {
       find(userId)!.isSystemAdmin = true;
     },

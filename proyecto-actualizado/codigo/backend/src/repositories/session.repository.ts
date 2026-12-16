@@ -19,6 +19,8 @@ export interface SessionRepository {
   isActive(userId: bigint, tokenFamily: string, now: Date): Promise<boolean>;
   /** Cierra una sesión: todas sus filas abiertas. Borra el dispositivo que tenía asociado (A-12). */
   revokeFamily(userId: bigint, tokenFamily: string, now: Date): Promise<void>;
+  /** Cierra las filas abiertas de una sesión sin tocar su dispositivo, para emitir tokens nuevos en ella (A-04). */
+  closeOpen(userId: bigint, tokenFamily: string, now: Date): Promise<void>;
   /** Cierra todas las sesiones del usuario, salvo `exceptFamily` si viene (A-14). */
   revokeAll(userId: bigint, now: Date, exceptFamily?: string): Promise<void>;
 }
@@ -63,6 +65,10 @@ export function createSessionRepository(prisma: PrismaClient): SessionRepository
         prisma.session.updateMany({ where: { userId, tokenFamily, revokedAt: null }, data: { revokedAt: now } }),
         prisma.device.deleteMany({ where: { userId, id: { in: deviceIds } } }),
       ]);
+    },
+
+    async closeOpen(userId, tokenFamily, now) {
+      await prisma.session.updateMany({ where: { userId, tokenFamily, revokedAt: null }, data: { revokedAt: now } });
     },
 
     async revokeAll(userId, now, exceptFamily) {

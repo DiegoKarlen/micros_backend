@@ -132,10 +132,10 @@ describe('borrar la cuenta (A-10, RN-07)', () => {
     expect(response.body.error).toEqual({ code: 'SYSTEM_ADMIN', message: accountMessages.systemAdmin });
   });
 
-  it('[A-10] the only administrator of an active company cannot delete the account, and is told why', async () => {
+  it('[A-10] [RN-07] the only administrator of a company, even a suspended one, cannot delete the account', async () => {
     const { api, register, memory, bearer } = authApp();
     const { tokens, me } = await register();
-    memory.setOnlyAdminOf(BigInt(me.id), [5n]);
+    memory.addCompany(BigInt(me.id), { status: 'SUSPENDED', roles: ['ADMIN'] });
 
     const response = await api().delete('/api/v1/me').set(bearer(tokens.accessToken)).send({ password: PASSWORD });
     expect(response.status).toBe(409);

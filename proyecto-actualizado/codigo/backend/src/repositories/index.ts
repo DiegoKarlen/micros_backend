@@ -1,7 +1,11 @@
 import type { PrismaClient } from '../generated/prisma/client';
+import { createChangeLogRepository, type ChangeLogRepository } from './change-log.repository';
+import { createCompanyRepository, type CompanyRepository } from './company.repository';
 import { createHealthRepository, type HealthRepository } from './health.repository';
 import { createLoginAttemptRepository, type LoginAttemptRepository } from './login-attempt.repository';
+import { createMemberRepository, type MemberRepository } from './member.repository';
 import { createMembershipRepository, type MembershipRepository } from './membership.repository';
+import { createParameterRepository, type ParameterRepository } from './parameter.repository';
 import { createPasswordResetRepository, type PasswordResetRepository } from './password-reset.repository';
 import { createSessionRepository, type SessionRepository } from './session.repository';
 import { createUserRepository, type UserRepository } from './user.repository';
@@ -14,6 +18,10 @@ export interface Repositories {
   sessions: SessionRepository;
   loginAttempts: LoginAttemptRepository;
   passwordResets: PasswordResetRepository;
+  companies: CompanyRepository;
+  members: MemberRepository;
+  changeLog: ChangeLogRepository;
+  parameters: ParameterRepository;
 }
 
 export function createRepositories(prisma: PrismaClient): Repositories {
@@ -24,5 +32,9 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     sessions: createSessionRepository(prisma),
     loginAttempts: createLoginAttemptRepository(prisma),
     passwordResets: createPasswordResetRepository(prisma),
+    companies: createCompanyRepository(prisma),
+    members: createMemberRepository(prisma),
+    changeLog: createChangeLogRepository(prisma),
+    parameters: createParameterRepository(prisma),
   };
 }
