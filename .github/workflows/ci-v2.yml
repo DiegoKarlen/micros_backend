@@ -84,7 +84,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mysql:
-        image: mysql:8.0
+        # Espejo público de la imagen oficial: Docker Hub limita las descargas desde GitHub Actions (429)
+        image: public.ecr.aws/docker/library/mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: micros-ci
           MYSQL_DATABASE: micros
