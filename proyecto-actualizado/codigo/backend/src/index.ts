@@ -2,7 +2,9 @@ import { existsSync } from 'node:fs';
 import { createApp } from './app';
 import { loadConfig } from './config/env';
 import { createPrismaClient } from './db/client';
+import { systemClock } from './lib/clock';
 import { createLogger } from './lib/logger';
+import { createMailer } from './lib/mailer';
 import { createShutdown } from './lib/shutdown';
 import { createRepositories } from './repositories';
 import { createServices } from './services';
@@ -15,7 +17,8 @@ if (process.env.NODE_ENV !== 'production' && existsSync('.env')) {
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
 const prisma = createPrismaClient(config.DATABASE_URL);
-const services = createServices(createRepositories(prisma));
+const mailer = createMailer(config, logger, { logBody: config.NODE_ENV === 'development' });
+const services = createServices(createRepositories(prisma), { config, mailer, logger, clock: systemClock });
 
 const server = createApp({ config, logger, services }).listen(config.PORT, () => {
   logger.info({ port: config.PORT, env: config.NODE_ENV }, 'MICROS API listening');

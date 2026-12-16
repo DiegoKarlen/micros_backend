@@ -2,57 +2,72 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config/env';
 
 const DATABASE_URL = 'mysql://user:secret@127.0.0.1:3306/micros';
+const JWT_SECRET = 'a-real-secret-with-more-than-32-characters';
+const BASE = { DATABASE_URL, JWT_SECRET };
+const PRODUCTION = { ...BASE, NODE_ENV: 'production', FRONTEND_URL: 'https://micros.test', SMTP_HOST: 'smtp.test' };
 
 describe('loadConfig', () => {
-  it('uses development defaults when only the database is set', () => {
-    const config = loadConfig({ DATABASE_URL });
+  it('uses development defaults when only the secrets are set', () => {
+    const config = loadConfig(BASE);
     expect(config).toMatchObject({
       NODE_ENV: 'development',
       PORT: 3000,
       FRONTEND_URL: ['http://localhost:5173'],
+      PASSWORD_RESET_URL: 'http://localhost:5173/reset-password',
       LOG_LEVEL: 'info',
       BODY_LIMIT: '100kb',
       TRUST_PROXY: 0,
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
       isProduction: false,
     });
   });
 
   it('is silent in tests unless a log level is given', () => {
-    expect(loadConfig({ NODE_ENV: 'test', DATABASE_URL }).LOG_LEVEL).toBe('silent');
-    expect(loadConfig({ NODE_ENV: 'test', DATABASE_URL, LOG_LEVEL: 'debug' }).LOG_LEVEL).toBe('debug');
+    expect(loadConfig({ ...BASE, NODE_ENV: 'test' }).LOG_LEVEL).toBe('silent');
+    expect(loadConfig({ ...BASE, NODE_ENV: 'test', LOG_LEVEL: 'debug' }).LOG_LEVEL).toBe('debug');
   });
 
-  it('splits several frontend origins', () => {
-    const config = loadConfig({ DATABASE_URL, FRONTEND_URL: 'https://a.test, https://b.test' });
+  it('splits several frontend origins and builds the reset link from the first one', () => {
+    const config = loadConfig({ ...BASE, FRONTEND_URL: 'https://a.test, https://b.test', SMTP_SECURE: 'true' });
     expect(config.FRONTEND_URL).toEqual(['https://a.test', 'https://b.test']);
+    expect(config.PASSWORD_RESET_URL).toBe('https://a.test/reset-password');
+    expect(config.SMTP_SECURE).toBe(true);
   });
 
-  it('requires the database connection', () => {
-    expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
-    expect(() => loadConfig({ DATABASE_URL: 'postgres://localhost/db' })).toThrow(/DATABASE_URL/);
+  it('accepts its own reset link page', () => {
+    const config = loadConfig({ ...BASE, PASSWORD_RESET_URL: 'https://app.micros.test/reset' });
+    expect(config.PASSWORD_RESET_URL).toBe('https://app.micros.test/reset');
+  });
+
+  it('requires the database connection and the token secret', () => {
+    expect(() => loadConfig({ JWT_SECRET })).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ JWT_SECRET, DATABASE_URL: 'postgres://localhost/db' })).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ DATABASE_URL })).toThrow(/JWT_SECRET/);
+    expect(() => loadConfig({ DATABASE_URL, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET: must have at least 32/);
   });
 
   it('rejects an invalid port and body limit', () => {
-    expect(() => loadConfig({ DATABASE_URL, PORT: 'abc' })).toThrow(/PORT/);
-    expect(() => loadConfig({ DATABASE_URL, BODY_LIMIT: 'lots' })).toThrow(/BODY_LIMIT/);
+    expect(() => loadConfig({ ...BASE, PORT: 'abc' })).toThrow(/PORT/);
+    expect(() => loadConfig({ ...BASE, BODY_LIMIT: 'lots' })).toThrow(/BODY_LIMIT/);
   });
 
-  it('[RNF-11] refuses to start in production without the frontend origin', () => {
-    expect(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL })).toThrow(/FRONTEND_URL: required/);
+  it('[RNF-11] refuses to start in production without the frontend origin or the mail server', () => {
+    expect(() => loadConfig({ ...PRODUCTION, FRONTEND_URL: undefined })).toThrow(/FRONTEND_URL: required/);
+    expect(() => loadConfig({ ...PRODUCTION, SMTP_HOST: undefined })).toThrow(/SMTP_HOST: required/);
   });
 
   it('[RNF-11] refuses to start in production with the example secrets', () => {
-    expect(() =>
-      loadConfig({
-        NODE_ENV: 'production',
-        FRONTEND_URL: 'https://micros.test',
-        DATABASE_URL: 'mysql://root:change-me@db:3306/micros',
-      }),
-    ).toThrow(/DATABASE_URL: uses the example password/);
+    expect(() => loadConfig({ ...PRODUCTION, DATABASE_URL: 'mysql://root:change-me@db:3306/micros' })).toThrow(
+      /DATABASE_URL: uses the example password/,
+    );
+    expect(() => loadConfig({ ...PRODUCTION, JWT_SECRET: 'change-me-to-a-long-random-secret-please' })).toThrow(
+      /JWT_SECRET: uses the example value/,
+    );
   });
 
   it('starts in production with real values', () => {
-    const config = loadConfig({ NODE_ENV: 'production', FRONTEND_URL: 'https://micros.test', DATABASE_URL });
+    const config = loadConfig(PRODUCTION);
     expect(config.isProduction).toBe(true);
     expect(config.FRONTEND_URL).toEqual(['https://micros.test']);
   });

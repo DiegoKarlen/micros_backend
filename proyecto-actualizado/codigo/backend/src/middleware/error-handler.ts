@@ -47,6 +47,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     if (known && known.status < 500) {
       const body: ErrorResponse = { error: { code: known.code, message: known.message } };
       if (known.fields) body.error.fields = known.fields;
+      if (known.headers) res.set(known.headers);
       res.status(known.status).json(body);
       return;
     }

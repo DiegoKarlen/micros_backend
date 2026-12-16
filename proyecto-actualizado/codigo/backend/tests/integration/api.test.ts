@@ -5,6 +5,7 @@ import { createApp } from '../../src/app';
 import { createPrismaClient } from '../../src/db/client';
 import type { PrismaClient } from '../../src/generated/prisma/client';
 import { messages } from '../../src/lib/errors';
+import { MemoryMailer } from '../../src/lib/mailer';
 import { companyWhere } from '../../src/repositories/company-scope';
 import { createRepositories } from '../../src/repositories';
 import { createServices } from '../../src/services';
@@ -16,7 +17,12 @@ function appFor(client: PrismaClient, url: string) {
   return createApp({
     config: testConfig({ DATABASE_URL: url }),
     logger,
-    services: createServices(createRepositories(client)),
+    services: createServices(createRepositories(client), {
+      config: testConfig(),
+      mailer: new MemoryMailer(),
+      logger,
+      clock: () => new Date(),
+    }),
   });
 }
 

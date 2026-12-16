@@ -28,6 +28,20 @@ const envSchema = z
       .positive()
       .default(15 * 60_000),
     RATE_LIMIT_STRICT_MAX: z.coerce.number().int().positive().default(20),
+    /** Firma de los tokens de acceso (HS256). Al menos 32 caracteres. */
+    JWT_SECRET: z.string({ error: 'missing: copy .env.example to .env' }).min(32, 'must have at least 32 characters'),
+    /** Servidor de correo. Sin SMTP_HOST, los mails no salen: quedan en el log (solo fuera de producción). */
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_SECURE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASSWORD: z.string().optional(),
+    MAIL_FROM: z.string().default('MICROS <no-reply@micros.local>'),
+    /** Página que abre el link de recuperar contraseña; se le agrega ?token=... Por defecto, la web. */
+    PASSWORD_RESET_URL: z.url().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -37,12 +51,19 @@ const envSchema = z
     if (EXAMPLE_SECRET.test(env.DATABASE_URL)) {
       ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'uses the example password from .env.example' });
     }
+    if (EXAMPLE_SECRET.test(env.JWT_SECRET)) {
+      ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'uses the example value from .env.example' });
+    }
+    if (!env.SMTP_HOST) {
+      ctx.addIssue({ code: 'custom', path: ['SMTP_HOST'], message: 'required in production (A-08)' });
+    }
   });
 
 type ParsedEnv = z.infer<typeof envSchema>;
 
-export type Config = Omit<ParsedEnv, 'FRONTEND_URL' | 'LOG_LEVEL'> & {
+export type Config = Omit<ParsedEnv, 'FRONTEND_URL' | 'LOG_LEVEL' | 'PASSWORD_RESET_URL'> & {
   FRONTEND_URL: string[];
+  PASSWORD_RESET_URL: string;
   LOG_LEVEL: NonNullable<ParsedEnv['LOG_LEVEL']>;
   isProduction: boolean;
 };
@@ -60,12 +81,14 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Invalid configuration: ${details}`);
   }
   const env = result.data;
+  const frontendUrls = (env.FRONTEND_URL ?? DEV_FRONTEND_URL)
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
   return {
     ...env,
-    FRONTEND_URL: (env.FRONTEND_URL ?? DEV_FRONTEND_URL)
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean),
+    FRONTEND_URL: frontendUrls,
+    PASSWORD_RESET_URL: env.PASSWORD_RESET_URL ?? `${frontendUrls[0] ?? DEV_FRONTEND_URL}/reset-password`,
     LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
     isProduction: env.NODE_ENV === 'production',
   };
