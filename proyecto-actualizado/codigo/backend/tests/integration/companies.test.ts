@@ -157,10 +157,12 @@ describe('companies, active company and members against MySQL', () => {
     expect(await client.companyMember.count({ where: { companyId, role: 'ADMIN', status: 'ACTIVE' } })).toBe(1);
   });
 
-  it('[RN-09] deactivating a driver leaves its routes without a driver and logs it; with a trip in progress it is refused', async () => {
+  it('[RN-09] deactivating a driver leaves its routes and vehicles without it and logs it; with a trip in progress it is refused', async () => {
     const { companyId, admin } = await companyWithAdmin('Con recorridos');
     const driver = await joins(companyId, 'DRIVER');
-    const vehicle = await client.vehicle.create({ data: { companyId, licensePlate: 'RUT1234', seats: 20 } });
+    const vehicle = await client.vehicle.create({
+      data: { companyId, licensePlate: 'RUT1234', seats: 20, regularDriverId: driver.id },
+    });
     const route = await client.route.create({
       data: {
         companyId,
@@ -194,11 +196,17 @@ describe('companies, active company and members against MySQL', () => {
     const removed = await api().delete(`/api/v1/members/${driver.memberId}`).set(bearer(admin.token));
     expect(removed.status).toBe(204);
     expect(await client.route.findUniqueOrThrow({ where: { id: route.id } })).toMatchObject({ driverId: null });
+    expect(await client.vehicle.findUniqueOrThrow({ where: { id: vehicle.id } })).toMatchObject({
+      regularDriverId: null,
+    });
     const log = await client.changeLog.findFirstOrThrow({
       where: { companyId, entity: 'company_member', entityId: driver.memberId },
     });
     expect(log).toMatchObject({ action: 'DEACTIVATE', userId: admin.id });
-    expect(log.after).toMatchObject({ unassignedRouteIds: [route.id.toString()] });
+    expect(log.after).toMatchObject({
+      unassignedRouteIds: [route.id.toString()],
+      unassignedVehicleIds: [vehicle.id.toString()],
+    });
   });
 
   it('[E-02] Yo manejo adds the driver role to the administrator', async () => {

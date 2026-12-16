@@ -28,7 +28,7 @@ Estas reglas son obligatorias. Un endpoint que no las cumple no entra.
 - **Base:** `/api/v1`. JSON en `camelCase`. Rutas en inglés (D-43), en plural y con guiones (`/quick-messages`). Los nombres salen del glosario del documento 7 (Nombres técnicos).
 - **Autenticación:** `Authorization: Bearer <token de acceso>`. El token de acceso dura 15 minutos y se renueva con el de renovación (A-06).
 - **Listas:** paginadas con `?page=1&pageSize=50` y filtros por query. Responden `{ data: [...], total }`.
-- **Errores:** `{ error: { code, message, fields? } }`, con el mensaje listo para mostrar en lenguaje simple (UX-09). Códigos HTTP: 400 datos inválidos, 401 sin sesión, 403 sin permiso, 404 no existe o es de otra empresa, 409 conflicto con una regla (por ejemplo, un viaje ya en curso), 429 demasiados intentos.
+- **Errores:** `{ error: { code, message, fields? } }`, con el mensaje listo para mostrar en lenguaje simple (UX-09). Códigos HTTP: 400 datos inválidos, 401 sin sesión, 403 sin permiso, 404 no existe o es de otra empresa, 409 conflicto con una regla (por ejemplo, un viaje ya en curso), 429 demasiados intentos. Sin empresa activa elegida responde 409 `COMPANY_REQUIRED`. Una empresa suspendida o dada de baja en la que la persona tiene vínculo responde 404 con el código `COMPANY_UNAVAILABLE`, para que la app diga que no está disponible (D-45, 16/12).
 - **Fechas:** con hora en ISO 8601 UTC. Sin hora, como `AAAA-MM-DD` en la zona horaria de la empresa.
 
 ## Roles

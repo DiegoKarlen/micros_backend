@@ -48,7 +48,8 @@ export interface MemberRepository {
    * Cambia el rol o el estado en una transacción que bloquea la empresa, así dos cambios a la vez
    * no la dejan sin administrador (RN-07, D-44): si quedaría sin ninguno activo, no cambia nada y
    * devuelve LAST_ADMIN. Si la persona ya tiene el rol nuevo, ROLE_TAKEN. Si deja de ser un
-   * conductor activo, sus recorridos de la empresa quedan sin conductor (RN-09). Registra el cambio (RN-71).
+   * conductor activo, sus recorridos de la empresa quedan sin conductor (RN-09) y sus vehículos sin
+   * conductor habitual (decisión del 16/12). Registra el cambio (RN-71).
    */
   update(
     scope: CompanyScope,
@@ -173,6 +174,7 @@ export function createMemberRepository(prisma: PrismaClient): MemberRepository {
           if (admins === 0) throw new Refused('LAST_ADMIN');
 
           let unassignedRouteIds: bigint[] = [];
+          let unassignedVehicleIds: bigint[] = [];
           if (isActiveDriver(before) && !isActiveDriver(after)) {
             const routes = await tx.route.findMany({
               where: companyWhere(scope, { driverId: before.userId }),
@@ -182,6 +184,16 @@ export function createMemberRepository(prisma: PrismaClient): MemberRepository {
             await tx.route.updateMany({
               where: companyWhere(scope, { id: { in: unassignedRouteIds } }),
               data: { driverId: null },
+            });
+            // También deja de ser el conductor habitual de sus vehículos (decisión del 16/12).
+            const vehicles = await tx.vehicle.findMany({
+              where: companyWhere(scope, { regularDriverId: before.userId }),
+              select: { id: true },
+            });
+            unassignedVehicleIds = vehicles.map((vehicle) => vehicle.id);
+            await tx.vehicle.updateMany({
+              where: companyWhere(scope, { id: { in: unassignedVehicleIds } }),
+              data: { regularDriverId: null },
             });
           }
 
@@ -198,6 +210,7 @@ export function createMemberRepository(prisma: PrismaClient): MemberRepository {
                   role: after.role,
                   status: after.status,
                   ...(unassignedRouteIds.length > 0 && { unassignedRouteIds }),
+                  ...(unassignedVehicleIds.length > 0 && { unassignedVehicleIds }),
                 },
               },
               now,

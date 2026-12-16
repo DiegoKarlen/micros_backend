@@ -1,14 +1,14 @@
 import type { Company, CompanySessionResponse, RegisterCompanyRequest, UpdateCompanyRequest } from '@micros/shared';
 import type { Clock } from '../lib/clock';
 import { addDays, dateInZone } from '../lib/dates';
-import { AppError, notFound } from '../lib/errors';
+import { notFound } from '../lib/errors';
 import type { ChangeLogRepository } from '../repositories/change-log.repository';
 import type { CompanyRecord, CompanyRepository } from '../repositories/company.repository';
 import type { MembershipRepository } from '../repositories/membership.repository';
 import type { ParameterRepository } from '../repositories/parameter.repository';
 import type { UserRepository } from '../repositories/user.repository';
 import type { AccountService } from './account.service';
-import { companyScopeOf, permissionMessages, type Access } from './permission.service';
+import { companyScopeOf, noCompanyAccessError, type Access } from './permission.service';
 import type { AuthContext, SessionService } from './session.service';
 
 /** Días de prueba si el parámetro no está cargado (RN-01, D-27). */
@@ -95,7 +95,8 @@ export function createCompanyService(deps: {
     async selectActive(auth, companyId) {
       // Solo entre las suyas, vigentes. Una ajena o cerrada responde 404, nunca 403 (RN-08).
       if (!(await memberships.accessibleCompanyIds(auth.userId)).includes(companyId)) {
-        throw new AppError(404, 'NOT_FOUND', permissionMessages.noCompanyAccess);
+        const access = await memberships.accessIn(auth.userId, companyId);
+        throw noCompanyAccessError(access && access.roles.length > 0 ? 'UNAVAILABLE' : 'NO_LINK');
       }
       const company = await companies.findById(companyId);
       if (!company) throw notFound();

@@ -18,6 +18,7 @@ export interface Access {
 export const permissionMessages = {
   companyRequired: 'Elegí con qué empresa querés trabajar.',
   noCompanyAccess: 'No tenés acceso a esa empresa. Elegí otra.',
+  companyUnavailable: 'Esa empresa no está disponible. Elegí otra.',
   forbidden: 'No tenés permiso para hacer esto.',
 } as const;
 
@@ -42,22 +43,24 @@ export function createPermissionService(deps: {
 }): PermissionService {
   const { users, memberships } = deps;
 
-  /** Roles en una empresa; null si no puede trabajar en ella. */
+  /** Roles en una empresa, o por qué no puede trabajar en ella. */
   async function companyRoles(
     user: Pick<UserRecord, 'id' | 'isSystemAdmin'>,
     companyId: bigint,
-  ): Promise<{ roles: Set<Role>; asSystemAdmin: boolean } | null> {
+  ): Promise<{ roles: Set<Role>; asSystemAdmin: boolean } | NoCompanyAccess> {
     const access = await memberships.accessIn(user.id, companyId);
-    if (!access) return null;
+    if (!access) return 'NO_LINK';
     // Una empresa suspendida o de baja no deja entrar a sus usuarios (RN-05).
-    const roles = new Set<Role>(OPEN_COMPANY_STATUSES.includes(access.companyStatus) ? access.roles : []);
+    const open = OPEN_COMPANY_STATUSES.includes(access.companyStatus);
+    const roles = new Set<Role>(open ? access.roles : []);
     if (user.isSystemAdmin) {
       // Entra a cualquier empresa y la usa como su administrador (RN-06, P-12).
       const asSystemAdmin = !roles.has('ADMIN');
       roles.add('SYSTEM_ADMIN').add('ADMIN');
       return { roles, asSystemAdmin };
     }
-    return roles.size > 0 ? { roles, asSystemAdmin: false } : null;
+    if (roles.size > 0) return { roles, asSystemAdmin: false };
+    return access.roles.length > 0 ? 'UNAVAILABLE' : 'NO_LINK';
   }
 
   return {
@@ -76,13 +79,13 @@ export function createPermissionService(deps: {
         throw new AppError(409, 'COMPANY_REQUIRED', permissionMessages.companyRequired);
       }
       const access = await companyRoles(user, auth.activeCompanyId);
-      if (!access) throw new AppError(404, 'NOT_FOUND', permissionMessages.noCompanyAccess);
+      if (typeof access === 'string') throw noCompanyAccessError(access);
       if (!can(access.roles, action)) throw new AppError(403, 'FORBIDDEN', permissionMessages.forbidden);
       return { ...base, companyId: auth.activeCompanyId, ...access };
     },
 
     async resolveActiveCompany(user) {
-      if (user.activeCompanyId !== null && (await companyRoles(user, user.activeCompanyId))) {
+      if (user.activeCompanyId !== null && typeof (await companyRoles(user, user.activeCompanyId)) !== 'string') {
         return user.activeCompanyId;
       }
       const ids = await memberships.accessibleCompanyIds(user.id);
@@ -91,6 +94,22 @@ export function createPermissionService(deps: {
       return chosen;
     },
   };
+}
+
+/**
+ * Por qué no puede trabajar en una empresa: no tiene vínculo con ella, o lo tiene pero la empresa
+ * está suspendida o de baja (RN-05).
+ */
+export type NoCompanyAccess = 'NO_LINK' | 'UNAVAILABLE';
+
+/**
+ * Siempre 404, nunca 403 (RN-08). Si tiene vínculo con una empresa cerrada, el código
+ * COMPANY_UNAVAILABLE le permite a la app decir que no está disponible (decisión del 16/12).
+ */
+export function noCompanyAccessError(reason: NoCompanyAccess): AppError {
+  return reason === 'UNAVAILABLE'
+    ? new AppError(404, 'COMPANY_UNAVAILABLE', permissionMessages.companyUnavailable)
+    : new AppError(404, 'NOT_FOUND', permissionMessages.noCompanyAccess);
 }
 
 /** Para los services de una empresa: el Access trae siempre la empresa activa. */

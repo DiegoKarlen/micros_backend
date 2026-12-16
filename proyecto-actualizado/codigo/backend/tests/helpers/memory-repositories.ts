@@ -41,6 +41,12 @@ interface StoredFamilyRole {
   active: boolean;
 }
 
+interface StoredVehicle {
+  id: bigint;
+  companyId: bigint;
+  regularDriverId: bigint | null;
+}
+
 interface StoredRoute {
   id: bigint;
   companyId: bigint;
@@ -68,6 +74,7 @@ export function memoryRepositories() {
   const members: StoredMember[] = [];
   const familyRoles: StoredFamilyRole[] = [];
   const routes: StoredRoute[] = [];
+  const vehicles: StoredVehicle[] = [];
   const trips: { companyId: bigint | null; driverId: bigint }[] = [];
   const changeLog: (ChangeLogEntry & { createdAt: Date })[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
@@ -398,11 +405,18 @@ export function memoryRepositories() {
           return 'LAST_ADMIN';
         }
         const unassignedRouteIds: bigint[] = [];
+        const unassignedVehicleIds: bigint[] = [];
         if (isActiveDriver(before) && !isActiveDriver(after)) {
           for (const route of routes) {
             if (route.companyId === scope.companyId && route.driverId === member.userId) {
               route.driverId = null;
               unassignedRouteIds.push(route.id);
+            }
+          }
+          for (const vehicle of vehicles) {
+            if (vehicle.companyId === scope.companyId && vehicle.regularDriverId === member.userId) {
+              vehicle.regularDriverId = null;
+              unassignedVehicleIds.push(vehicle.id);
             }
           }
         }
@@ -413,7 +427,11 @@ export function memoryRepositories() {
           entityId: memberId,
           action: after.status === 'INACTIVE' && before.status === 'ACTIVE' ? 'DEACTIVATE' : 'UPDATE',
           before,
-          after: { ...after, ...(unassignedRouteIds.length > 0 && { unassignedRouteIds }) },
+          after: {
+            ...after,
+            ...(unassignedRouteIds.length > 0 && { unassignedRouteIds }),
+            ...(unassignedVehicleIds.length > 0 && { unassignedVehicleIds }),
+          },
           createdAt: now,
         });
         return memberRecord(member);
@@ -530,6 +548,11 @@ export function memoryRepositories() {
       const route: StoredRoute = { id: id(), companyId, name, direction: 'OUTBOUND', status: 'ACTIVE', driverId };
       routes.push(route);
       return route;
+    },
+    addVehicle(companyId: bigint, regularDriverId: bigint | null) {
+      const vehicle: StoredVehicle = { id: id(), companyId, regularDriverId };
+      vehicles.push(vehicle);
+      return vehicle;
     },
     /** Un viaje en curso de ese conductor, en una empresa (o en ninguna en particular). */
     setTripInProgress: (userId: bigint, companyId: bigint | null = null) => {

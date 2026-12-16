@@ -213,6 +213,24 @@ describe('baja de un conductor (RN-09)', () => {
     expect(response.status).toBe(204);
   });
 
+  it('[RN-09] it also stops being the regular driver of its vehicles in this company (16/12)', async () => {
+    const world = companyWorld();
+    const admin = await world.userWith(['ADMIN']);
+    const driver = await world.userWith(['DRIVER']);
+    world.memory.addCompany(driver.userId, { id: world.other.id, roles: ['DRIVER'] });
+    const mine = world.memory.addVehicle(world.company.id, driver.userId);
+    const elsewhere = world.memory.addVehicle(world.other.id, driver.userId);
+
+    await world
+      .api()
+      .delete(`/api/v1/members/${world.memberId(driver.userId, 'DRIVER')}`)
+      .set(world.bearer(admin.token));
+
+    expect(mine.regularDriverId).toBeNull();
+    expect(elsewhere.regularDriverId).toBe(driver.userId);
+    expect(world.memory.changeLog.at(-1)).toMatchObject({ after: { unassignedVehicleIds: [mine.id] } });
+  });
+
   it('[RN-09] [D-34] its routes in this company are left without a driver, and that is logged', async () => {
     const world = companyWorld();
     const admin = await world.userWith(['ADMIN']);

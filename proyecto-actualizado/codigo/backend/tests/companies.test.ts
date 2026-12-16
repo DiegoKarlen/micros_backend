@@ -230,14 +230,20 @@ describe('empresa activa (A-04, A-02, RN-08)', () => {
     world.memory.addCompany(person.userId, { id: world.other.id, roles: ['DRIVER'] });
     world.company.status = 'SUSPENDED';
 
+    // Sigue siendo 404 (RN-08), con un código propio para que la app diga que no está disponible (16/12).
     const inSuspended = await world.api().get('/api/v1/companies/current').set(world.bearer(person.token));
     expect(inSuspended.status).toBe(404);
+    expect(inSuspended.body.error).toEqual({
+      code: 'COMPANY_UNAVAILABLE',
+      message: permissionMessages.companyUnavailable,
+    });
     const choose = await world
       .api()
       .post('/api/v1/auth/active-company')
       .set(world.bearer(person.token))
       .send({ companyId: world.company.id.toString() });
     expect(choose.status).toBe(404);
+    expect(choose.body.error.code).toBe('COMPANY_UNAVAILABLE');
 
     // Al volver a entrar, la única empresa vigente se elige sola.
     const { tokens, me } = (await world.login(person.email)).body;

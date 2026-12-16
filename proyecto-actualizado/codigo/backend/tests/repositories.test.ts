@@ -31,6 +31,7 @@ function fakePrisma() {
     companyMember: model(),
     familyMember: model(),
     route: model(),
+    vehicle: model(),
     trip: model(),
     user: model(),
     session: model(),
@@ -106,6 +107,7 @@ describe('member repository (RN-08, RN-07, RN-09)', () => {
     prisma.companyMember.update.mockResolvedValueOnce(memberRow({ status: 'INACTIVE', deactivatedAt: now }));
     prisma.companyMember.count.mockResolvedValueOnce(1);
     prisma.route.findMany.mockResolvedValueOnce([{ id: 40n }]);
+    prisma.vehicle.findMany.mockResolvedValueOnce([{ id: 50n }]);
 
     const result = await createMemberRepository(client).update(scope, 3n, { status: 'INACTIVE' }, 1n, now);
 
@@ -118,13 +120,17 @@ describe('member repository (RN-08, RN-07, RN-09)', () => {
       where: { id: { in: [40n] }, companyId: 7n },
       data: { driverId: null },
     });
+    expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [50n] }, companyId: 7n },
+      data: { regularDriverId: null },
+    });
     expect(prisma.changeLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         action: 'DEACTIVATE',
         entity: 'company_member',
         companyId: 7n,
         userId: 1n,
-        after: { role: 'DRIVER', status: 'INACTIVE', unassignedRouteIds: ['40'] },
+        after: { role: 'DRIVER', status: 'INACTIVE', unassignedRouteIds: ['40'], unassignedVehicleIds: ['50'] },
       }),
     });
   });
