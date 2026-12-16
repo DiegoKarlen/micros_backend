@@ -175,11 +175,11 @@ enum MembershipPaymentMethod {
 /// Una persona, con una sola cuenta por email (RN-74).
 model User {
   id                              BigInt                   @id @default(autoincrement())
-  email                           String                   @unique @db.VarChar(190)
+  email                           String?                  @unique @db.VarChar(190)
   passwordHash                    String?                  @map("password_hash") @db.VarChar(255)
   firstName                       String                   @map("first_name") @db.VarChar(80)
   lastName                        String                   @map("last_name") @db.VarChar(80)
-  phone                           String?                  @db.VarChar(30)
+  phone                           String                   @db.VarChar(30)
   googleSub                       String?                  @unique @map("google_sub") @db.VarChar(64)
   appleSub                        String?                  @unique @map("apple_sub") @db.VarChar(64)
   isSystemAdmin                   Boolean                  @default(false) @map("is_system_admin")
@@ -187,6 +187,7 @@ model User {
   arrivingNoticeMinutes           Int                      @default(5) @map("arriving_notice_minutes") @db.SmallInt
   status                          UserStatus               @default(ACTIVE)
   deletedAt                       DateTime?                @map("deleted_at") @db.DateTime(3)
+  deletedEmail                    String?                  @map("deleted_email") @db.VarChar(190)
   createdAt                       DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
   activeCompany                   Company?                 @relation("user_active_company_id", fields: [activeCompanyId], references: [id], onDelete: Restrict)
   sessions                        Session[]                @relation("session_user_id")
@@ -313,11 +314,12 @@ model Company {
   country           String             @db.Char(2)
   timeZone          String             @map("time_zone") @db.VarChar(50)
   taxId             String?            @map("tax_id") @db.VarChar(30)
-  contactName       String?            @map("contact_name") @db.VarChar(120)
-  contactPhone      String?            @map("contact_phone") @db.VarChar(30)
-  contactEmail      String?            @map("contact_email") @db.VarChar(190)
+  contactName       String             @map("contact_name") @db.VarChar(120)
+  contactPhone      String             @map("contact_phone") @db.VarChar(30)
+  contactEmail      String             @map("contact_email") @db.VarChar(190)
   status            CompanyStatus      @default(TRIAL)
   trialEndsOn       DateTime?          @map("trial_ends_on") @db.Date
+  billingDay        Int                @map("billing_day") @db.UnsignedTinyInt
   suspendedAt       DateTime?          @map("suspended_at") @db.DateTime(3)
   feesEnabled       Boolean            @default(false) @map("fees_enabled")
   createdAt         DateTime           @default(now()) @map("created_at") @db.DateTime(3)
@@ -935,11 +937,12 @@ model PriceTier {
   @@map("price_tier")
 }
 
-/// Un período de membresía de una empresa, de un vencimiento al siguiente (D-42, P-06, P-07).
+/// Un período de membresía de una empresa, de un vencimiento al siguiente. Se paga por adelantado: el pago vence el primer día del período. La prueba es gratis: el primer período empieza el primer día de vencimiento después de terminar la prueba (D-42, decidido el 16/12; P-06, P-07, P-14).
 model MembershipPeriod {
   id                 BigInt                 @id @default(autoincrement())
   companyId          BigInt                 @map("company_id")
   startsOn           DateTime               @map("starts_on") @db.Date
+  endsOn             DateTime               @map("ends_on") @db.Date
   priceTierId        BigInt                 @map("price_tier_id")
   peakPassengers     Int                    @map("peak_passengers")
   amountUsd          Decimal                @map("amount_usd") @db.Decimal(10, 2)
@@ -973,7 +976,7 @@ model Parameter {
   key           String   @id @db.VarChar(60)
   value         String   @db.VarChar(255)
   defaultValue  String   @map("default_value") @db.VarChar(255)
-  description   String?  @db.VarChar(255)
+  description   String   @db.VarChar(255)
   updatedBy     BigInt?  @map("updated_by")
   updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
   updatedByUser User?    @relation("parameter_updated_by", fields: [updatedBy], references: [id], onDelete: Restrict)

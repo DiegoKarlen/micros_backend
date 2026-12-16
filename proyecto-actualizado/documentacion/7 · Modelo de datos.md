@@ -403,6 +403,7 @@ erDiagram
     smallint arriving_notice_minutes
     enum status
     datetime deleted_at
+    varchar deleted_email
     datetime created_at
   }
   session {
@@ -467,18 +468,19 @@ Una persona, con una sola cuenta por email (RN-74).
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
-| email | VARCHAR(190) | Único |
+| email | VARCHAR(190) | Único. Nulo solo en una cuenta borrada: al borrarla (RN-07) el email pasa a deleted_email y queda libre para una cuenta nueva |
 | password_hash | VARCHAR(255) | Nulo si solo entra con Google o Apple |
 | first_name | VARCHAR(80) |  |
 | last_name | VARCHAR(80) |  |
-| phone | VARCHAR(30) |  |
-| google_sub | VARCHAR(64) | Único, nulo |
-| apple_sub | VARCHAR(64) | Único, nulo |
+| phone | VARCHAR(30) | Obligatorio (decidido el 16/12) |
+| google_sub | VARCHAR(64) | Único, nulo. Se vacía al borrar la cuenta (RN-07) |
+| apple_sub | VARCHAR(64) | Único, nulo. Se vacía al borrar la cuenta (RN-07) |
 | is_system_admin | BOOLEAN | Administrador del sistema |
 | active_company_id | BIGINT | → company. Última empresa elegida (A-04) |
 | arriving_notice_minutes | SMALLINT | 5 por defecto (F-13) |
 | status | ENUM | ACTIVE, DELETED (borrado lógico, RN-07) |
 | deleted_at | DATETIME |  |
+| deleted_email | VARCHAR(190) | Email que tenía la cuenta borrada (RN-07) |
 | created_at | DATETIME | Fecha de alta |
 
 #### session
@@ -577,6 +579,7 @@ erDiagram
     varchar contact_email
     enum status
     date trial_ends_on
+    tinyint billing_day
     datetime suspended_at
     boolean fees_enabled
     datetime created_at
@@ -642,11 +645,12 @@ La cuenta de una empresa de transporte (o conductor independiente).
 | country | CHAR(2) | Código ISO |
 | time_zone | VARCHAR(50) | Ej. America/Montevideo (RNF-19) |
 | tax_id | VARCHAR(30) | Única por país, nula |
-| contact_name | VARCHAR(120) |  |
-| contact_phone | VARCHAR(30) |  |
-| contact_email | VARCHAR(190) |  |
+| contact_name | VARCHAR(120) | Obligatorio (16/12) |
+| contact_phone | VARCHAR(30) | Obligatorio (16/12) |
+| contact_email | VARCHAR(190) | Obligatorio (16/12) |
 | status | ENUM | TRIAL, ACTIVE, SUSPENDED, INACTIVE (P-02) |
-| trial_ends_on | DATE | Fin del período de prueba (P-14) |
+| trial_ends_on | DATE | Fin del período de prueba, que es gratis (P-14). El primer período de membresía empieza el primer día de vencimiento después de esta fecha (D-42, 16/12) |
+| billing_day | TINYINT | Día del mes en que vence la membresía. Sale del día de alta y se puede cambiar (D-42) |
 | suspended_at | DATETIME |  |
 | fees_enabled | BOOLEAN | Módulo de mensualidades, apagado por defecto (C-01) |
 | created_at | DATETIME | Fecha de alta |
@@ -1484,6 +1488,7 @@ erDiagram
     bigint id PK
     bigint company_id FK
     date starts_on
+    date ends_on
     bigint price_tier_id FK
     int peak_passengers
     decimal amount_usd
@@ -1537,17 +1542,18 @@ Precio por cantidad de pasajeros activos (P-05, RN-11).
 
 #### membership_period
 
-Un período de membresía de una empresa, de un vencimiento al siguiente (D-42, P-06, P-07).
+Un período de membresía de una empresa, de un vencimiento al siguiente. Se paga por adelantado: el pago vence el primer día del período. La prueba es gratis: el primer período empieza el primer día de vencimiento después de terminar la prueba (D-42, decidido el 16/12; P-06, P-07, P-14).
 
 | Campo | Tipo | Nota |
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
 | company_id | BIGINT | → company |
-| starts_on | DATE | Primer día del período: el día del mes en que la empresa se registró (D-42) |
+| starts_on | DATE | Primer día del período: el día de vencimiento de la empresa, company.billing_day (D-42) |
+| ends_on | DATE | Último día del período: el día anterior al próximo vencimiento (D-42) |
 | price_tier_id | BIGINT | → price_tier. La más alta del período (RN-10) |
 | peak_passengers | INT |  |
 | amount_usd | DECIMAL(10,2) |  |
-| due_on | DATE | Vencimiento y fin del período: el mismo día del mes siguiente o, si ese mes no lo tiene, su último día (D-42, RN-13) |
+| due_on | DATE | Vencimiento del pago: el primer día del período, porque se paga por adelantado (D-42, 16/12). Los días de gracia se cuentan desde acá (RN-13) |
 | status | ENUM | IN_PROGRESS, UNPAID, PAID |
 
 **Índices:** Único (company_id, starts_on).
@@ -1560,7 +1566,7 @@ Registro del pago de un período (P-18, RN-12).
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
 | membership_period_id | BIGINT | → membership_period |
-| method | ENUM | MANUAL (ONLINE más adelante, X-05) |
+| method | ENUM | MANUAL, ONLINE. ONLINE queda previsto para el cobro en línea (X-05); en la versión 1 se usa MANUAL |
 | reference | VARCHAR(120) |  |
 | paid_on | DATE |  |
 | recorded_by | BIGINT | → user |
@@ -1575,7 +1581,7 @@ Parámetros configurables sin sacar versión (P-09).
 | key | VARCHAR(60) | PK |
 | value | VARCHAR(255) |  |
 | default_value | VARCHAR(255) |  |
-| description | VARCHAR(255) |  |
+| description | VARCHAR(255) | Obligatorio (16/12) |
 | updated_by | BIGINT | → user |
 | updated_at | DATETIME |  |
 

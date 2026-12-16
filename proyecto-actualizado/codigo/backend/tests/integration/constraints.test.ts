@@ -14,10 +14,19 @@ const next = () => ++sequence;
 async function createCompany() {
   const n = next();
   const admin = await client.user.create({
-    data: { email: `admin${n}@test.local`, firstName: 'Admin', lastName: String(n) },
+    data: { email: `admin${n}@test.local`, firstName: 'Admin', lastName: String(n), phone: '099000000' },
   });
   const company = await client.company.create({
-    data: { name: `Empresa ${n}`, country: 'UY', timeZone: 'America/Montevideo', taxId: `TAX${n}` },
+    data: {
+      name: `Empresa ${n}`,
+      country: 'UY',
+      timeZone: 'America/Montevideo',
+      taxId: `TAX${n}`,
+      contactName: 'Contacto',
+      contactPhone: '099000000',
+      contactEmail: `empresa${n}@test.local`,
+      billingDay: 22,
+    },
   });
   const destination = await client.destination.create({
     data: { companyId: company.id, name: 'Colegio', addressLine: 'Calle 1', lat: '-34.9', lng: '-56.1' },
@@ -121,9 +130,30 @@ describe('unique keys', () => {
   it('[RN-74] allows one account per email', async () => {
     const { admin } = await createCompany();
     const code = await prismaErrorCode(
-      client.user.create({ data: { email: admin.email, firstName: 'Otra', lastName: 'Cuenta' } }),
+      client.user.create({ data: { email: admin.email, firstName: 'Otra', lastName: 'Cuenta', phone: '099000000' } }),
     );
     expect(code).toBe(UNIQUE);
+  });
+
+  it('[RN-07] a deleted account frees its email for a new account', async () => {
+    const { admin } = await createCompany();
+    await client.user.update({
+      where: { id: admin.id },
+      data: { status: 'DELETED', deletedAt: new Date(), deletedEmail: admin.email, email: null },
+    });
+    const other = await client.user.create({
+      data: { email: `other${next()}@test.local`, firstName: 'B', lastName: 'B', phone: '099000000' },
+    });
+    await client.user.update({
+      where: { id: other.id },
+      data: { status: 'DELETED', deletedAt: new Date(), deletedEmail: other.email, email: null },
+    });
+
+    const again = await client.user.create({
+      data: { email: admin.email, firstName: 'Nueva', lastName: 'Cuenta', phone: '099000000' },
+    });
+    expect(again.id).not.toBe(admin.id);
+    expect(await client.user.count({ where: { email: null, status: 'DELETED' } })).toBeGreaterThanOrEqual(2);
   });
 
   it('[V-03] allows only one trip in progress per route', async () => {
@@ -161,6 +191,29 @@ describe('unique keys', () => {
     expect(code).toBe(UNIQUE);
   });
 
+  it('[D-42] accepts the ONLINE payment method, planned for online collection (X-05)', async () => {
+    const { company } = await createCompany();
+    const tier = await client.priceTier.create({
+      data: { minPassengers: 1, priceUsd: '30.00', validFrom: new Date('2026-01-01T00:00:00Z') },
+    });
+    const period = await client.membershipPeriod.create({
+      data: {
+        companyId: company.id,
+        startsOn: new Date('2026-11-22T00:00:00Z'),
+        endsOn: new Date('2026-12-21T00:00:00Z'),
+        dueOn: new Date('2026-11-22T00:00:00Z'),
+        priceTierId: tier.id,
+        peakPassengers: 3,
+        amountUsd: '30.00',
+      },
+    });
+    const admin = await client.user.findFirstOrThrow({ where: { isSystemAdmin: false } });
+    const payment = await client.membershipPayment.create({
+      data: { membershipPeriodId: period.id, method: 'ONLINE', paidOn: period.dueOn, recordedBy: admin.id },
+    });
+    expect(payment.method).toBe('ONLINE');
+  });
+
   it('[D-42] keeps one membership period per company and start date', async () => {
     const { company } = await createCompany();
     const tier = await client.priceTier.create({
@@ -169,7 +222,8 @@ describe('unique keys', () => {
     const period = {
       companyId: company.id,
       startsOn: new Date('2026-12-22T00:00:00Z'),
-      dueOn: new Date('2027-01-22T00:00:00Z'),
+      endsOn: new Date('2027-01-21T00:00:00Z'),
+      dueOn: new Date('2026-12-22T00:00:00Z'),
       priceTierId: tier.id,
       peakPassengers: 5,
       amountUsd: '30.00',

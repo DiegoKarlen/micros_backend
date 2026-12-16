@@ -45,7 +45,7 @@ type Tx = Prisma.TransactionClient;
 async function upsertUser(
   prisma: PrismaClient,
   passwordHash: string,
-  data: { email: string; firstName: string; lastName: string; isSystemAdmin?: boolean },
+  data: { email: string; firstName: string; lastName: string; phone: string; isSystemAdmin?: boolean },
 ) {
   return prisma.user.upsert({
     where: { email: data.email },
@@ -63,6 +63,7 @@ export async function seed(prisma: PrismaClient, password: string): Promise<bool
     email: 'admin@micros.local',
     firstName: 'Admin',
     lastName: 'Sistema',
+    phone: '+598 99 000 001',
     isSystemAdmin: true,
   });
   for (const parameter of DEFAULT_PARAMETERS) {
@@ -84,17 +85,20 @@ export async function seed(prisma: PrismaClient, password: string): Promise<bool
     email: 'empresa@ejemplo.local',
     firstName: 'Laura',
     lastName: 'Gómez',
+    phone: '+598 99 000 002',
   });
   const drivers = [
     await upsertUser(prisma, passwordHash, {
       email: 'conductor1@ejemplo.local',
       firstName: 'Carlos',
       lastName: 'Pérez',
+      phone: '+598 99 000 003',
     }),
     await upsertUser(prisma, passwordHash, {
       email: 'conductor2@ejemplo.local',
       firstName: 'Marta',
       lastName: 'Silva',
+      phone: '+598 99 000 004',
     }),
   ];
   const guardians: Awaited<ReturnType<typeof upsertUser>>[] = [];
@@ -104,6 +108,7 @@ export async function seed(prisma: PrismaClient, password: string): Promise<bool
         email: `familia${index + 1}@ejemplo.local`,
         firstName: 'Responsable',
         lastName,
+        phone: `+598 99 100 ${String(index + 1).padStart(3, '0')}`,
       }),
     );
   }
@@ -122,9 +127,12 @@ export async function seed(prisma: PrismaClient, password: string): Promise<bool
         timeZone: 'America/Montevideo',
         taxId: SEED_COMPANY_TAX_ID,
         contactName: 'Laura Gómez',
+        contactPhone: '+598 2 000 0000',
         contactEmail: 'empresa@ejemplo.local',
         status: 'ACTIVE',
         trialEndsOn: new Date('2026-12-31T00:00:00Z'),
+        // La membresía vence todos los meses el día del alta (D-42)
+        billingDay: new Date().getUTCDate(),
       },
     });
     await tx.companyMember.create({ data: { userId: admin.id, companyId: company.id, role: 'ADMIN' } });

@@ -33,6 +33,8 @@ describe('development seed', () => {
     await expect(seed(client, PASSWORD)).resolves.toBe(true);
 
     expect(await client.company.count()).toBe(1);
+    const company = await client.company.findFirstOrThrow();
+    expect(company.billingDay).toBe(company.createdAt.getUTCDate());
     expect(await client.user.count({ where: { isSystemAdmin: true } })).toBe(1);
     expect(await client.companyMember.count({ where: { role: 'ADMIN' } })).toBe(1);
     expect(await client.companyMember.count({ where: { role: 'DRIVER' } })).toBe(2);
@@ -45,7 +47,7 @@ describe('development seed', () => {
     expect(await client.parameter.count()).toBe(DEFAULT_PARAMETERS.length);
 
     const users = await client.user.findMany();
-    expect(users.every((user) => user.email.endsWith('.local'))).toBe(true);
+    expect(users.every((user) => user.email?.endsWith('.local'))).toBe(true);
     await expect(verifyPassword(PASSWORD, users[0]!.passwordHash!)).resolves.toBe(true);
   });
 
