@@ -95,8 +95,8 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 | POST | `/auth/refresh` | Renueva la sesión. Si el token ya se usó, cierra todas las sesiones de esa familia. | Público | A-06 |
 | POST | `/auth/logout` | Cierra la sesión actual y borra el token de push del dispositivo. | Todos | A-12 |
 | POST | `/auth/logout-all` | Cierra todas las sesiones salvo la actual. | Todos | A-14 |
-| POST | `/auth/forgot-password` | Manda el link de recuperación por mail. Responde igual exista o no el email. | Público | A-08 |
-| POST | `/auth/reset-password` | Cambia la contraseña con el link. Cierra las otras sesiones. | Público | A-08 |
+| POST | `/auth/forgot-password` | Manda el link de recuperación por mail. Responde igual exista o no el email. El link abre la app si está instalada (pendiente para la fase de la app, D-44). | Público | A-08 |
+| POST | `/auth/reset-password` | Cambia la contraseña con el link. Cierra todas las sesiones (D-44). | Público | A-08 |
 | POST | `/auth/active-company` | Cambia la empresa activa y devuelve un token nuevo. | Todos | A-04 |
 
 ### 2. Mi cuenta · `/me`

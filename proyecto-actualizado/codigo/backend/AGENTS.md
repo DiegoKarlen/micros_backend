@@ -52,6 +52,18 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Documentación:** `/api/v1/docs` (y `/api/v1/docs/openapi.json`), solo fuera de producción. Sale de los `RouteDoc` de cada módulo.
 - **Tests:** cada endpoint tiene tests de su caso feliz, de validación, de permisos por rol y de aislamiento entre empresas.
 
+## Sesión y autenticación
+
+- **Rutas con sesión:** se protegen con `requireAuth(services.sessions)` (`src/middleware/auth.ts`). En el controller, `getAuth(res)` da `{ userId, sessionId, activeCompanyId }`. Nunca se toma el usuario ni la empresa de lo que manda el cliente.
+- **Token de acceso:** JWT HS256 de 15 minutos con `sub` (usuario), `sid` (la sesión, `session.token_family`) y `cid` (empresa activa, A-04). `requireAuth` además revisa que la sesión siga abierta y la cuenta activa: cerrar una sesión corta su token al instante. `401 TOKEN_EXPIRED` es el único error que el cliente resuelve renovando.
+- **Token de renovación:** aleatorio, 30 días, guardado solo como sha256 en `session`. Rota en cada uso: cada renovación cierra su fila y crea otra en la misma `token_family`. Si vuelve un token ya rotado después de 60 segundos, se cierran todas las sesiones del usuario (`401 TOKEN_REUSED`, A-06).
+- **Contraseñas:** scrypt (`src/lib/password.ts`), mínimo 8 caracteres (`passwordSchema` de `@micros/shared`).
+- **Bloqueo de login (A-07):** cada intento queda en `login_attempt`. Con 5 fallos del mismo email o 30 de la misma IP en 15 minutos, el login responde `429 LOGIN_BLOCKED` con `Retry-After`. El mismo `401 INVALID_CREDENTIALS` para un email que no existe y para una contraseña incorrecta.
+- **Rate limiting estricto** en registro, login, recuperar y restablecer contraseña.
+- **Mails:** `lib/mailer.ts` (nodemailer). Sin `SMTP_HOST` quedan en memoria; en desarrollo el texto sale en el log. En los tests se usa `MemoryMailer` y se lee `outbox`.
+- **Hora:** los services reciben un `clock`. En los tests, `testClock()` permite adelantar el tiempo para probar vencimientos.
+- **Tests unitarios de services:** `testServices()` arma los services reales sobre repositories en memoria (`tests/helpers/memory-repositories.ts`). Un repository nuevo suma su versión en memoria ahí. Los de integración prueban los repositories reales contra MySQL.
+
 ## Cómo crear un endpoint nuevo
 
 Con `GET /api/v1/health` de ejemplo (RNF-16):

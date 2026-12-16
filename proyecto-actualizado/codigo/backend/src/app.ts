@@ -33,7 +33,7 @@ export function createApp({ config, logger, services, rateLimiters }: AppDeps) {
   app.use(limiters.general);
   app.use(express.json({ limit: config.BODY_LIMIT }));
 
-  app.use(API_PREFIX, createApiRouter(services, { docs: !config.isProduction }));
+  app.use(API_PREFIX, createApiRouter(services, { docs: !config.isProduction, strictLimiter: limiters.strict }));
 
   app.use(notFoundHandler);
   app.use(errorHandler(logger));

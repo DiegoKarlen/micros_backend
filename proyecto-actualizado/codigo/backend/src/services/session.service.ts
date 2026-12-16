@@ -1,0 +1,120 @@
+import { randomUUID } from 'node:crypto';
+import type { AuthTokens } from '@micros/shared';
+import { AppError } from '../lib/errors';
+import type { Clock } from '../lib/clock';
+import { ACCESS_TOKEN_SECONDS, AccessTokenError, hashToken, randomToken, type AccessTokens } from '../lib/tokens';
+import type { SessionRepository } from '../repositories/session.repository';
+import type { UserRecord, UserRepository } from '../repositories/user.repository';
+
+export const REFRESH_TOKEN_DAYS = 30;
+/** Dos pestañas o dos pedidos que renuevan a la vez usan el mismo token: dentro de esta ventana no es robo (A-06). */
+export const REUSE_GRACE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Quién hace el pedido, según su token de acceso. */
+export interface AuthContext {
+  userId: bigint;
+  sessionId: string;
+  activeCompanyId: bigint | null;
+}
+
+export const sessionMessages = {
+  invalid: 'Tu sesión ya no es válida. Ingresá de nuevo.',
+  expired: 'Tu sesión venció. Ingresá de nuevo.',
+  reused: 'Por seguridad cerramos todas tus sesiones. Ingresá de nuevo.',
+  accessExpired: 'Tu sesión expiró. Renovala para seguir.',
+} as const;
+
+const invalidSession = () => new AppError(401, 'SESSION_INVALID', sessionMessages.invalid);
+
+export interface SessionService {
+  /** Abre una sesión nueva (login o registro). */
+  start(user: Pick<UserRecord, 'id' | 'activeCompanyId'>): Promise<AuthTokens>;
+  /** Renueva la sesión: rota el token de renovación y da uno de acceso nuevo (A-06). */
+  refresh(refreshToken: string): Promise<AuthTokens>;
+  /** Valida un token de acceso: firma, vencimiento, sesión abierta y cuenta activa. */
+  authenticate(accessToken: string): Promise<AuthContext>;
+  /** Cierra la sesión actual (A-12). */
+  logout(auth: AuthContext): Promise<void>;
+  /** Cierra todas las sesiones salvo la actual (A-14). */
+  logoutOthers(auth: AuthContext): Promise<void>;
+}
+
+export function createSessionService(deps: {
+  sessions: SessionRepository;
+  users: UserRepository;
+  accessTokens: AccessTokens;
+  clock: Clock;
+}): SessionService {
+  const { sessions, users, accessTokens, clock } = deps;
+
+  async function issue(user: Pick<UserRecord, 'id' | 'activeCompanyId'>, tokenFamily: string, now: Date) {
+    const refreshToken = randomToken();
+    await sessions.create(
+      {
+        userId: user.id,
+        tokenFamily,
+        tokenHash: hashToken(refreshToken),
+        expiresAt: new Date(now.getTime() + REFRESH_TOKEN_DAYS * DAY_MS),
+      },
+      now,
+    );
+    const accessToken = await accessTokens.sign(
+      { userId: user.id, sessionId: tokenFamily, activeCompanyId: user.activeCompanyId },
+      now,
+    );
+    return { accessToken, refreshToken, accessTokenExpiresIn: ACCESS_TOKEN_SECONDS };
+  }
+
+  return {
+    start: (user) => issue(user, randomUUID(), clock()),
+
+    async refresh(refreshToken) {
+      const now = clock();
+      const stored = await sessions.findByTokenHash(hashToken(refreshToken));
+      if (!stored) throw invalidSession();
+
+      if (stored.revokedAt) {
+        // Cerrada por logout (no por una renovación): ya no sirve.
+        if (!(await sessions.wasRotated(stored))) throw invalidSession();
+        if (now.getTime() - stored.revokedAt.getTime() > REUSE_GRACE_MS) {
+          // Un token ya renovado que vuelve a aparecer: puede ser robado (A-06).
+          await sessions.revokeAll(stored.userId, now);
+          throw new AppError(401, 'TOKEN_REUSED', sessionMessages.reused);
+        }
+        // Renovación simultánea dentro de la ventana: sigue, si la sesión no se cerró después.
+        if (!(await sessions.isActive(stored.userId, stored.tokenFamily, now))) throw invalidSession();
+      }
+
+      if (stored.expiresAt <= now) throw new AppError(401, 'SESSION_EXPIRED', sessionMessages.expired);
+
+      const user = await users.findById(stored.userId);
+      if (!user || user.status !== 'ACTIVE') throw invalidSession();
+
+      if (!stored.revokedAt) await sessions.closeRotated(stored.id, now);
+      return issue(user, stored.tokenFamily, now);
+    },
+
+    async authenticate(accessToken) {
+      const now = clock();
+      let claims;
+      try {
+        claims = await accessTokens.verify(accessToken, now);
+      } catch (error) {
+        if (error instanceof AccessTokenError && error.reason === 'expired') {
+          // El único 401 que el cliente resuelve renovando con /auth/refresh.
+          throw new AppError(401, 'TOKEN_EXPIRED', sessionMessages.accessExpired);
+        }
+        throw invalidSession();
+      }
+      if (!(await sessions.isActive(claims.userId, claims.sessionId, now))) throw invalidSession();
+      const user = await users.findById(claims.userId);
+      if (!user || user.status !== 'ACTIVE') throw invalidSession();
+      return claims;
+    },
+
+    logout: (auth) => sessions.revokeFamily(auth.userId, auth.sessionId, clock()),
+
+    logoutOthers: (auth) => sessions.revokeAll(auth.userId, clock(), auth.sessionId),
+  };
+}

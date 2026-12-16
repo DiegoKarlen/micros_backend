@@ -7,6 +7,8 @@ export interface RouteDoc {
   path: string;
   tag: string;
   summary: string;
+  /** Necesita sesión (`Authorization: Bearer <token de acceso>`). */
+  auth?: boolean;
   body?: z.ZodType;
   responses: Record<number, { description: string; schema?: z.ZodType }>;
 }
@@ -17,9 +19,13 @@ type JsonSchema = Record<string, unknown>;
  * Pasa un esquema Zod a JSON Schema (OpenAPI 3.1 usa JSON Schema 2020-12).
  * Los esquemas con `.meta({ id })` quedan como componentes reutilizables.
  */
-function toSchema(schema: z.ZodType, components: Record<string, JsonSchema>): JsonSchema {
+function toSchema(
+  schema: z.ZodType,
+  components: Record<string, JsonSchema>,
+  io: 'input' | 'output' = 'output',
+): JsonSchema {
   const id = z.globalRegistry.get(schema)?.id;
-  const json = z.toJSONSchema(schema, { target: 'draft-2020-12', unrepresentable: 'any' }) as JsonSchema;
+  const json = z.toJSONSchema(schema, { target: 'draft-2020-12', unrepresentable: 'any', io }) as JsonSchema;
   delete json.$schema;
   if (!id) return json;
   delete json.id;
@@ -49,8 +55,12 @@ export function buildOpenApiDocument(routes: RouteDoc[], version: string) {
     paths[route.path]![route.method] = {
       tags: [route.tag],
       summary: route.summary,
+      ...(route.auth && { security: [{ bearerAuth: [] }] }),
       ...(route.body && {
-        requestBody: { required: true, content: { 'application/json': { schema: toSchema(route.body, components) } } },
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: toSchema(route.body, components, 'input') } },
+        },
       }),
       responses,
     };
@@ -61,6 +71,9 @@ export function buildOpenApiDocument(routes: RouteDoc[], version: string) {
     info: { title: 'MICROS API', version },
     servers: [{ url: '/api/v1' }],
     paths,
-    components: { schemas: components },
+    components: {
+      schemas: components,
+      securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+    },
   };
 }
