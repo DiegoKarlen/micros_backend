@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { meResponseSchema } from '@micros/shared';
-import { accountMessages } from '../src/services/account.service';
+import { userMessages } from '../src/services/user.service';
 import { authApp, newUser, PASSWORD } from './helpers/auth';
 
 describe('mi cuenta (A-09)', () => {
@@ -71,14 +71,14 @@ describe('mi cuenta (A-09)', () => {
       .set(bearer(tokens.accessToken))
       .send({ newPassword: 'nueva-clave-1' });
     expect(missing.status).toBe(400);
-    expect(missing.body.error.fields).toEqual({ currentPassword: accountMessages.currentPasswordRequired });
+    expect(missing.body.error.fields).toEqual({ currentPassword: userMessages.currentPasswordRequired });
 
     const wrong = await api()
       .put('/api/v1/me/password')
       .set(bearer(tokens.accessToken))
       .send({ currentPassword: 'mal', newPassword: 'nueva-clave-1' });
     expect(wrong.status).toBe(400);
-    expect(wrong.body.error).toMatchObject({ code: 'WRONG_PASSWORD', message: accountMessages.wrongPassword });
+    expect(wrong.body.error).toMatchObject({ code: 'WRONG_PASSWORD', message: userMessages.wrongPassword });
   });
 
   it('[A-09] lets an account without a password (Google) set one without the current one', async () => {
@@ -116,7 +116,7 @@ describe('borrar la cuenta (A-10, RN-07)', () => {
     const { api, register, bearer } = authApp();
     const { tokens } = await register();
     const missing = await api().delete('/api/v1/me').set(bearer(tokens.accessToken)).send({});
-    expect(missing.body.error.fields).toEqual({ password: accountMessages.passwordRequired });
+    expect(missing.body.error.fields).toEqual({ password: userMessages.passwordRequired });
 
     const wrong = await api().delete('/api/v1/me').set(bearer(tokens.accessToken)).send({ password: 'mal' });
     expect(wrong.body.error.code).toBe('WRONG_PASSWORD');
@@ -129,7 +129,7 @@ describe('borrar la cuenta (A-10, RN-07)', () => {
 
     const response = await api().delete('/api/v1/me').set(bearer(tokens.accessToken)).send({ password: PASSWORD });
     expect(response.status).toBe(409);
-    expect(response.body.error).toEqual({ code: 'SYSTEM_ADMIN', message: accountMessages.systemAdmin });
+    expect(response.body.error).toEqual({ code: 'SYSTEM_ADMIN', message: userMessages.systemAdmin });
   });
 
   it('[A-10] [RN-07] the only administrator of a company, even a suspended one, cannot delete the account', async () => {
@@ -139,7 +139,7 @@ describe('borrar la cuenta (A-10, RN-07)', () => {
 
     const response = await api().delete('/api/v1/me').set(bearer(tokens.accessToken)).send({ password: PASSWORD });
     expect(response.status).toBe(409);
-    expect(response.body.error).toEqual({ code: 'ONLY_ADMIN', message: accountMessages.onlyAdmin });
+    expect(response.body.error).toEqual({ code: 'ONLY_ADMIN', message: userMessages.onlyAdmin });
   });
 
   it('[A-10] someone with a trip in progress cannot delete the account, and is told why', async () => {
@@ -149,6 +149,6 @@ describe('borrar la cuenta (A-10, RN-07)', () => {
 
     const response = await api().delete('/api/v1/me').set(bearer(tokens.accessToken)).send({ password: PASSWORD });
     expect(response.status).toBe(409);
-    expect(response.body.error).toEqual({ code: 'TRIP_IN_PROGRESS', message: accountMessages.tripInProgress });
+    expect(response.body.error).toEqual({ code: 'TRIP_IN_PROGRESS', message: userMessages.tripInProgress });
   });
 });

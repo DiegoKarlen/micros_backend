@@ -2,13 +2,14 @@ import type { Company, CompanySessionResponse, RegisterCompanyRequest, UpdateCom
 import type { Clock } from '../lib/clock';
 import { addDays, dateInZone } from '../lib/dates';
 import { notFound } from '../lib/errors';
-import type { ChangeLogRepository } from '../repositories/change-log.repository';
-import type { CompanyRecord, CompanyRepository } from '../repositories/company.repository';
-import type { MembershipRepository } from '../repositories/membership.repository';
-import type { ParameterRepository } from '../repositories/parameter.repository';
+import type { CompanyChanges, CompanyRecord, CompanyRepository } from '../repositories/company.repository';
+import type { MemberRepository } from '../repositories/member.repository';
+import type { Transactions } from '../repositories/transaction';
 import type { UserRepository } from '../repositories/user.repository';
-import type { AccountService } from './account.service';
-import { companyScopeOf, noCompanyAccessError, type Access } from './permission.service';
+import type { ChangeLogService } from './change-log.service';
+import type { ParameterService } from './parameter.service';
+import type { UserService } from './user.service';
+import { companyScopeOf, type Access } from './permission.service';
 import type { AuthContext, SessionService } from './session.service';
 
 /** Días de prueba si el parámetro no está cargado (RN-01, D-27). */
@@ -22,8 +23,6 @@ export interface CompanyService {
   getCurrent(access: Access): Promise<Company>;
   /** Cambia nombre, contacto, país y zona horaria de la empresa activa (E-01). */
   updateCurrent(access: Access, input: UpdateCompanyRequest): Promise<Company>;
-  /** Elige la empresa activa entre las suyas y da tokens nuevos (A-04). */
-  selectActive(auth: AuthContext, companyId: bigint): Promise<CompanySessionResponse>;
   /** El administrador del sistema entra a cualquier empresa; queda registrado (P-12, RN-06). */
   enterAsSystemAdmin(access: Access, companyId: bigint): Promise<CompanySessionResponse>;
 }
@@ -34,26 +33,21 @@ export function toCompanyDto(company: CompanyRecord): Company {
 
 export function createCompanyService(deps: {
   companies: CompanyRepository;
-  memberships: MembershipRepository;
+  members: MemberRepository;
   users: UserRepository;
-  parameters: ParameterRepository;
-  changeLog: ChangeLogRepository;
+  transactions: Transactions;
+  parameters: ParameterService;
+  changeLog: ChangeLogService;
   sessions: SessionService;
-  accounts: AccountService;
+  userService: UserService;
   clock: Clock;
 }): CompanyService {
-  const { companies, memberships, users, parameters, changeLog, sessions, accounts, clock } = deps;
-
-  async function trialDays(): Promise<number> {
-    const stored = await parameters.getValue(TRIAL_DAYS_PARAMETER);
-    const value = stored === null || stored.trim() === '' ? NaN : Number(stored);
-    return Number.isInteger(value) && value >= 0 ? value : DEFAULT_TRIAL_DAYS;
-  }
+  const { companies, members, users, transactions, parameters, changeLog, sessions, userService, clock } = deps;
 
   /** Tokens nuevos con esa empresa activa, mis datos y la empresa. */
   async function withCompany(auth: AuthContext, company: CompanyRecord): Promise<CompanySessionResponse> {
     const tokens = await sessions.switchCompany(auth, company.id);
-    return { tokens, me: await accounts.getMe(auth.userId), company: toCompanyDto(company) };
+    return { tokens, me: await userService.getMe(auth.userId), company: toCompanyDto(company) };
   }
 
   async function current(access: Access): Promise<CompanyRecord> {
@@ -65,22 +59,36 @@ export function createCompanyService(deps: {
   return {
     async register(auth, input) {
       const now = clock();
-      const days = await trialDays();
+      const days = await parameters.getNonNegativeInteger(TRIAL_DAYS_PARAMETER, DEFAULT_TRIAL_DAYS);
       // La fecha de alta es la del país de la empresa (RNF-19).
       const today = dateInZone(now, input.timeZone);
-      const company = await companies.register(
-        {
-          ...input,
-          // Con cero días de prueba arranca activa (RN-01, D-27).
-          status: days > 0 ? 'TRIAL' : 'ACTIVE',
-          // La prueba es gratis; el primer período empieza el primer vencimiento después de esta fecha (D-42).
-          trialEndsOn: addDays(today, days),
-          // Vence todos los meses el día en que se registró; se guarda para poder cambiarlo (D-42, 16/12).
-          billingDay: Number(today.slice(8, 10)),
-        },
-        auth.userId,
-        now,
-      );
+      const data = {
+        ...input,
+        // Con cero días de prueba arranca activa (RN-01, D-27).
+        status: days > 0 ? ('TRIAL' as const) : ('ACTIVE' as const),
+        // La prueba es gratis; el primer período empieza el primer vencimiento después de esta fecha (D-42).
+        trialEndsOn: addDays(today, days),
+        // Vence todos los meses el día en que se registró; se guarda para poder cambiarlo (D-42, 16/12).
+        billingDay: Number(today.slice(8, 10)),
+      };
+      const company = await transactions.run(async (tx) => {
+        const created = await companies.create(data, now, tx);
+        // Quien la registra queda como su primer administrador y con ella como empresa activa (RN-01).
+        await members.activateRole({ companyId: created.id }, auth.userId, 'ADMIN', now, tx);
+        await users.setActiveCompany(auth.userId, created.id, tx);
+        await changeLog.record(
+          {
+            companyId: created.id,
+            userId: auth.userId,
+            entity: 'company',
+            entityId: created.id,
+            action: 'CREATE',
+            after: data,
+          },
+          tx,
+        );
+        return created;
+      });
       return withCompany(auth, company);
     },
 
@@ -88,21 +96,31 @@ export function createCompanyService(deps: {
 
     async updateCurrent(access, input) {
       await current(access);
-      const changes = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
-      return toCompanyDto(await companies.updateCurrent(companyScopeOf(access), changes, access.userId, clock()));
-    },
-
-    async selectActive(auth, companyId) {
-      // Solo entre las suyas, vigentes. Una ajena o cerrada responde 404, nunca 403 (RN-08).
-      if (!(await memberships.accessibleCompanyIds(auth.userId)).includes(companyId)) {
-        const access = await memberships.accessIn(auth.userId, companyId);
-        throw noCompanyAccessError(access && access.roles.length > 0 ? 'UNAVAILABLE' : 'NO_LINK');
-      }
-      const company = await companies.findById(companyId);
-      if (!company) throw notFound();
-      // La app recuerda la última elegida (A-04).
-      await users.setActiveCompany(auth.userId, companyId);
-      return withCompany(auth, company);
+      const scope = companyScopeOf(access);
+      const changes: CompanyChanges = Object.fromEntries(
+        Object.entries(input).filter(([, value]) => value !== undefined),
+      );
+      const keys = Object.keys(changes) as (keyof CompanyChanges)[];
+      const pick = (company: CompanyRecord) => Object.fromEntries(keys.map((key) => [key, company[key]]));
+      const updated = await transactions.run(async (tx) => {
+        const before = (await companies.findCurrent(scope, tx))!;
+        const after = await companies.updateCurrent(scope, changes, tx);
+        // El antes y el después de lo que cambió (RN-71).
+        await changeLog.record(
+          {
+            companyId: scope.companyId,
+            userId: access.userId,
+            entity: 'company',
+            entityId: scope.companyId,
+            action: 'UPDATE',
+            before: pick(before),
+            after: pick(after),
+          },
+          tx,
+        );
+        return after;
+      });
+      return toCompanyDto(updated);
     },
 
     async enterAsSystemAdmin(access, companyId) {
@@ -111,17 +129,14 @@ export function createCompanyService(deps: {
       const auth = { userId: access.userId, sessionId: access.sessionId, activeCompanyId: null };
       await users.setActiveCompany(access.userId, companyId);
       // Cada entrada queda en el registro de cambios de la empresa, con su usuario (P-12, RN-71).
-      await changeLog.record(
-        {
-          companyId,
-          userId: access.userId,
-          entity: 'company',
-          entityId: companyId,
-          action: 'ENTER',
-          after: { asSystemAdmin: true },
-        },
-        clock(),
-      );
+      await changeLog.record({
+        companyId,
+        userId: access.userId,
+        entity: 'company',
+        entityId: companyId,
+        action: 'ENTER',
+        after: { asSystemAdmin: true },
+      });
       return withCompany(auth, company);
     },
   };

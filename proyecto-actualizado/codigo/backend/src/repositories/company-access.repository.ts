@@ -10,7 +10,7 @@ export interface CompanyAccessRecord {
   roles: CompanyRole[];
 }
 
-export interface MembershipRepository {
+export interface CompanyAccessRepository {
   /** Las empresas del usuario con sus roles vigentes en cada una (A-02). */
   listCompanies(userId: bigint): Promise<(Omit<MyCompany, 'id'> & { id: bigint })[]>;
   /**
@@ -29,7 +29,7 @@ export interface MembershipRepository {
   accessIn(userId: bigint, companyId: bigint): Promise<CompanyAccessRecord | null>;
 }
 
-export function createMembershipRepository(prisma: PrismaClient): MembershipRepository {
+export function createCompanyAccessRepository(prisma: PrismaClient): CompanyAccessRepository {
   return {
     async listCompanies(userId) {
       const [members, families] = await Promise.all([

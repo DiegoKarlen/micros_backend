@@ -2,6 +2,7 @@ import type { ListMembersQuery, Member, MemberDetail, MemberList, UpdateMemberRe
 import type { Clock } from '../lib/clock';
 import { AppError, notFound } from '../lib/errors';
 import type { MemberRecord, MemberRepository } from '../repositories/member.repository';
+import type { ChangeLogService } from './change-log.service';
 import { companyScopeOf, type Access } from './permission.service';
 
 export const memberMessages = {
@@ -38,8 +39,15 @@ export function toMemberDto({ userStatus: _userStatus, ...member }: MemberRecord
 const isActiveDriver = (member: { role: string; status: string }) =>
   member.role === 'DRIVER' && member.status === 'ACTIVE';
 
-export function createMemberService(deps: { members: MemberRepository; clock: Clock }): MemberService {
-  const { members, clock } = deps;
+const isActiveAdmin = (member: { role: string; status: string; userStatus?: string }) =>
+  member.role === 'ADMIN' && member.status === 'ACTIVE' && member.userStatus !== 'DELETED';
+
+export function createMemberService(deps: {
+  members: MemberRepository;
+  changeLog: ChangeLogService;
+  clock: Clock;
+}): MemberService {
+  const { members, changeLog, clock } = deps;
 
   async function find(access: Access, id: bigint): Promise<MemberRecord> {
     // Un id de otra empresa no aparece: 404 (RN-08).
@@ -50,22 +58,67 @@ export function createMemberService(deps: { members: MemberRepository; clock: Cl
 
   async function update(access: Access, id: bigint, input: UpdateMemberRequest): Promise<Member> {
     const scope = companyScopeOf(access);
-    const member = await find(access, id);
-    const after = { role: input.role ?? member.role, status: input.status ?? member.status };
+    await find(access, id);
 
-    if (after.status === 'ACTIVE' && member.userStatus === 'DELETED') {
-      throw new AppError(409, 'ACCOUNT_DELETED', memberMessages.accountDeleted);
-    }
-    // No se da de baja a un conductor con un viaje de esta empresa en curso (RN-09).
-    if (isActiveDriver(member) && !isActiveDriver(after) && (await members.hasTripInProgress(scope, member.userId))) {
-      throw new AppError(409, 'TRIP_IN_PROGRESS', memberMessages.tripInProgress);
-    }
+    // Todo adentro de la transacción con la empresa bloqueada: dos cambios a la vez no la dejan
+    // sin administrador (RN-07, D-44). Un AppError deshace lo escrito.
+    const updated = await members.withCompanyLock(scope, async (tx) => {
+      const before = (await members.findById(scope, id, tx))!;
+      const after = { role: input.role ?? before.role, status: input.status ?? before.status };
 
-    const result = await members.update(scope, id, input, access.userId, clock());
-    // Ninguna empresa queda sin administrador (RN-07, D-44).
-    if (result === 'LAST_ADMIN') throw new AppError(409, 'LAST_ADMIN', memberMessages.lastAdmin);
-    if (result === 'ROLE_TAKEN') throw new AppError(409, 'ROLE_TAKEN', memberMessages.roleTaken);
-    return toMemberDto(result);
+      if (after.status === 'ACTIVE' && before.userStatus === 'DELETED') {
+        throw new AppError(409, 'ACCOUNT_DELETED', memberMessages.accountDeleted);
+      }
+      const stopsDriving = isActiveDriver(before) && !isActiveDriver(after);
+      // No se da de baja a un conductor con un viaje de esta empresa en curso (RN-09).
+      if (stopsDriving && (await members.hasTripInProgress(scope, before.userId, tx))) {
+        throw new AppError(409, 'TRIP_IN_PROGRESS', memberMessages.tripInProgress);
+      }
+
+      const deactivates = before.status === 'ACTIVE' && after.status === 'INACTIVE';
+      const result = await members.applyChanges(
+        scope,
+        id,
+        {
+          ...input,
+          ...(deactivates && { deactivatedAt: clock() }),
+          ...(after.status === 'ACTIVE' && { deactivatedAt: null }),
+        },
+        tx,
+      );
+      if (result === 'ROLE_TAKEN') throw new AppError(409, 'ROLE_TAKEN', memberMessages.roleTaken);
+      // Ninguna empresa queda sin administrador (RN-07, D-44): si este era el último, se deshace.
+      if (
+        isActiveAdmin(before) &&
+        !isActiveAdmin(result) &&
+        (await members.countOtherActiveAdmins(scope, id, tx)) === 0
+      ) {
+        throw new AppError(409, 'LAST_ADMIN', memberMessages.lastAdmin);
+      }
+
+      // Si deja de manejar, sus recorridos quedan sin conductor (RN-09) y sus vehículos sin
+      // conductor habitual (D-45).
+      const unassigned = stopsDriving ? await members.unassignDriver(scope, before.userId, tx) : null;
+      await changeLog.record(
+        {
+          companyId: scope.companyId,
+          userId: access.userId,
+          entity: 'company_member',
+          entityId: id,
+          action: deactivates ? 'DEACTIVATE' : 'UPDATE',
+          before: { role: before.role, status: before.status },
+          after: {
+            role: result.role,
+            status: result.status,
+            ...(unassigned && unassigned.routeIds.length > 0 && { unassignedRouteIds: unassigned.routeIds }),
+            ...(unassigned && unassigned.vehicleIds.length > 0 && { unassignedVehicleIds: unassigned.vehicleIds }),
+          },
+        },
+        tx,
+      );
+      return result;
+    });
+    return toMemberDto(updated);
   }
 
   return {
@@ -91,7 +144,29 @@ export function createMemberService(deps: { members: MemberRepository; clock: Cl
 
     async driveMyself(access) {
       if (access.asSystemAdmin) throw new AppError(403, 'FORBIDDEN', memberMessages.systemAdminDrive);
-      const member = await members.addDriverRole(companyScopeOf(access), access.userId, access.userId, clock());
+      const scope = companyScopeOf(access);
+      const member = await members.withCompanyLock(scope, async (tx) => {
+        const { member: driver, previousStatus } = await members.activateRole(
+          scope,
+          access.userId,
+          'DRIVER',
+          clock(),
+          tx,
+        );
+        await changeLog.record(
+          {
+            companyId: scope.companyId,
+            userId: access.userId,
+            entity: 'company_member',
+            entityId: driver.id,
+            action: previousStatus ? 'UPDATE' : 'CREATE',
+            before: previousStatus ? { role: 'DRIVER', status: previousStatus } : null,
+            after: { role: 'DRIVER', status: 'ACTIVE' },
+          },
+          tx,
+        );
+        return driver;
+      });
       return toMemberDto(member);
     },
   };

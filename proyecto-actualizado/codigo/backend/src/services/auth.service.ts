@@ -1,21 +1,26 @@
 import type {
+  CompanySessionResponse,
   ForgotPasswordRequest,
   LoginRequest,
   RegisterRequest,
   ResetPasswordRequest,
   SessionResponse,
 } from '@micros/shared';
-import { AppError } from '../lib/errors';
+import { AppError, notFound } from '../lib/errors';
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
 import type { Mailer } from '../lib/mailer';
 import { hashPassword, verifyPassword } from '../lib/password';
 import { hashToken, randomToken } from '../lib/tokens';
+import type { CompanyAccessRepository } from '../repositories/company-access.repository';
+import type { CompanyRepository } from '../repositories/company.repository';
 import type { LoginAttemptRepository } from '../repositories/login-attempt.repository';
 import type { PasswordResetRepository } from '../repositories/password-reset.repository';
 import type { UserRepository } from '../repositories/user.repository';
-import type { AccountService } from './account.service';
-import type { SessionService } from './session.service';
+import type { UserService } from './user.service';
+import { toCompanyDto } from './company.service';
+import { noCompanyAccessError } from './permission.service';
+import type { AuthContext, SessionService } from './session.service';
 
 /** Bloqueo por intentos (A-07): 5 fallos con el mismo email o 30 desde la misma IP en 15 minutos. */
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -45,20 +50,35 @@ export interface AuthService {
   login(input: LoginRequest, ip: string): Promise<SessionResponse>;
   forgotPassword(input: ForgotPasswordRequest): Promise<void>;
   resetPassword(input: ResetPasswordRequest): Promise<void>;
+  /** Elige la empresa activa entre las suyas y da tokens nuevos en la misma sesión (A-04). */
+  selectActiveCompany(auth: AuthContext, companyId: bigint): Promise<CompanySessionResponse>;
 }
 
 export function createAuthService(deps: {
   users: UserRepository;
+  companies: CompanyRepository;
+  companyAccess: CompanyAccessRepository;
   loginAttempts: LoginAttemptRepository;
   passwordResets: PasswordResetRepository;
   sessions: SessionService;
-  accounts: AccountService;
+  userService: UserService;
   mailer: Mailer;
   logger: Logger;
   clock: Clock;
   passwordResetUrl: string;
 }): AuthService {
-  const { users, loginAttempts, passwordResets, sessions, accounts, mailer, logger, clock } = deps;
+  const {
+    users,
+    companies,
+    companyAccess,
+    loginAttempts,
+    passwordResets,
+    sessions,
+    userService,
+    mailer,
+    logger,
+    clock,
+  } = deps;
 
   /**
    * Si hay bloqueo, cuántos milisegundos faltan para que se levante: 15 minutos desde el fallo
@@ -77,7 +97,7 @@ export function createAuthService(deps: {
 
   async function openSession(user: Parameters<SessionService['start']>[0]): Promise<SessionResponse> {
     const tokens = await sessions.start(user);
-    return { tokens, me: await accounts.getMe(user.id) };
+    return { tokens, me: await userService.getMe(user.id) };
   }
 
   return {
@@ -154,6 +174,20 @@ export function createAuthService(deps: {
       if (!user || user.status !== 'ACTIVE') throw invalid();
       // Al restablecer se cierran todas las sesiones (A-08).
       if (!(await passwordResets.consume(record, await hashPassword(input.password), now))) throw invalid();
+    },
+
+    async selectActiveCompany(auth, companyId) {
+      // Solo entre las suyas, vigentes. Una ajena o cerrada responde 404, nunca 403 (RN-08).
+      if (!(await companyAccess.accessibleCompanyIds(auth.userId)).includes(companyId)) {
+        const access = await companyAccess.accessIn(auth.userId, companyId);
+        throw noCompanyAccessError(access && access.roles.length > 0 ? 'UNAVAILABLE' : 'NO_LINK');
+      }
+      const company = await companies.findById(companyId);
+      if (!company) throw notFound();
+      // La app recuerda la última elegida (A-04).
+      await users.setActiveCompany(auth.userId, companyId);
+      const tokens = await sessions.switchCompany(auth, companyId);
+      return { tokens, me: await userService.getMe(auth.userId), company: toCompanyDto(company) };
     },
   };
 }

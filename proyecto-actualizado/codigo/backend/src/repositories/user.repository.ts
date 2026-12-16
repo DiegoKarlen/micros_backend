@@ -1,4 +1,5 @@
 import type { PrismaClient } from '../generated/prisma/client';
+import { dbOf, type Tx } from './transaction';
 
 export interface UserRecord {
   id: bigint;
@@ -29,7 +30,7 @@ export interface UserRepository {
   updateProfile(id: bigint, data: Partial<Pick<UserRecord, 'firstName' | 'lastName' | 'phone'>>): Promise<UserRecord>;
   setPasswordHash(id: bigint, passwordHash: string): Promise<void>;
   /** Guarda la última empresa elegida, para la próxima sesión (A-04). */
-  setActiveCompany(id: bigint, companyId: bigint | null): Promise<void>;
+  setActiveCompany(id: bigint, companyId: bigint | null, tx?: Tx): Promise<void>;
   /**
    * Borrado lógico (RN-07, A-10), en una transacción: la cuenta queda DELETED y sin email
    * (se guarda en deleted_email y queda libre), sin Google ni Apple, sin contraseña y sin sesiones,
@@ -75,8 +76,8 @@ export function createUserRepository(prisma: PrismaClient): UserRepository {
       await prisma.user.update({ where: { id }, data: { passwordHash } });
     },
 
-    async setActiveCompany(id, companyId) {
-      await prisma.user.update({ where: { id }, data: { activeCompanyId: companyId } });
+    async setActiveCompany(id, companyId, tx) {
+      await dbOf(prisma, tx).user.update({ where: { id }, data: { activeCompanyId: companyId } });
     },
 
     async softDelete(id, now) {

@@ -1,7 +1,7 @@
 import type { MemberRole, MemberRoute, MemberStatus } from '@micros/shared';
 import type { PrismaClient } from '../generated/prisma/client';
-import { changeLogData } from './change-log.repository';
-import { companyData, companyWhere, type CompanyScope } from './company-scope';
+import { assertCompanyScope, companyData, companyWhere, type CompanyScope } from './company-scope';
+import { asTx, dbOf, type Tx } from './transaction';
 
 /** Un rol de una persona en la empresa (tabla company_member), con los datos de la persona. */
 export interface MemberRecord {
@@ -29,37 +29,49 @@ export interface MemberFilter {
   pageSize: number;
 }
 
+/** Lo que se escribe en la fila; el service decide los valores (E-02). */
 export interface MemberChanges {
   role?: MemberRole;
   status?: MemberStatus;
+  deactivatedAt?: Date | null;
 }
 
-/** Por qué no se aplicó un cambio. */
-export type MemberUpdateRefusal = 'LAST_ADMIN' | 'ROLE_TAKEN';
+/** Lo que quedó sin ese conductor (RN-09, D-45). */
+export interface UnassignedDriver {
+  routeIds: bigint[];
+  vehicleIds: bigint[];
+}
 
 export interface MemberRepository {
   list(scope: CompanyScope, filter: MemberFilter): Promise<{ data: MemberRecord[]; total: number }>;
-  findById(scope: CompanyScope, id: bigint): Promise<MemberRecord | null>;
+  findById(scope: CompanyScope, id: bigint, tx?: Tx): Promise<MemberRecord | null>;
   /** Recorridos de la empresa que maneja esa persona. */
   routesOf(scope: CompanyScope, userId: bigint): Promise<MemberRouteRecord[]>;
-  /** Si maneja un viaje en curso de la empresa (RN-09). */
-  hasTripInProgress(scope: CompanyScope, userId: bigint): Promise<boolean>;
+  /** Si maneja un viaje en curso de la empresa. */
+  hasTripInProgress(scope: CompanyScope, userId: bigint, tx?: Tx): Promise<boolean>;
   /**
-   * Cambia el rol o el estado en una transacción que bloquea la empresa, así dos cambios a la vez
-   * no la dejan sin administrador (RN-07, D-44): si quedaría sin ninguno activo, no cambia nada y
-   * devuelve LAST_ADMIN. Si la persona ya tiene el rol nuevo, ROLE_TAKEN. Si deja de ser un
-   * conductor activo, sus recorridos de la empresa quedan sin conductor (RN-09) y sus vehículos sin
-   * conductor habitual (decisión del 16/12). Registra el cambio (RN-71).
+   * Corre `work` en una transacción que bloquea la fila de la empresa (`SELECT … FOR UPDATE`):
+   * los cambios de miembros de una misma empresa van de a uno, así lo que el service revisa
+   * adentro sigue valiendo hasta que termina.
    */
-  update(
+  withCompanyLock<T>(scope: CompanyScope, work: (tx: Tx) => Promise<T>): Promise<T>;
+  /** Administradores activos, con la cuenta activa, sin contar a ese miembro. */
+  countOtherActiveAdmins(scope: CompanyScope, exceptId: bigint, tx?: Tx): Promise<number>;
+  /** Escribe el cambio. Si la persona ya tiene ese rol en la empresa, ROLE_TAKEN. */
+  applyChanges(scope: CompanyScope, id: bigint, changes: MemberChanges, tx?: Tx): Promise<MemberRecord | 'ROLE_TAKEN'>;
+  /** Deja sin ese conductor a sus recorridos y a sus vehículos (como habitual) de la empresa. */
+  unassignDriver(scope: CompanyScope, userId: bigint, tx?: Tx): Promise<UnassignedDriver>;
+  /**
+   * Le da ese rol a la persona, activo: lo crea o reactiva el que tenía. Devuelve también el
+   * estado anterior (null si no lo tenía).
+   */
+  activateRole(
     scope: CompanyScope,
-    id: bigint,
-    changes: MemberChanges,
-    actorId: bigint,
+    userId: bigint,
+    role: MemberRole,
     now: Date,
-  ): Promise<MemberRecord | MemberUpdateRefusal>;
-  /** Suma el rol conductor a esa persona, o lo reactiva si lo tenía (Yo manejo, E-02). */
-  addDriverRole(scope: CompanyScope, userId: bigint, actorId: bigint, now: Date): Promise<MemberRecord>;
+    tx?: Tx,
+  ): Promise<{ member: MemberRecord; previousStatus: MemberStatus | null }>;
 }
 
 const select = {
@@ -91,15 +103,6 @@ const toRecord = ({ user, ...row }: Row): MemberRecord => ({
   userStatus: user.status,
 });
 
-const isActiveDriver = (member: { role: MemberRole; status: MemberStatus }) =>
-  member.role === 'DRIVER' && member.status === 'ACTIVE';
-
-class Refused extends Error {
-  constructor(readonly reason: MemberUpdateRefusal) {
-    super(reason);
-  }
-}
-
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 }
@@ -121,8 +124,8 @@ export function createMemberRepository(prisma: PrismaClient): MemberRepository {
       return { data: rows.map(toRecord), total };
     },
 
-    async findById(scope, id) {
-      const row = await prisma.companyMember.findFirst({ where: companyWhere(scope, { id }), select });
+    async findById(scope, id, tx) {
+      const row = await dbOf(prisma, tx).companyMember.findFirst({ where: companyWhere(scope, { id }), select });
       return row ? toRecord(row) : null;
     },
 
@@ -133,125 +136,77 @@ export function createMemberRepository(prisma: PrismaClient): MemberRepository {
         orderBy: { name: 'asc' },
       }),
 
-    async hasTripInProgress(scope, userId) {
+    async hasTripInProgress(scope, userId, tx) {
       return (
-        (await prisma.trip.count({
+        (await dbOf(prisma, tx).trip.count({
           where: companyWhere(scope, { driverId: userId, status: 'IN_PROGRESS' as const }),
         })) > 0
       );
     },
 
-    async update(scope, id, changes, actorId, now) {
+    withCompanyLock(scope, work) {
+      assertCompanyScope(scope);
+      return prisma.$transaction(async (client) => {
+        await client.$queryRaw`SELECT id FROM company WHERE id = ${scope.companyId} FOR UPDATE`;
+        return work(asTx(client));
+      });
+    },
+
+    countOtherActiveAdmins: (scope, exceptId, tx) =>
+      dbOf(prisma, tx).companyMember.count({
+        where: companyWhere(scope, {
+          id: { not: exceptId },
+          role: 'ADMIN' as const,
+          status: 'ACTIVE' as const,
+          user: { status: 'ACTIVE' as const },
+        }),
+      }),
+
+    async applyChanges(scope, id, changes, tx) {
+      const db = dbOf(prisma, tx);
+      if (!(await db.companyMember.findFirst({ where: companyWhere(scope, { id }), select: { id: true } }))) {
+        throw new Error(`company_member ${id} is not in company ${scope.companyId}`);
+      }
       try {
-        const row = await prisma.$transaction(async (tx) => {
-          // Bloquea la empresa: los cambios de miembros de una misma empresa van de a uno.
-          await tx.$queryRaw`SELECT id FROM company WHERE id = ${scope.companyId} FOR UPDATE`;
-          const before = await tx.companyMember.findFirstOrThrow({ where: companyWhere(scope, { id }), select });
-
-          let after: Row;
-          try {
-            after = await tx.companyMember.update({
-              where: { id },
-              data: {
-                ...changes,
-                ...(changes.status === 'INACTIVE' && before.status === 'ACTIVE' && { deactivatedAt: now }),
-                ...(changes.status === 'ACTIVE' && { deactivatedAt: null }),
-              },
-              select,
-            });
-          } catch (error) {
-            if (isUniqueViolation(error)) throw new Refused('ROLE_TAKEN');
-            throw error;
-          }
-
-          const admins = await tx.companyMember.count({
-            where: companyWhere(scope, {
-              role: 'ADMIN' as const,
-              status: 'ACTIVE' as const,
-              user: { status: 'ACTIVE' as const },
-            }),
-          });
-          if (admins === 0) throw new Refused('LAST_ADMIN');
-
-          let unassignedRouteIds: bigint[] = [];
-          let unassignedVehicleIds: bigint[] = [];
-          if (isActiveDriver(before) && !isActiveDriver(after)) {
-            const routes = await tx.route.findMany({
-              where: companyWhere(scope, { driverId: before.userId }),
-              select: { id: true },
-            });
-            unassignedRouteIds = routes.map((route) => route.id);
-            await tx.route.updateMany({
-              where: companyWhere(scope, { id: { in: unassignedRouteIds } }),
-              data: { driverId: null },
-            });
-            // También deja de ser el conductor habitual de sus vehículos (decisión del 16/12).
-            const vehicles = await tx.vehicle.findMany({
-              where: companyWhere(scope, { regularDriverId: before.userId }),
-              select: { id: true },
-            });
-            unassignedVehicleIds = vehicles.map((vehicle) => vehicle.id);
-            await tx.vehicle.updateMany({
-              where: companyWhere(scope, { id: { in: unassignedVehicleIds } }),
-              data: { regularDriverId: null },
-            });
-          }
-
-          await tx.changeLog.create({
-            data: changeLogData(
-              {
-                companyId: scope.companyId,
-                userId: actorId,
-                entity: 'company_member',
-                entityId: id,
-                action: after.status === 'INACTIVE' && before.status === 'ACTIVE' ? 'DEACTIVATE' : 'UPDATE',
-                before: { role: before.role, status: before.status },
-                after: {
-                  role: after.role,
-                  status: after.status,
-                  ...(unassignedRouteIds.length > 0 && { unassignedRouteIds }),
-                  ...(unassignedVehicleIds.length > 0 && { unassignedVehicleIds }),
-                },
-              },
-              now,
-            ),
-          });
-          return after;
-        });
-        return toRecord(row);
+        return toRecord(await db.companyMember.update({ where: { id }, data: changes, select }));
       } catch (error) {
-        if (error instanceof Refused) return error.reason;
+        if (isUniqueViolation(error)) return 'ROLE_TAKEN';
         throw error;
       }
     },
 
-    async addDriverRole(scope, userId, actorId, now) {
-      const row = await prisma.$transaction(async (tx) => {
-        const key = { userId_companyId_role: { userId, companyId: scope.companyId, role: 'DRIVER' as const } };
-        const before = await tx.companyMember.findUnique({ where: key, select: { status: true } });
-        const member = await tx.companyMember.upsert({
-          where: key,
-          update: { status: 'ACTIVE', deactivatedAt: null },
-          create: companyData(scope, { userId, role: 'DRIVER' as const, createdAt: now }),
-          select,
-        });
-        await tx.changeLog.create({
-          data: changeLogData(
-            {
-              companyId: scope.companyId,
-              userId: actorId,
-              entity: 'company_member',
-              entityId: member.id,
-              action: before ? 'UPDATE' : 'CREATE',
-              before: before ? { role: 'DRIVER', status: before.status } : null,
-              after: { role: 'DRIVER', status: 'ACTIVE' },
-            },
-            now,
-          ),
-        });
-        return member;
+    async unassignDriver(scope, userId, tx) {
+      const db = dbOf(prisma, tx);
+      const routes = await db.route.findMany({
+        where: companyWhere(scope, { driverId: userId }),
+        select: { id: true },
       });
-      return toRecord(row);
+      const routeIds = routes.map((route) => route.id);
+      await db.route.updateMany({ where: companyWhere(scope, { id: { in: routeIds } }), data: { driverId: null } });
+      const vehicles = await db.vehicle.findMany({
+        where: companyWhere(scope, { regularDriverId: userId }),
+        select: { id: true },
+      });
+      const vehicleIds = vehicles.map((vehicle) => vehicle.id);
+      await db.vehicle.updateMany({
+        where: companyWhere(scope, { id: { in: vehicleIds } }),
+        data: { regularDriverId: null },
+      });
+      return { routeIds, vehicleIds };
+    },
+
+    async activateRole(scope, userId, role, now, tx) {
+      assertCompanyScope(scope);
+      const db = dbOf(prisma, tx);
+      const key = { userId_companyId_role: { userId, companyId: scope.companyId, role } };
+      const before = await db.companyMember.findUnique({ where: key, select: { status: true } });
+      const row = await db.companyMember.upsert({
+        where: key,
+        update: { status: 'ACTIVE', deactivatedAt: null },
+        create: companyData(scope, { userId, role, createdAt: now }),
+        select,
+      });
+      return { member: toRecord(row), previousStatus: before?.status ?? null };
     },
   };
 }

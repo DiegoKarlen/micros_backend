@@ -17,7 +17,7 @@ import type { Services } from '../services';
 
 /** /auth (doc 8, módulo 1). El limitador estricto protege registro, login y recuperación. */
 export function createAuthRouter(services: Services, strictLimiter: RequestHandler): Router {
-  const controller = createAuthController(services.auth, services.sessions, services.companies);
+  const controller = createAuthController(services.auth, services.sessions);
   const authenticated = requireAuth(services.sessions);
   const router = Router();
   router.post('/register', strictLimiter, controller.register);

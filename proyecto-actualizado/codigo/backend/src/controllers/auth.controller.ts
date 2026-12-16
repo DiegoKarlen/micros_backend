@@ -12,10 +12,9 @@ import {
 } from '@micros/shared';
 import { getAuth } from '../middleware/auth';
 import type { AuthService } from '../services/auth.service';
-import type { CompanyService } from '../services/company.service';
 import type { SessionService } from '../services/session.service';
 
-export function createAuthController(auth: AuthService, sessions: SessionService, companies: CompanyService) {
+export function createAuthController(auth: AuthService, sessions: SessionService) {
   return {
     async register(req: Request, res: Response) {
       const session = await auth.register(registerRequestSchema.parse(req.body));
@@ -49,7 +48,7 @@ export function createAuthController(auth: AuthService, sessions: SessionService
 
     async activeCompany(req: Request, res: Response) {
       const { companyId } = activeCompanyRequestSchema.parse(req.body);
-      const session = await companies.selectActive(getAuth(res), BigInt(companyId));
+      const session = await auth.selectActiveCompany(getAuth(res), BigInt(companyId));
       res.json(companySessionResponseSchema.parse(session));
     },
 
