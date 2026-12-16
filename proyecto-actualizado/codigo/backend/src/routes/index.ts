@@ -1,0 +1,16 @@
+import { Router } from 'express';
+import type { Services } from '../services';
+import type { RouteDoc } from '../lib/openapi';
+import { createDocsRouter } from './docs.routes';
+import { createHealthRouter, healthDocs } from './health.routes';
+
+/** Documentación de todas las rutas. Cada módulo nuevo suma la suya acá. */
+export const routeDocs: RouteDoc[] = [...healthDocs];
+
+/** Router de /api/v1: una ruta base por recurso (doc 8). */
+export function createApiRouter(services: Services, options: { docs: boolean }): Router {
+  const router = Router();
+  router.use('/health', createHealthRouter(services.health));
+  if (options.docs) router.use('/docs', createDocsRouter(routeDocs));
+  return router;
+}

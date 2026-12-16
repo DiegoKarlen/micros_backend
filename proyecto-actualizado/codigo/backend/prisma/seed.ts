@@ -3,7 +3,7 @@
 import { pathToFileURL } from 'node:url';
 import { createPrismaClient } from '../src/db/client';
 import type { Prisma, PrismaClient } from '../src/generated/prisma/client';
-import { hashPassword } from '../src/utils/password';
+import { hashPassword } from '../src/lib/password';
 
 /** Parámetros configurables con su valor por defecto (doc 5, sección 3; P-09). */
 export const DEFAULT_PARAMETERS: ReadonlyArray<{ key: string; value: string; description: string }> = [
