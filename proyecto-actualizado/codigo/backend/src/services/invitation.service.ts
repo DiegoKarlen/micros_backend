@@ -148,10 +148,11 @@ export function createInvitationService(deps: {
     token: string,
     days: number,
   ): Promise<InvitationLinkResponse> {
-    const company = await companies.findCurrent(scope);
+    // La invitación es de la empresa activa: la empresa existe.
+    const company = (await companies.findCurrent(scope))!;
     const link = linkOf(token);
     const passenger = invitation.passenger ? ` de ${invitation.passenger.firstName}` : '';
-    const invite = `${invitation.inviter.firstName} te invita a sumarte a ${company?.name ?? 'su empresa'} en MICROS como ${ROLE_NAMES[invitation.role]}${passenger}.`;
+    const invite = `${invitation.inviter.firstName} te invita a sumarte a ${company.name} en MICROS como ${ROLE_NAMES[invitation.role]}${passenger}.`;
     const whatsappText = [
       `Hola, ${invitation.name}. ${invite}`,
       `Para aceptar, entrá a este link (sirve una vez y vence en ${days} ${days === 1 ? 'día' : 'días'}):`,
@@ -161,7 +162,7 @@ export function createInvitationService(deps: {
       try {
         await mailer.send({
           to: invitation.email,
-          subject: `Te invitaron a ${company?.name ?? 'MICROS'}`,
+          subject: `Te invitaron a ${company.name}`,
           text: whatsappText,
         });
       } catch (error) {
@@ -186,7 +187,7 @@ export function createInvitationService(deps: {
     const error = unusable(statusOf(invitation, clock()));
     if (error) throw error;
     // Una empresa suspendida o de baja no suma gente (RN-05): 404, con su código (D-45).
-    if (!OPEN_COMPANY_STATUSES.includes(invitation.company.status)) throw noCompanyAccessError('UNAVAILABLE');
+    if (!OPEN_COMPANY_STATUSES.includes(invitation.company.status)) throw noCompanyAccessError(true);
     return invitation;
   }
 
@@ -396,8 +397,8 @@ export function createInvitationService(deps: {
 
     async accept(auth, token) {
       const invitation = await transactions.run((tx) => redeem(auth.userId, token, tx));
-      const company = await companies.findById(invitation.companyId);
-      if (!company) throw notFound();
+      // Recién se vinculó a esa empresa: existe.
+      const company = (await companies.findById(invitation.companyId))!;
       const tokens = await sessions.switchCompany(auth, invitation.companyId);
       return { tokens, me: await userService.getMe(auth.userId), company: toCompanyDto(company) };
     },

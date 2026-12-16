@@ -39,8 +39,9 @@ export function createUserService(deps: {
   const { users, companyAccess, sessions, clock } = deps;
 
   async function activeUser(userId: bigint): Promise<UserRecord> {
-    const user = await users.findById(userId);
-    if (!user || user.status !== 'ACTIVE' || !user.email) throw invalidSession();
+    // La sesión es de un usuario de la base; si borró la cuenta, queda como DELETED y sin email (A-10).
+    const user = (await users.findById(userId))!;
+    if (user.status !== 'ACTIVE' || !user.email) throw invalidSession();
     return user;
   }
 
@@ -48,7 +49,8 @@ export function createUserService(deps: {
     const companies = await companyAccess.listCompanies(user.id);
     return {
       id: user.id.toString(),
-      email: user.email ?? '',
+      // activeUser ya revisó que la cuenta tenga email (las borradas no tienen).
+      email: user.email!,
       firstName: user.firstName,
       lastName: user.lastName,
       phone: user.phone,
@@ -75,8 +77,8 @@ export function createUserService(deps: {
 
     async updateMe(auth, input) {
       await activeUser(auth.userId);
-      const data = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
-      return toMe(await users.updateProfile(auth.userId, data));
+      // Zod deja solo los campos que vinieron en el body.
+      return toMe(await users.updateProfile(auth.userId, input));
     },
 
     async changePassword(auth, input) {

@@ -66,7 +66,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-v2
-      # Cobertura con umbral de 80 % en líneas y ramas para backend y shared (en sus vitest.config)
+      # Unitarios con cobertura. shared pide 90 % de líneas y ramas (su vitest.config); el piso del
+      # backend se mide con unitarios + integración, en el job "integration tests".
       - run: pnpm test:coverage
       - run: node --test "scripts/*.test.mjs"
       - uses: actions/upload-artifact@v7
@@ -101,6 +102,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-v2
+      - name: Main coverage floor
+        # El piso de main, para que un PR no pueda bajarlo (vacío si main todavía no lo tiene)
+        run: |
+          git fetch --depth=1 origin main
+          git show origin/main:proyecto-actualizado/codigo/coverage-baseline.json > "$RUNNER_TEMP/main-baseline.json" 2>/dev/null || : > "$RUNNER_TEMP/main-baseline.json"
       - name: Apply migrations
         run: pnpm --filter @micros/backend db:migrate
       - name: Schema and migrations match
@@ -110,7 +116,38 @@ jobs:
         run: pnpm --filter @micros/backend db:seed
         env:
           SEED_PASSWORD: micros-ci-seed
-      - run: pnpm --filter @micros/backend test:integration
+      - name: Combined coverage (unit + integration, 90 % lines and branches)
+        run: pnpm --filter @micros/backend test:coverage:all
+      - name: Shared coverage
+        run: pnpm --filter @micros/shared test:coverage
+      - name: Coverage does not drop
+        run: node scripts/coverage-ratchet.mjs --main "$RUNNER_TEMP/main-baseline.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-combined
+          path: proyecto-actualizado/codigo/backend/coverage/
+          if-no-files-found: ignore
+
+  mutation:
+    name: mutation tests
+    needs: changes
+    # Solo en PR: muta los services, lib y shared que cambia el PR (la corrida completa es semanal)
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-v2
+      - name: Mutation score of the changed files (80 % minimum)
+        run: node scripts/mutation-changed.mjs ${{ github.event.pull_request.base.sha }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutation
+          path: proyecto-actualizado/codigo/*/reports/mutation/
+          if-no-files-found: ignore
 
   audit:
     name: audit
@@ -187,6 +224,7 @@ jobs:
         typecheck,
         unit,
         integration,
+        mutation,
         audit,
         secrets,
         traceability,

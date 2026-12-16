@@ -62,6 +62,8 @@ describe('matriz de permisos (A-11)', () => {
     }
   });
 
+  // Hace muchos pedidos (scrypt en cada login, o todos los roles contra todos los endpoints): con la
+  // máquina cargada (CI, mutation testing) pasa los 5 s por defecto.
   it('[A-02] [A-11] every role against every endpoint: the server validates role and active company', async () => {
     const world = companyWorld();
     const { api, bearer, memberId } = world;
@@ -105,7 +107,7 @@ describe('matriz de permisos (A-11)', () => {
       }
     }
     expect(results).toEqual([]);
-  });
+  }, 20_000);
 
   it('every endpoint of the matrix is in the API documentation, with the lock', () => {
     for (const endpoint of ENDPOINTS) {

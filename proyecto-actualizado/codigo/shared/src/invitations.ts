@@ -24,7 +24,7 @@ export const createInvitationRequestSchema = z
     name: z
       .string({ error: 'Escribí el nombre de la persona que invitás.' })
       .trim()
-      .min(1, 'Escribí el nombre de la persona que invitás.')
+      .min(1)
       .max(120, 'El nombre es demasiado largo.'),
     mobilePhone: phoneSchema,
     email: emailSchema.optional(),

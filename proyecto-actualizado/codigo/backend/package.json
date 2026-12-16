@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run -c vitest.integration.config.ts",
+    "test:coverage:all": "vitest run --coverage --reporter=blob --outputFile=.vitest-reports/unit.json && vitest run -c vitest.integration.config.ts --coverage --reporter=blob --outputFile=.vitest-reports/integration.json && vitest run -c vitest.coverage.config.ts --merge-reports=.vitest-reports --coverage",
+    "test:mutation": "stryker run",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",

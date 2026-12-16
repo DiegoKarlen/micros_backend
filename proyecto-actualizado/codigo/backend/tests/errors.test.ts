@@ -27,6 +27,8 @@ describe('AppError', () => {
   it('keeps status, code, message and fields', () => {
     const error = new AppError(409, 'TRIP_IN_PROGRESS', 'Ya hay un viaje en curso.', { routeId: 'En curso' });
     expect(error).toBeInstanceOf(Error);
+    // El nombre sale en el log de los errores inesperados.
+    expect(error.name).toBe('AppError');
     expect(error).toMatchObject({ status: 409, code: 'TRIP_IN_PROGRESS', message: 'Ya hay un viaje en curso.' });
     expect(error.fields).toEqual({ routeId: 'En curso' });
   });

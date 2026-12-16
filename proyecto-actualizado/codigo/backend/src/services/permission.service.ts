@@ -43,13 +43,13 @@ export function createPermissionService(deps: {
 }): PermissionService {
   const { users, companyAccess } = deps;
 
-  /** Roles en una empresa, o por qué no puede trabajar en ella. */
+  /** Roles en una empresa, o el error que explica por qué no puede trabajar en ella. */
   async function companyRoles(
     user: Pick<UserRecord, 'id' | 'isSystemAdmin'>,
     companyId: bigint,
-  ): Promise<{ roles: Set<Role>; asSystemAdmin: boolean } | NoCompanyAccess> {
+  ): Promise<{ roles: Set<Role>; asSystemAdmin: boolean } | AppError> {
     const access = await companyAccess.accessIn(user.id, companyId);
-    if (!access) return 'NO_LINK';
+    if (!access) return noCompanyAccessError(false);
     // Una empresa suspendida o de baja no deja entrar a sus usuarios (RN-05).
     const open = OPEN_COMPANY_STATUSES.includes(access.companyStatus);
     const roles = new Set<Role>(open ? access.roles : []);
@@ -60,17 +60,20 @@ export function createPermissionService(deps: {
       return { roles, asSystemAdmin };
     }
     if (roles.size > 0) return { roles, asSystemAdmin: false };
-    return access.roles.length > 0 ? 'UNAVAILABLE' : 'NO_LINK';
+    // Tiene roles ahí, pero la empresa está cerrada.
+    return noCompanyAccessError(access.roles.length > 0);
   }
 
   return {
     async authorize(auth, action) {
-      const user = await users.findById(auth.userId);
-      if (!user || user.status !== 'ACTIVE') throw invalidSession();
+      // La sesión es de un usuario de la base; si borró la cuenta, queda como DELETED (A-10).
+      const user = (await users.findById(auth.userId))!;
+      if (user.status !== 'ACTIVE') throw invalidSession();
       const base = { userId: user.id, sessionId: auth.sessionId };
 
       if (PERMISSIONS[action].scope === 'platform') {
-        const roles = new Set<Role>(user.isSystemAdmin ? ['SYSTEM_ADMIN'] : []);
+        const roles = new Set<Role>();
+        if (user.isSystemAdmin) roles.add('SYSTEM_ADMIN');
         if (!can(roles, action)) throw new AppError(403, 'FORBIDDEN', permissionMessages.forbidden);
         return { ...base, companyId: null, roles, asSystemAdmin: false };
       }
@@ -79,13 +82,13 @@ export function createPermissionService(deps: {
         throw new AppError(409, 'COMPANY_REQUIRED', permissionMessages.companyRequired);
       }
       const access = await companyRoles(user, auth.activeCompanyId);
-      if (typeof access === 'string') throw noCompanyAccessError(access);
+      if (access instanceof AppError) throw access;
       if (!can(access.roles, action)) throw new AppError(403, 'FORBIDDEN', permissionMessages.forbidden);
       return { ...base, companyId: auth.activeCompanyId, ...access };
     },
 
     async resolveActiveCompany(user) {
-      if (user.activeCompanyId !== null && typeof (await companyRoles(user, user.activeCompanyId)) !== 'string') {
+      if (user.activeCompanyId !== null && !((await companyRoles(user, user.activeCompanyId)) instanceof AppError)) {
         return user.activeCompanyId;
       }
       const ids = await companyAccess.accessibleCompanyIds(user.id);
@@ -97,17 +100,12 @@ export function createPermissionService(deps: {
 }
 
 /**
- * Por qué no puede trabajar en una empresa: no tiene vínculo con ella, o lo tiene pero la empresa
- * está suspendida o de baja (RN-05).
+ * No puede trabajar en una empresa: no tiene vínculo con ella, o lo tiene pero la empresa está
+ * suspendida o de baja (RN-05). Siempre 404, nunca 403 (RN-08). Si tiene vínculo con una empresa
+ * cerrada, el código COMPANY_UNAVAILABLE le permite a la app decir que no está disponible (16/12).
  */
-export type NoCompanyAccess = 'NO_LINK' | 'UNAVAILABLE';
-
-/**
- * Siempre 404, nunca 403 (RN-08). Si tiene vínculo con una empresa cerrada, el código
- * COMPANY_UNAVAILABLE le permite a la app decir que no está disponible (decisión del 16/12).
- */
-export function noCompanyAccessError(reason: NoCompanyAccess): AppError {
-  return reason === 'UNAVAILABLE'
+export function noCompanyAccessError(hasLink: boolean): AppError {
+  return hasLink
     ? new AppError(404, 'COMPANY_UNAVAILABLE', permissionMessages.companyUnavailable)
     : new AppError(404, 'NOT_FOUND', permissionMessages.noCompanyAccess);
 }

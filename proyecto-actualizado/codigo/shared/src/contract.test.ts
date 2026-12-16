@@ -1,0 +1,447 @@
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import * as shared from './index';
+
+/**
+ * El contrato de la API: lo que la web y la app reciben y mandan. Cada esquema con `.meta({ id })`
+ * sale como componente en el OpenAPI, con sus campos, tipos, límites y descripciones.
+ * El JSON Schema de todos queda en contract.snapshot.json: cualquier cambio del contrato aparece
+ * en el diff del PR y se revisa (por ejemplo, un campo que se pierde o un límite que cambia).
+ * Si el cambio es a propósito: pnpm --filter @micros/shared test -u
+ */
+describe('API contract', () => {
+  const schemas = Object.entries(shared as Record<string, unknown>)
+    .filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  it('every shared schema keeps its JSON Schema (fields, types, limits, descriptions)', async () => {
+    const contract = Object.fromEntries(
+      schemas.map(([name, schema]) => [name, z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })]),
+    );
+    await expect(JSON.stringify(contract, null, 2) + '\n').toMatchFileSnapshot('./contract.snapshot.json');
+  });
+
+  it('every component of the OpenAPI has a stable, unique id', () => {
+    const ids = schemas.map(([, schema]) => z.globalRegistry.get(schema)?.id).filter(Boolean);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.sort()).toEqual(
+      [
+        'AcceptInvitationRequest',
+        'ActiveCompanyRequest',
+        'AuthTokens',
+        'ChangePasswordRequest',
+        'Company',
+        'CompanySessionResponse',
+        'CreateInvitationRequest',
+        'DeleteAccountRequest',
+        'ErrorResponse',
+        'ForgotPasswordRequest',
+        'HealthResponse',
+        'Invitation',
+        'InvitationLinkResponse',
+        'InvitationList',
+        'InvitationPreview',
+        'ListInvitationsQuery',
+        'ListMembersQuery',
+        'LoginRequest',
+        'Me',
+        'Member',
+        'MemberDetail',
+        'MemberList',
+        'RefreshRequest',
+        'RegisterCompanyRequest',
+        'RegisterRequest',
+        'ResetPasswordRequest',
+        'SessionResponse',
+        'UpdateCompanyRequest',
+        'UpdateMeRequest',
+        'UpdateMemberRequest',
+      ].sort(),
+    );
+  });
+});
+
+/** Lo que el usuario ve cuando un dato está mal: un mensaje simple que dice qué corregir (UX-09). */
+const messageOf = (schema: z.ZodType, input: unknown) => {
+  const result = schema.safeParse(input);
+  if (result.success) return 'accepted';
+  return Object.fromEntries(result.error.issues.map((issue) => [issue.path.join('.') || '(body)', issue.message]));
+};
+
+const user = {
+  firstName: 'Ana',
+  lastName: 'Pérez',
+  phone: '+598 99 123 456',
+  email: 'ana@test.local',
+  password: 'clave-segura',
+};
+const company = {
+  name: 'Transportes Sur',
+  country: 'UY',
+  timeZone: 'America/Montevideo',
+  contactName: 'Laura',
+  contactPhone: '099 555 444',
+  contactEmail: 'laura@sur.uy',
+};
+const invitation = { role: 'DRIVER', name: 'Juan', mobilePhone: '099 123 456' };
+const token = 'a'.repeat(43);
+
+describe('[UX-09] error messages', () => {
+  it('[A-05] registration and login', () => {
+    const { registerRequestSchema: register, loginRequestSchema: login } = shared;
+    expect(messageOf(register, {})).toEqual({
+      firstName: 'Escribí tu nombre.',
+      lastName: 'Escribí tu apellido.',
+      phone: 'Escribí tu celular.',
+      email: 'Escribí tu email.',
+      password: 'Escribí una contraseña.',
+    });
+    expect(messageOf(register, { ...user, firstName: '  ', lastName: 'a'.repeat(81) })).toEqual({
+      firstName: 'Escribí tu nombre.',
+      lastName: 'El apellido es demasiado largo.',
+    });
+    expect(messageOf(register, { ...user, firstName: 'a'.repeat(81) })).toEqual({
+      firstName: 'El nombre es demasiado largo.',
+    });
+    expect(messageOf(register, { ...user, firstName: 'a'.repeat(80) })).toBe('accepted');
+    expect(messageOf(register, { ...user, email: 'no-es-email' })).toEqual({
+      email: 'Revisá el email: no parece válido.',
+    });
+    expect(messageOf(register, { ...user, email: `${'a'.repeat(185)}@x.com` })).toEqual({
+      email: 'El email es demasiado largo.',
+    });
+    expect(messageOf(register, { ...user, password: '1234567' })).toEqual({
+      password: 'La contraseña tiene que tener al menos 8 caracteres.',
+    });
+    expect(messageOf(register, { ...user, password: '12345678' })).toBe('accepted');
+    expect(messageOf(register, { ...user, password: 'a'.repeat(201) })).toEqual({
+      password: 'La contraseña es demasiado larga.',
+    });
+    expect(messageOf(register, { ...user, password: 'a'.repeat(200) })).toBe('accepted');
+    expect(messageOf(register, { ...user, invitationToken: 'corto' })).toEqual({
+      invitationToken: 'El link de la invitación no es válido.',
+    });
+    expect(messageOf(register, { ...user, invitationToken: 'a'.repeat(201) })).toEqual({
+      invitationToken: 'El link de la invitación no es válido.',
+    });
+    expect(messageOf(register, { ...user, invitationToken: 'a'.repeat(20) })).toBe('accepted');
+    expect(messageOf(login, { email: 'ana@test.local' })).toEqual({ password: 'Escribí tu contraseña.' });
+    expect(messageOf(login, { email: 'ana@test.local', password: '' })).toEqual({ password: 'Escribí tu contraseña.' });
+    expect(messageOf(login, { email: 'ana@test.local', password: 'a'.repeat(201) })).not.toBe('accepted');
+    expect(messageOf(login, { email: 'ana@test.local', password: 'a'.repeat(200) })).toBe('accepted');
+  });
+
+  it('[RN-74] a phone has 6 to 30 digits, spaces, dashes or parentheses, and the country +', () => {
+    const phone = shared.phoneSchema;
+    for (const valid of ['099123', '+598 (99) 123-456', '1'.repeat(30), ' 099 123 456 ']) {
+      expect(phone.safeParse(valid).success, valid).toBe(true);
+    }
+    for (const invalid of ['09912', '1'.repeat(31), 'x099123', '099123x', '++598 99 123', '598+99123']) {
+      expect(messageOf(phone, invalid), invalid).toEqual({
+        '(body)': 'Revisá el celular: solo números, espacios y el + del país.',
+      });
+    }
+  });
+
+  it('[A-06] [A-08] tokens and password recovery', () => {
+    const { refreshRequestSchema: refresh, resetPasswordRequestSchema: reset } = shared;
+    expect(refresh.safeParse({ refreshToken: '' }).success).toBe(false);
+    expect(refresh.safeParse({ refreshToken: 'a'.repeat(201) }).success).toBe(false);
+    expect(refresh.safeParse({ refreshToken: 'a'.repeat(200) }).success).toBe(true);
+    expect(refresh.safeParse({ refreshToken: 'a' }).success).toBe(true);
+    expect(reset.safeParse({ token: '', password: user.password }).success).toBe(false);
+    expect(reset.safeParse({ token: 'a'.repeat(201), password: user.password }).success).toBe(false);
+    expect(reset.safeParse({ token: 'a'.repeat(200), password: user.password }).success).toBe(true);
+    expect(reset.safeParse({ token: 'a', password: user.password }).success).toBe(true);
+  });
+
+  it('[A-09] [A-10] my account', () => {
+    const { updateMeRequestSchema: update, changePasswordRequestSchema: change } = shared;
+    expect(messageOf(update, {})).toEqual({ '(body)': 'Mandá al menos un dato para cambiar.' });
+    expect(messageOf(update, { firstName: undefined })).toEqual({ '(body)': 'Mandá al menos un dato para cambiar.' });
+    expect(messageOf(update, { firstName: ' ' })).toEqual({ firstName: 'Escribí tu nombre.' });
+    expect(messageOf(update, { lastName: 'a'.repeat(81) })).toEqual({ lastName: 'El apellido es demasiado largo.' });
+    expect(update.parse({ firstName: ' Ana ', lastName: 'a'.repeat(80) })).toEqual({
+      firstName: 'Ana',
+      lastName: 'a'.repeat(80),
+    });
+    expect(change.safeParse({ currentPassword: 'a'.repeat(201), newPassword: user.password }).success).toBe(false);
+    expect(change.parse({ currentPassword: 'a'.repeat(200), newPassword: user.password })).toMatchObject({
+      currentPassword: 'a'.repeat(200),
+    });
+    expect(shared.deleteAccountRequestSchema.safeParse({ password: 'a'.repeat(201) }).success).toBe(false);
+    expect(shared.deleteAccountRequestSchema.parse({ password: 'a'.repeat(200) })).toEqual({
+      password: 'a'.repeat(200),
+    });
+  });
+
+  it('[P-01] [E-01] [RNF-19] registering and editing a company', () => {
+    const { registerCompanyRequestSchema: register, updateCompanyRequestSchema: update } = shared;
+    expect(messageOf(register, {})).toEqual({
+      name: 'Escribí el nombre de la empresa.',
+      country: 'Elegí el país.',
+      timeZone: 'Elegí la zona horaria.',
+      contactName: 'Escribí el nombre del contacto de la empresa.',
+      contactPhone: 'Escribí el teléfono del contacto.',
+      contactEmail: 'Escribí el email del contacto.',
+    });
+    expect(
+      messageOf(register, {
+        ...company,
+        name: 'a'.repeat(121),
+        country: 'URY',
+        timeZone: 'Mars/Olympus',
+        contactName: 'a'.repeat(121),
+        contactPhone: 'abc',
+        contactEmail: 'x',
+      }),
+    ).toEqual({
+      name: 'El nombre es demasiado largo.',
+      country: 'Elegí el país de la lista.',
+      timeZone: 'Elegí la zona horaria de la lista.',
+      contactName: 'El nombre del contacto es demasiado largo.',
+      contactPhone: 'Revisá el teléfono: solo números, espacios y el + del país.',
+      contactEmail: 'Revisá el email del contacto: no parece válido.',
+    });
+    expect(messageOf(register, { ...company, name: ' ', contactName: '' })).toEqual({
+      name: 'Escribí el nombre de la empresa.',
+      contactName: 'Escribí el nombre del contacto de la empresa.',
+    });
+    expect(messageOf(register, { ...company, timeZone: 'America/' + 'a'.repeat(50) })).toEqual({
+      timeZone: 'Elegí la zona horaria de la lista.',
+    });
+    // Cada problema de la zona horaria (largo y que no existe) dice lo mismo.
+    const tooLong = shared.timeZoneSchema.safeParse('America/' + 'a'.repeat(50));
+    expect(tooLong.error!.issues.map((issue) => issue.message)).toEqual([
+      'Elegí la zona horaria de la lista.',
+      'Elegí la zona horaria de la lista.',
+    ]);
+    expect(messageOf(register, { ...company, contactEmail: `${'a'.repeat(185)}@x.com` })).toEqual({
+      contactEmail: 'El email del contacto es demasiado largo.',
+    });
+    for (const contactPhone of ['x099123', '099123x', '09912', '1'.repeat(31), '++59899123']) {
+      expect(messageOf(register, { ...company, contactPhone }), contactPhone).toEqual({
+        contactPhone: 'Revisá el teléfono: solo números, espacios y el + del país.',
+      });
+    }
+    for (const country of ['U', 'U1', 'xUY', 'UYx']) {
+      expect(messageOf(register, { ...company, country }), country).toEqual({ country: 'Elegí el país de la lista.' });
+    }
+    expect(
+      register.parse({
+        ...company,
+        name: 'a'.repeat(120),
+        contactName: ' Laura ',
+        contactPhone: ' +598 (99) 555-444 ',
+        contactEmail: ' Laura@Sur.UY ',
+        country: ' uy ',
+        timeZone: ' America/Montevideo ',
+      }),
+    ).toEqual({
+      ...company,
+      name: 'a'.repeat(120),
+      contactName: 'Laura',
+      contactPhone: '+598 (99) 555-444',
+      contactEmail: 'laura@sur.uy',
+    });
+    expect(messageOf(update, {})).toEqual({ '(body)': 'Mandá al menos un dato para cambiar.' });
+    expect(messageOf(update, { name: undefined })).toEqual({ '(body)': 'Mandá al menos un dato para cambiar.' });
+    for (const field of Object.keys(company) as (keyof typeof company)[]) {
+      expect(update.parse({ [field]: company[field] }), field).toEqual({ [field]: company[field] });
+    }
+  });
+
+  it('[A-04] [RN-08] ids are positive whole numbers, as text', () => {
+    const { idSchema: id } = shared;
+    for (const valid of ['1', '9', '10', '9'.repeat(19)]) expect(id.safeParse(valid).success, valid).toBe(true);
+    for (const invalid of ['0', '01', '-1', '1.5', 'x1', '1x', '9'.repeat(20), ' 1']) {
+      expect(messageOf(id, invalid), invalid).toEqual({ '(body)': 'El id no es válido.' });
+    }
+    expect(messageOf(id, undefined)).toEqual({ '(body)': 'Falta el id.' });
+  });
+
+  it('[E-02] [E-08] lists and changes of members', () => {
+    const { listMembersQuerySchema: list, updateMemberRequestSchema: update } = shared;
+    expect(messageOf(list, { page: 'x' })).toEqual({ page: 'La página tiene que ser un número.' });
+    expect(messageOf(list, { pageSize: 'x' })).toEqual({ pageSize: 'El tamaño de página tiene que ser un número.' });
+    expect(messageOf(list, { pageSize: '101' })).toEqual({ pageSize: 'Pedí como mucho 100 por página.' });
+    expect(list.parse({ pageSize: '100', page: '1' })).toEqual({ pageSize: 100, page: 1 });
+    for (const bad of [{ page: '0' }, { pageSize: '0' }, { page: '1.5' }, { pageSize: '2.5' }]) {
+      expect(list.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect(list.parse({ status: 'INACTIVE' })).toMatchObject({ status: 'INACTIVE' });
+    expect(messageOf(update, {})).toEqual({ '(body)': 'Mandá el rol o el estado para cambiar.' });
+    expect(update.parse({ role: 'ADMIN' })).toEqual({ role: 'ADMIN' });
+    expect(update.parse({ status: 'ACTIVE' })).toEqual({ status: 'ACTIVE' });
+  });
+
+  it('[A-01] [F-15] [RN-03] invitations', () => {
+    const { createInvitationRequestSchema: create } = shared;
+    expect(messageOf(create, { role: 'DRIVER' })).toEqual({
+      name: 'Escribí el nombre de la persona que invitás.',
+      mobilePhone: 'Escribí tu celular.',
+    });
+    expect(messageOf(create, { ...invitation, name: ' ' })).toEqual({
+      name: 'Escribí el nombre de la persona que invitás.',
+    });
+    expect(messageOf(create, { ...invitation, name: 'a'.repeat(121) })).toEqual({
+      name: 'El nombre es demasiado largo.',
+    });
+    expect(create.parse({ ...invitation, name: 'a'.repeat(120) })).toMatchObject({ name: 'a'.repeat(120) });
+    for (const role of ['GUARDIAN', 'AUTHORIZED']) {
+      expect(create.safeParse({ ...invitation, role }).error!.issues, role).toEqual([
+        expect.objectContaining({
+          code: 'custom',
+          path: ['passengerId'],
+          message: 'Elegí el pasajero de la familia.',
+        }),
+      ]);
+      expect(create.parse({ ...invitation, role, passengerId: '3' })).toMatchObject({ role, passengerId: '3' });
+    }
+    for (const role of ['ADMIN', 'DRIVER']) {
+      expect(create.safeParse({ ...invitation, role, passengerId: '3' }).error!.issues, role).toEqual([
+        expect.objectContaining({
+          code: 'custom',
+          path: ['passengerId'],
+          message: 'Solo se elige un pasajero al invitar a un responsable o a un autorizado.',
+        }),
+      ]);
+    }
+    expect(messageOf(shared.invitationTokenSchema, undefined)).toEqual({
+      '(body)': 'Falta el link de la invitación.',
+    });
+    expect(messageOf(shared.invitationTokenSchema, 'a'.repeat(19))).toEqual({
+      '(body)': 'El link de la invitación no es válido.',
+    });
+    expect(messageOf(shared.invitationTokenSchema, 'a'.repeat(201))).toEqual({
+      '(body)': 'El link de la invitación no es válido.',
+    });
+    expect(shared.acceptInvitationRequestSchema.parse({ token })).toEqual({ token });
+  });
+});
+
+describe('responses keep every field, with their types', () => {
+  const at = '2026-12-16T12:00:00.000Z';
+  const person = { id: '1', firstName: 'Ana', lastName: 'Pérez' };
+  const tokens = { accessToken: 'a', refreshToken: 'r', accessTokenExpiresIn: 900 };
+  const me = {
+    id: '1',
+    email: 'ana@test.local',
+    firstName: 'Ana',
+    lastName: 'Pérez',
+    phone: '099',
+    isSystemAdmin: false,
+    hasPassword: true,
+    activeCompanyId: null,
+    companies: [{ id: '2', name: 'Sur', status: 'SUSPENDED', roles: ['DRIVER', 'AUTHORIZED'] }],
+  };
+  const companyDto = {
+    id: '2',
+    name: 'Sur',
+    country: 'UY',
+    timeZone: 'America/Montevideo',
+    taxId: null,
+    contactName: 'Laura',
+    contactPhone: '099',
+    contactEmail: 'l@sur.uy',
+    status: 'TRIAL',
+    trialEndsOn: '2027-01-15',
+    billingDay: 16,
+    createdAt: at,
+  };
+  const member = {
+    id: '3',
+    userId: '1',
+    firstName: 'Ana',
+    lastName: 'Pérez',
+    email: null,
+    phone: '099',
+    role: 'DRIVER',
+    status: 'INACTIVE',
+    deactivatedAt: at,
+    createdAt: at,
+  };
+  const invitationDto = {
+    id: '4',
+    role: 'AUTHORIZED',
+    name: 'Abuela',
+    mobilePhone: '099',
+    email: null,
+    passenger: person,
+    invitedBy: person,
+    status: 'CANCELED',
+    expiresAt: at,
+    usedAt: null,
+    canceledAt: at,
+    createdAt: at,
+  };
+
+  const examples: [string, z.ZodType, unknown][] = [
+    ['AuthTokens', shared.authTokensSchema, tokens],
+    ['SessionResponse', shared.sessionResponseSchema, { tokens, me }],
+    ['Company', shared.companySchema, companyDto],
+    ['CompanySessionResponse', shared.companySessionResponseSchema, { tokens, me, company: companyDto }],
+    ['Member', shared.memberSchema, member],
+    [
+      'MemberDetail',
+      shared.memberDetailSchema,
+      {
+        ...member,
+        routes: [
+          { id: '5', name: 'Ida', direction: 'OUTBOUND', status: 'DRAFT' },
+          { id: '6', name: 'Vuelta', direction: 'RETURN', status: 'INACTIVE' },
+        ],
+      },
+    ],
+    ['MemberList', shared.memberListSchema, { data: [member], total: 1 }],
+    ['Invitation', shared.invitationSchema, invitationDto],
+    ['InvitationList', shared.invitationListSchema, { data: [invitationDto], total: 1 }],
+    [
+      'InvitationLinkResponse',
+      shared.invitationLinkResponseSchema,
+      { invitation: invitationDto, link: 'https://micros.app/invitation?token=x', whatsappText: 'Hola' },
+    ],
+    [
+      'InvitationPreview',
+      shared.invitationPreviewSchema,
+      {
+        company: { name: 'Sur', status: 'INACTIVE' },
+        role: 'GUARDIAN',
+        name: 'Marta',
+        invitedBy: { firstName: 'Ana', lastName: 'Pérez' },
+        passenger: { firstName: 'Tomás', lastName: 'Pérez' },
+        status: 'EXPIRED',
+        expiresAt: at,
+      },
+    ],
+    ['HealthResponse', shared.healthResponseSchema, { status: 'degraded', database: 'down' }],
+    [
+      'ErrorResponse',
+      shared.errorResponseSchema,
+      { error: { code: 'VALIDATION_ERROR', message: 'Revisá', fields: { email: 'x' }, requestId: 'r' } },
+    ],
+  ];
+
+  it.each(examples)('%s', (_name, schema, example) => {
+    expect(schema.parse(example)).toEqual(example);
+  });
+
+  it('every value of each enum is accepted', () => {
+    for (const status of ['TRIAL', 'ACTIVE', 'SUSPENDED', 'INACTIVE']) {
+      expect(shared.companyStatusSchema.parse(status)).toBe(status);
+      expect(shared.companySchema.parse({ ...companyDto, status }).status).toBe(status);
+      expect(shared.meResponseSchema.parse({ ...me, companies: [{ ...me.companies[0], status }] })).toBeTruthy();
+    }
+    for (const status of ['PENDING', 'ACCEPTED', 'EXPIRED', 'CANCELED']) {
+      expect(shared.invitationSchema.parse({ ...invitationDto, status }).status).toBe(status);
+    }
+    expect(shared.healthResponseSchema.parse({ status: 'ok', database: 'up' })).toEqual({
+      status: 'ok',
+      database: 'up',
+    });
+    expect(shared.companySchema.safeParse({ ...companyDto, trialEndsOn: '2027-1-15' }).success).toBe(false);
+    for (const trialEndsOn of ['x2027-01-15', '2027-01-15x', '20270-01-15', '2027-01-150', 'aaaa-bb-cc']) {
+      expect(shared.companySchema.safeParse({ ...companyDto, trialEndsOn }).success, trialEndsOn).toBe(false);
+    }
+  });
+});

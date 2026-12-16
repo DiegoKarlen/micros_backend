@@ -1,4 +1,4 @@
-import { SignJWT } from 'jose';
+import { decodeJwt, SignJWT } from 'jose';
 import { describe, expect, it } from 'vitest';
 import { AccessTokenError, createAccessTokens, hashToken, randomToken } from '../src/lib/tokens';
 import { TEST_JWT_SECRET } from './helpers/app';
@@ -23,13 +23,15 @@ describe('tokens', () => {
   });
 
   it('[A-06] signs an access token with the user, the session and the active company', async () => {
-    const signed = await tokens.sign({ userId: 4n, sessionId: 'family-1', activeCompanyId: 9n }, now);
+    const signed = await tokens.sign({ userId: 4n, sessionId: 'family-1', activeCompanyId: 12n }, now);
     await expect(tokens.verify(signed, now)).resolves.toEqual({
       userId: 4n,
       sessionId: 'family-1',
-      activeCompanyId: 9n,
+      activeCompanyId: 12n,
     });
 
+    // Firmado por esta API: otro emisor no sirve.
+    expect(decodeJwt(signed).iss).toBe('micros-api');
     const noCompany = await tokens.sign({ userId: 4n, sessionId: 'family-1', activeCompanyId: null }, now);
     await expect(tokens.verify(noCompany, now)).resolves.toMatchObject({ activeCompanyId: null });
   });
@@ -52,9 +54,16 @@ describe('tokens', () => {
       await forge({ sid: 'f', cid: null }, 'not-a-number'),
       await forge({ cid: null }, '4'),
       await forge({ sid: 'f', cid: 'x' }, '4'),
+      await forge({ sid: 'f', cid: 'x12' }, '4'),
+      await forge({ sid: 'f', cid: '12x' }, '4'),
+      await forge({ sid: 'f', cid: null }, 'x4'),
+      await forge({ sid: 'f', cid: null }, '4x'),
+      await forge({ sid: 'f', cid: 12 }, '4'),
     ];
     for (const token of cases) {
-      await expect(tokens.verify(token)).rejects.toBeInstanceOf(AccessTokenError);
+      const error = await tokens.verify(token).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(AccessTokenError);
+      expect(error).toMatchObject({ reason: 'invalid', name: 'AccessTokenError', message: 'Access token invalid' });
     }
   });
 });

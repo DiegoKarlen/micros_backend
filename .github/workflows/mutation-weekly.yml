@@ -1,0 +1,35 @@
+# Mutation testing completo de MICROS 2.0, una vez por semana (en cada PR corre solo sobre lo que cambia).
+# Falla si el mutation score de backend (services y lib) o de shared queda por debajo del 80 %.
+name: Mutation semanal v2
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: proyecto-actualizado/codigo
+
+jobs:
+  mutation:
+    name: mutation ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [backend, shared]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-v2
+      - run: pnpm --filter @micros/${{ matrix.package }} test:mutation
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutation-${{ matrix.package }}
+          path: proyecto-actualizado/codigo/${{ matrix.package }}/reports/mutation/
+          if-no-files-found: ignore

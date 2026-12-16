@@ -24,11 +24,16 @@ describe('ParameterService (P-09)', () => {
   it('[P-09] forgets the saved values when asked', async () => {
     const { service, getValue } = setup('15');
     await service.get('trial_days');
+    await service.get('billing_day');
     service.invalidate('trial_days');
     await service.get('trial_days');
+    // Solo se olvidó ese: el otro sigue guardado.
+    await service.get('billing_day');
+    expect(getValue).toHaveBeenCalledTimes(3);
     service.invalidate();
     await service.get('trial_days');
-    expect(getValue).toHaveBeenCalledTimes(3);
+    await service.get('billing_day');
+    expect(getValue).toHaveBeenCalledTimes(5);
   });
 
   it.each([
@@ -36,6 +41,7 @@ describe('ParameterService (P-09)', () => {
     ['0', 0],
     [null, 30],
     ['', 30],
+    ['  ', 30],
     ['-1', 30],
     ['1.5', 30],
     ['abc', 30],

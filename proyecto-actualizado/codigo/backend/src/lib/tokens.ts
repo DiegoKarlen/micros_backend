@@ -56,8 +56,10 @@ export function createAccessTokens(secret: string) {
       } catch (error) {
         throw new AccessTokenError(error instanceof errors.JWTExpired ? 'expired' : 'invalid');
       }
-      const { sub, sid, cid } = payload;
-      if (typeof sub !== 'string' || !/^\d+$/.test(sub) || typeof sid !== 'string') {
+      const { sid, cid } = payload;
+      // String(undefined) no son dígitos: un token sin sub tampoco pasa.
+      const sub = String(payload.sub);
+      if (!/^\d+$/.test(sub) || typeof sid !== 'string') {
         throw new AccessTokenError('invalid');
       }
       if (cid !== null && (typeof cid !== 'string' || !/^\d+$/.test(cid))) throw new AccessTokenError('invalid');

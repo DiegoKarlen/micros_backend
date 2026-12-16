@@ -1,0 +1,10 @@
+{
+  "backend": {
+    "lines": 98.9,
+    "branches": 95.4
+  },
+  "shared": {
+    "lines": 100,
+    "branches": 100
+  }
+}

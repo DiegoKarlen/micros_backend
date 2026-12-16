@@ -17,9 +17,10 @@ export const passwordSchema = z
 
 const nameSchema = (label: string) =>
   z
+    // Vacío o sin el campo, el mismo mensaje: el de `error`.
     .string({ error: `Escribí tu ${label}.` })
     .trim()
-    .min(1, `Escribí tu ${label}.`)
+    .min(1)
     .max(80, `El ${label} es demasiado largo.`);
 
 export const phoneSchema = z
@@ -48,7 +49,7 @@ export const registerRequestSchema = z
 export const loginRequestSchema = z
   .object({
     email: emailSchema,
-    password: z.string({ error: 'Escribí tu contraseña.' }).min(1, 'Escribí tu contraseña.').max(200),
+    password: z.string({ error: 'Escribí tu contraseña.' }).min(1).max(200),
   })
   .meta({ id: 'LoginRequest' });
 

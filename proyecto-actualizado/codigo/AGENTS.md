@@ -51,7 +51,7 @@ pnpm install         # instala todo el monorepo
 pnpm lint            # ESLint en todos los paquetes
 pnpm typecheck       # TypeScript en todos los paquetes
 pnpm test            # tests de todos los paquetes y de scripts/
-pnpm test:coverage   # tests con cobertura (mínimo 80 % de líneas y ramas en backend y shared)
+pnpm test:coverage   # tests unitarios con cobertura (shared pide 90 % de líneas y ramas)
 pnpm format          # Prettier
 pnpm traceability    # genera traceability.md: qué tests cubren cada código de requerimiento
 pnpm --filter @micros/backend dev    # levanta la API
@@ -59,25 +59,46 @@ pnpm --filter @micros/frontend dev   # levanta la web
 pnpm --filter @micros/app start      # levanta Metro para la app
 ```
 
-Antes de dar algo por terminado tienen que pasar `pnpm lint`, `pnpm format:check`, `pnpm typecheck` y `pnpm test:coverage`.
+Antes de dar algo por terminado tienen que pasar `pnpm lint`, `pnpm format:check`, `pnpm typecheck` y `pnpm test:coverage`, y en el backend `pnpm --filter @micros/backend test:coverage:all` (con la base de `database/` levantada).
 
 ## CI
 
 Cada PR corre `.github/workflows/ci-v2.yml`. El check que tiene que estar en verde para mergear es **`ci-v2`**, que junta a todos los demás:
 
-| Job                 | Qué revisa                                                               | Cómo correrlo local (desde `codigo/`)                                                  |
-| ------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `lint`              | ESLint y formato de Prettier                                             | `pnpm lint` y `pnpm format:check`                                                      |
-| `typecheck`         | TypeScript en todos los paquetes                                         | `pnpm typecheck`                                                                       |
-| `unit tests`        | Tests con cobertura; backend y shared necesitan 80 % de líneas y ramas   | `pnpm test:coverage` y `node --test "scripts/*.test.mjs"`                              |
-| `integration tests` | Tests del backend contra MySQL 8 (desde la Fase 2)                       | `pnpm --filter @micros/backend test:integration`, con la base de `database/` levantada |
-| `audit`             | Dependencias con vulnerabilidades altas o críticas                       | `pnpm audit --audit-level high`                                                        |
-| `secrets`           | gitleaks busca claves o contraseñas en los commits                       | `gitleaks git` (si lo tenés instalado)                                                 |
-| `traceability`      | Que el PR cite requerimientos, y el reporte de qué tests cubren cada uno | `pnpm traceability`                                                                    |
+| Job                 | Qué revisa                                                                                                     | Cómo correrlo local (desde `codigo/`)                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `lint`              | ESLint y formato de Prettier                                                                                   | `pnpm lint` y `pnpm format:check`                                                                                             |
+| `typecheck`         | TypeScript en todos los paquetes                                                                               | `pnpm typecheck`                                                                                                              |
+| `unit tests`        | Tests unitarios con cobertura; shared necesita 90 % de líneas y ramas                                          | `pnpm test:coverage` y `node --test "scripts/*.test.mjs"`                                                                     |
+| `integration tests` | Tests contra MySQL 8; cobertura del backend (unitarios + integración) de 90 % de líneas y ramas, y que no baje | `pnpm --filter @micros/backend test:coverage:all` y `node scripts/coverage-ratchet.mjs`, con la base de `database/` levantada |
+| `mutation tests`    | Mutation score de 80 % en los services, lib y shared que cambia el PR                                          | `node scripts/mutation-changed.mjs origin/main`                                                                               |
+| `audit`             | Dependencias con vulnerabilidades altas o críticas                                                             | `pnpm audit --audit-level high`                                                                                               |
+| `secrets`           | gitleaks busca claves o contraseñas en los commits                                                             | `gitleaks git` (si lo tenés instalado)                                                                                        |
+| `traceability`      | Que el PR cite requerimientos, y el reporte de qué tests cubren cada uno                                       | `pnpm traceability`                                                                                                           |
 
 Si el PR no toca `proyecto-actualizado/codigo/`, los jobs de código se saltean y `ci-v2` pasa igual. `secrets` y `traceability` corren siempre.
 
 **Regla de trazabilidad:** el título o el cuerpo del PR tiene que citar al menos un código de requerimiento (`V-02`, `RN-08`, `RNF-19`…). La única excepción: si el título empieza con `chore`, `ci`, `docs`, `build` o `refactor` y no implementa ningún requerimiento, el cuerpo lleva la línea `Requerimientos: ninguno`. Los comentarios de la plantilla no cuentan.
+
+## Qué es un test válido
+
+Un test sirve si falla cuando el código hace algo mal. La cobertura dice qué código corrió; no dice si algún test lo revisó. Por eso además se mide el **mutation score**: Stryker cambia el código a propósito (un `<` por `<=`, un mensaje por `""`, saca un `if`) y cuenta cuántos de esos cambios hace fallar algún test.
+
+Un test válido:
+
+1. **Verifica comportamiento observable:** la respuesta HTTP (estado, código de error, mensaje, cuerpo) o lo que queda guardado, nunca cómo está escrito el código por dentro (qué método se llamó, con qué forma de consulta).
+2. **Tiene asserts concretos** sobre el resultado y sobre los efectos: las filas que quedan en la base, la fila del registro de cambios (`before`, `after`, `action`), el mail o el texto que se manda. Se compara el valor exacto (`toEqual`, `toBe`); `toBeDefined`, `toBeTruthy` o `expect(x).not.toThrow()` solos no prueban nada.
+3. **No mockea lo que prueba.** Se usan los services reales sobre los repositories en memoria (`testServices()`, `companyWorld()`); los dobles van solo en los bordes (base, mail, hora, red).
+4. **Los tests de integración usan MySQL real** (`tests/integration/`). Un repository se prueba con lo que devuelve la base, no con un Prisma falso.
+5. **Prueba los bordes:** el valor justo en el límite (vence a la hora exacta, el último administrador, la página que queda vacía) y los dos lados de cada regla.
+6. **Lleva en el nombre el código del criterio de aceptación o de la regla** (`[V-02]`, `[RN-08]`).
+
+Pisos que revisa el CI:
+
+- **Cobertura:** 90 % de líneas y ramas en backend (unitarios + integración, `pnpm --filter @micros/backend test:coverage:all`) y en shared. Además no puede bajar respecto de `coverage-baseline.json` ni del piso de `main` (`scripts/coverage-ratchet.mjs`). Si subió, se guarda el piso nuevo con `node scripts/coverage-ratchet.mjs --update`.
+- **Mutation score:** 80 % en los archivos de `backend/src/services`, `backend/src/lib` y `shared/src` que cambia el PR (`node scripts/mutation-changed.mjs origin/main`). La corrida completa es semanal (`.github/workflows/mutation-weekly.yml`); local, `pnpm --filter @micros/backend test:mutation` deja el reporte en `reports/mutation/index.html`.
+
+Un mutante que sobrevive se mata con un test mejor, o sacando el código que no puede pasar (una rama defensiva que nunca corre). Nunca se ignora un mutante ni se marca código para que Stryker no lo mire.
 
 ## Reglas obligatorias
 
@@ -100,7 +121,7 @@ Si el PR no toca `proyecto-actualizado/codigo/`, los jobs de código se saltean 
 Un cambio está terminado cuando:
 
 - [ ] Hace lo que piden los criterios de aceptación citados, ni más ni menos.
-- [ ] Cada criterio tiene su test con el código en el nombre, y los tests pasan.
+- [ ] Cada criterio tiene su test con el código en el nombre, los tests pasan y son válidos (ver «Qué es un test válido»).
 - [ ] Pasan `pnpm lint`, `pnpm typecheck` y `pnpm test`.
 - [ ] Respeta las capas y el filtro por empresa activa (si toca el backend).
 - [ ] No tiene secretos; las variables nuevas están en `.env.example`.

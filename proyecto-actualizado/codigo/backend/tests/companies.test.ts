@@ -220,7 +220,7 @@ describe('empresa activa (A-04, A-02, RN-08)', () => {
         .set(world.bearer(driver.token))
         .send({ companyId });
       expect(response.status).toBe(404);
-      expect(response.body.error.message).toBe(permissionMessages.noCompanyAccess);
+      expect(response.body.error).toEqual({ code: 'NOT_FOUND', message: permissionMessages.noCompanyAccess });
     }
   });
 
@@ -260,6 +260,7 @@ describe('empresa activa (A-04, A-02, RN-08)', () => {
 
     const response = await world.api().get('/api/v1/members').set(world.bearer(admin.token));
     expect(response.status).toBe(404);
+    expect(response.body.error).toEqual({ code: 'NOT_FOUND', message: permissionMessages.noCompanyAccess });
   });
 });
 
