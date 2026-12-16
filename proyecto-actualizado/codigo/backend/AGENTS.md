@@ -7,11 +7,12 @@ API de MICROS 2.0: Express 5, TypeScript y Zod. Leé primero `../AGENTS.md`.
 ```
 src/
 ├── app.ts           arma la app de Express (sin escuchar en un puerto, para poder testearla)
-├── index.ts         arranca: config, logger, Prisma, repositories, services, servidor y apagado ordenado
+├── index.ts         arranca: config, logger, Prisma, repositories, services, servidor, tareas programadas y apagado ordenado
+├── jobs.ts          las tareas programadas del doc 8 y cuándo corre cada una
 ├── config/          variables de entorno validadas con Zod (loadConfig)
 ├── db/              cliente de Prisma (createPrismaClient)
 ├── generated/       cliente que genera Prisma (no se versiona)
-├── lib/             piezas sin capa: AppError, logger, OpenAPI, apagado, contraseñas
+├── lib/             piezas sin capa: AppError, logger, OpenAPI, apagado, contraseñas, fechas, programador de tareas
 ├── middleware/      requestId y log, errores, seguridad (helmet y CORS), rate limiting
 ├── routes/          una ruta base por recurso (doc 8), montadas en /api/v1 desde routes/index.ts
 ├── controllers/     validan con Zod y llaman al service
@@ -86,6 +87,17 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Token (RN-02):** aleatorio; en `invitation.token_hash` va solo su sha256. El link (`INVITATION_URL?token=…`) y el texto para WhatsApp se devuelven solo a quien invita, al crear y al reenviar. Vence a los `invitation_valid_days` días (parámetro, 7 por defecto). Reenviar cambia el token: el link anterior deja de servir. Con email, además se manda por mail; si el mail falla, la invitación igual se crea.
 - **Estado:** no se guarda, sale de las fechas (`statusOf`): `ACCEPTED` (used_at), `CANCELED` (canceled_at), `EXPIRED` (expires_at pasado) o `PENDING`.
 - **Aceptar (F-01):** `POST /invitations/accept` con sesión, o `POST /auth/register` con `invitationToken` para quien no tiene cuenta (la cuenta y el vínculo se crean en la misma transacción). `InvitationService.redeem` marca la invitación usada con un `updateMany` condicionado (dos pedidos a la vez la usan una sola vez), suma el rol en `company_member` o el vínculo en `family_member` (o los reactiva; un responsable no pasa a autorizado), deja la empresa como activa y escribe dos filas en `change_log`. Un link usado, vencido o cancelado responde 409 con su código; uno que no existe, 404.
+
+## Tareas programadas
+
+- **Doc 8, «Tareas programadas»:** no son endpoints, las corre el servidor solo. `src/jobs.ts` dice cuándo corre cada una (`dailyAt('03:00', JOBS_TIME_ZONE)`); la regla está en un service, como siempre. `lib/scheduler.ts` las corre a su hora, deja en el log cada corrida (`job finished` o `job failed`) y al apagar no arranca ninguna más.
+- **Se pueden correr dos veces** (o en dos servidores a la vez) sin problema: la segunda no encuentra nada que hacer. Con `JOBS_ENABLED=false` un servidor no las corre.
+- **Retención (`dataRetentionJob`, H-05, RN-70):** cada noche `RetentionService` borra los viajes (con sus paradas, pasajeros, marcas y ubicaciones, en cascada) y los avisos (con sus push) de más de `data_retention_days` días (90 por defecto; un valor inválido o 0 usa 90), más las sesiones y links de recuperar contraseña vencidos y los intentos de login de más de un día. Lee el parámetro en cada corrida. `RetentionRepository` es el único repository de toda la base, sin empresa: lo usa solo esta tarea, y borra de a 1000 filas.
+- **Tarea nueva:** su regla va en un service con tests unitarios, el borrado o cambio en un repository con su test contra MySQL, y la tarea en `createJobs`.
+
+## Registro de cambios (E-09)
+
+`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`) y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
 
 ## Cómo crear un endpoint nuevo
 

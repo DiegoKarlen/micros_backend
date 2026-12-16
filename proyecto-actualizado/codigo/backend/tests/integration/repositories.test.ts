@@ -520,6 +520,49 @@ describe('invitation, passenger and family repositories (A-01, E-08, F-14, RN-02
 });
 
 describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', () => {
+  it('[E-09] [RN-08] lists the rows of the company, newest first, with filters, dates and pages', async () => {
+    const sur = await company();
+    const other = await company();
+    const ana = await person({ firstName: 'Ana', lastName: 'Admin' });
+    const at = (iso: string) => new Date(iso);
+    const record = (companyId: bigint | null, entity: string, entityId: bigint, createdAt: Date) =>
+      repositories.changeLog.record(
+        { companyId, userId: ana.id, entity, entityId, action: 'UPDATE', before: { n: 1 }, after: { n: 2n } },
+        createdAt,
+      );
+    await record(sur.id, 'company_member', 1n, at('2026-12-10T12:00:00Z'));
+    await record(sur.id, 'company_member', 2n, at('2026-12-11T12:00:00Z'));
+    await record(sur.id, 'invitation', 1n, at('2026-12-12T12:00:00Z'));
+    await record(other.id, 'company_member', 1n, at('2026-12-12T13:00:00Z'));
+    await record(null, 'user', ana.id, at('2026-12-12T14:00:00Z'));
+    const list = (filter: Partial<Parameters<typeof repositories.changeLog.list>[1]> = {}) =>
+      repositories.changeLog.list(sur.scope, { page: 1, pageSize: 50, ...filter });
+    const entities = async (filter: Parameters<typeof list>[0]) =>
+      (await list(filter)).data.map((row) => `${row.entity}:${row.entityId}`);
+
+    const all = await list();
+    expect(all.total).toBe(3);
+    expect(all.data[0]).toEqual({
+      id: expect.any(BigInt),
+      createdAt: at('2026-12-12T12:00:00Z'),
+      user: { id: ana.id, firstName: 'Ana', lastName: 'Admin', isSystemAdmin: false },
+      entity: 'invitation',
+      entityId: 1n,
+      action: 'UPDATE',
+      before: { n: 1 },
+      after: { n: '2' },
+    });
+    expect(await entities({ entity: 'company_member' })).toEqual(['company_member:2', 'company_member:1']);
+    expect(await entities({ entity: 'company_member', entityId: 1n })).toEqual(['company_member:1']);
+    // from incluido, to excluido.
+    expect(await entities({ from: at('2026-12-11T12:00:00Z'), to: at('2026-12-12T12:00:00Z') })).toEqual([
+      'company_member:2',
+    ]);
+    const page = await list({ page: 2, pageSize: 2 });
+    expect(page.total).toBe(3);
+    expect(page.data.map((row) => row.entityId)).toEqual([1n]);
+  });
+
   it('[RN-71] keeps the row, with ids as text inside the JSON', async () => {
     const sur = await company();
     const someone = await person();
@@ -592,5 +635,175 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     expect(await client.user.findUniqueOrThrow({ where: { id: someone.id } })).toMatchObject({
       activeCompanyId: sur.id,
     });
+  });
+});
+
+describe('retention repository (H-05, RN-70)', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+
+  /** Un viaje de esa fecha, con una parada, un pasajero, su marca, una ubicación y un aviso con su push. */
+  async function tripOn(sur: Awaited<ReturnType<typeof company>>, startedAt: Date) {
+    const n = ++sequence;
+    const driver = await person();
+    const vehicle = await client.vehicle.create({
+      data: { companyId: sur.id, licensePlate: `SBA${n}`, seats: 20 },
+    });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: `Ida ${n}`,
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const trip = await client.trip.create({
+      data: {
+        companyId: sur.id,
+        routeId: route.id,
+        date: new Date(startedAt.toISOString().slice(0, 10)),
+        direction: 'OUTBOUND',
+        status: 'FINISHED',
+        driverId: driver.id,
+        vehicleId: vehicle.id,
+        clientId: `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+        startedAt,
+      },
+    });
+    const stop = await client.tripStop.create({
+      data: { tripId: trip.id, sortOrder: 1, type: 'ADDRESS', name: 'Casa', lat: '-34.9', lng: '-56.1' },
+    });
+    const passenger = await sur.passenger();
+    const tripPassenger = await client.tripPassenger.create({
+      data: { tripId: trip.id, passengerId: passenger.id, homeStopId: stop.id, destinationStopId: stop.id },
+    });
+    await client.mark.create({
+      data: {
+        tripPassengerId: tripPassenger.id,
+        status: 'BOARDED',
+        clientId: `10000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+        capturedAt: startedAt,
+        receivedAt: startedAt,
+        userId: driver.id,
+      },
+    });
+    await client.location.create({
+      data: { tripId: trip.id, lat: '-34.9', lng: '-56.1', capturedAt: startedAt, receivedAt: startedAt },
+    });
+    const device = await client.device.create({
+      data: { userId: driver.id, pushToken: `push-${n}`, platform: 'ANDROID', lastUsedAt: startedAt },
+    });
+    const notification = await client.notification.create({
+      data: {
+        userId: driver.id,
+        companyId: sur.id,
+        type: 'DEPARTED',
+        passengerId: passenger.id,
+        tripId: trip.id,
+        title: 'Salió el micro',
+        body: 'Ya salió',
+        createdAt: startedAt,
+      },
+    });
+    await client.pushDelivery.create({
+      data: { notificationId: notification.id, deviceId: device.id, status: 'SENT', error: '', createdAt: startedAt },
+    });
+    const message = await client.message.create({
+      data: { companyId: sur.id, authorId: driver.id, scope: 'ALL', text: 'Hola', createdAt: startedAt },
+    });
+    return { trip, passenger, route, vehicle, notification, message };
+  }
+
+  it('[H-05] [RN-70] deletes old trips with their stops, passengers, marks and locations, and old notifications', async () => {
+    const sur = await company();
+    const old = await tripOn(sur, ago(91 * DAY));
+    const recent = await tripOn(sur, ago(89 * DAY));
+    const before = ago(90 * DAY);
+
+    expect(await repositories.retention.deleteTripsStartedBefore(before)).toBe(1);
+    expect(await repositories.retention.deleteNotificationsCreatedBefore(before)).toBe(1);
+
+    const left = await client.trip.findMany({ where: { companyId: sur.id }, select: { id: true } });
+    expect(left).toEqual([{ id: recent.trip.id }]);
+    const countFor = async (tripId: bigint) => ({
+      stops: await client.tripStop.count({ where: { tripId } }),
+      passengers: await client.tripPassenger.count({ where: { tripId } }),
+      marks: await client.mark.count({ where: { tripPassenger: { tripId } } }),
+      locations: await client.location.count({ where: { tripId } }),
+      notifications: await client.notification.count({ where: { tripId } }),
+    });
+    expect(await countFor(old.trip.id)).toEqual({ stops: 0, passengers: 0, marks: 0, locations: 0, notifications: 0 });
+    expect(await countFor(recent.trip.id)).toEqual({
+      stops: 1,
+      passengers: 1,
+      marks: 1,
+      locations: 1,
+      notifications: 1,
+    });
+    expect(await client.notification.findUnique({ where: { id: old.notification.id } })).toBeNull();
+    expect(await client.pushDelivery.count({ where: { notificationId: old.notification.id } })).toBe(0);
+    expect(await client.pushDelivery.count({ where: { notificationId: recent.notification.id } })).toBe(1);
+
+    // Lo dado de alta y los mensajes no se borran por antigüedad (RN-70).
+    expect(await client.passenger.count({ where: { id: old.passenger.id } })).toBe(1);
+    expect(await client.route.count({ where: { id: old.route.id } })).toBe(1);
+    expect(await client.vehicle.count({ where: { id: old.vehicle.id } })).toBe(1);
+    expect(await client.message.count({ where: { id: old.message.id } })).toBe(1);
+  });
+
+  it('[H-05] deletes in batches until nothing old is left', async () => {
+    const sur = await company();
+    const user = await person();
+    await client.notification.createMany({
+      data: Array.from({ length: 1001 }, (_, i) => ({
+        userId: user.id,
+        companyId: sur.id,
+        type: 'DELAYED' as const,
+        title: `Aviso ${i}`,
+        body: 'Demorado',
+        createdAt: ago(100 * DAY),
+      })),
+    });
+    expect(await repositories.retention.deleteNotificationsCreatedBefore(ago(90 * DAY))).toBe(1001);
+    expect(await client.notification.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  it('[RN-70] cleans expired sessions and reset links, and login attempts older than the limit', async () => {
+    const ana = await person();
+    const session = (tokenHash: string, expiresAt: Date) =>
+      client.session.create({
+        data: {
+          userId: ana.id,
+          tokenFamily: tokenHash.padEnd(36, '0'),
+          tokenHash: tokenHash.padEnd(64, '0'),
+          expiresAt,
+        },
+      });
+    await session('expired', ago(1));
+    await session('justnow', now);
+    const alive = await session('alive', new Date(now.getTime() + DAY));
+    const reset = (tokenHash: string, expiresAt: Date) =>
+      client.passwordResetToken.create({ data: { userId: ana.id, tokenHash: tokenHash.padEnd(64, '0'), expiresAt } });
+    await reset('oldreset', ago(1));
+    const valid = await reset('newreset', new Date(now.getTime() + 1000));
+    const attempt = (email: string, createdAt: Date) =>
+      client.loginAttempt.create({ data: { email, ip: '10.0.0.1', succeeded: false, createdAt } });
+    await attempt('retention@test.local', ago(DAY + 1));
+    await attempt('retention@test.local', ago(DAY - 1));
+
+    expect(await repositories.retention.deleteSessionsExpiredBefore(now)).toBe(2);
+    expect(await repositories.retention.deletePasswordResetsExpiredBefore(now)).toBe(1);
+    expect(await repositories.retention.deleteLoginAttemptsBefore(ago(DAY))).toBe(1);
+
+    expect(await client.session.findMany({ where: { userId: ana.id }, select: { id: true } })).toEqual([
+      { id: alive.id },
+    ]);
+    expect(await client.passwordResetToken.findMany({ where: { userId: ana.id }, select: { id: true } })).toEqual([
+      { id: valid.id },
+    ]);
+    expect(
+      await client.loginAttempt.findMany({ where: { email: 'retention@test.local' }, select: { createdAt: true } }),
+    ).toEqual([{ createdAt: ago(DAY - 1) }]);
   });
 });

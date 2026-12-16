@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '../generated/prisma/client';
+import { companyWhere, type CompanyScope } from './company-scope';
 import { dbOf, type Tx } from './transaction';
 
 /**
@@ -16,9 +17,33 @@ export interface ChangeLogEntry {
   after?: Record<string, unknown> | null;
 }
 
+/** Una fila guardada, con quién la hizo. */
+export interface ChangeLogRecord {
+  id: bigint;
+  createdAt: Date;
+  user: { id: bigint; firstName: string; lastName: string; isSystemAdmin: boolean };
+  entity: string;
+  entityId: bigint;
+  action: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+}
+
+/** Filtros de la consulta (E-09): `from` inclusive y `to` exclusivo, como instantes UTC. */
+export interface ChangeLogFilter {
+  entity?: string;
+  entityId?: bigint;
+  from?: Date;
+  to?: Date;
+  page: number;
+  pageSize: number;
+}
+
 export interface ChangeLogRepository {
   /** Guarda la fila; con `tx`, dentro de esa transacción. */
   record(entry: ChangeLogEntry, now: Date, tx?: Tx): Promise<void>;
+  /** Las filas de la empresa activa, de la más nueva a la más vieja (E-09, RN-08). */
+  list(scope: CompanyScope, filter: ChangeLogFilter): Promise<{ data: ChangeLogRecord[]; total: number }>;
 }
 
 /** Los BigInt y las fechas no entran en un JSON tal cual: se guardan como texto. */
@@ -35,6 +60,41 @@ export function createChangeLogRepository(prisma: PrismaClient): ChangeLogReposi
       await dbOf(prisma, tx).changeLog.create({
         data: { ...entry, before: toJson(entry.before), after: toJson(entry.after), createdAt: now },
       });
+    },
+
+    async list(scope, { entity, entityId, from, to, page, pageSize }) {
+      const where = companyWhere(scope, {
+        ...(entity && { entity }),
+        ...(entityId !== undefined && { entityId }),
+        ...((from || to) && { createdAt: { ...(from && { gte: from }), ...(to && { lt: to }) } }),
+      });
+      const [rows, total] = await Promise.all([
+        prisma.changeLog.findMany({
+          where,
+          select: {
+            id: true,
+            createdAt: true,
+            entity: true,
+            entityId: true,
+            action: true,
+            before: true,
+            after: true,
+            user: { select: { id: true, firstName: true, lastName: true, isSystemAdmin: true } },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.changeLog.count({ where }),
+      ]);
+      return {
+        data: rows.map((row) => ({
+          ...row,
+          before: row.before as Record<string, unknown> | null,
+          after: row.after as Record<string, unknown> | null,
+        })),
+        total,
+      };
     },
   };
 }

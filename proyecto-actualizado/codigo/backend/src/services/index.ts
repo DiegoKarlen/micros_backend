@@ -13,6 +13,7 @@ import { createInvitationService, type InvitationService } from './invitation.se
 import { createMemberService, type MemberService } from './member.service';
 import { createParameterService, type ParameterService } from './parameter.service';
 import { createPermissionService, type PermissionService } from './permission.service';
+import { createRetentionService, type RetentionService } from './retention.service';
 import { createSessionService, type SessionService } from './session.service';
 
 /** Todos los services. Reciben los repositories; nunca el cliente de Prisma. */
@@ -27,6 +28,7 @@ export interface Services {
   changeLog: ChangeLogService;
   parameters: ParameterService;
   invitations: InvitationService;
+  retention: RetentionService;
 }
 
 export interface ServiceDeps {
@@ -39,7 +41,11 @@ export interface ServiceDeps {
 export function createServices(repositories: Repositories, deps: ServiceDeps): Services {
   const { users, companyAccess, loginAttempts, passwordResets } = repositories;
   const permissions = createPermissionService({ users, companyAccess });
-  const changeLog = createChangeLogService({ changeLog: repositories.changeLog, clock: deps.clock });
+  const changeLog = createChangeLogService({
+    changeLog: repositories.changeLog,
+    companies: repositories.companies,
+    clock: deps.clock,
+  });
   const parameters = createParameterService({ parameters: repositories.parameters, clock: deps.clock });
   const sessions = createSessionService({
     sessions: repositories.sessions,
@@ -104,5 +110,11 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     changeLog,
     parameters,
     invitations,
+    retention: createRetentionService({
+      retention: repositories.retention,
+      parameters,
+      clock: deps.clock,
+      logger: deps.logger,
+    }),
   };
 }

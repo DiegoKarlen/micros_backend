@@ -111,7 +111,12 @@ export function memoryRepositories() {
   const routes: StoredRoute[] = [];
   const vehicles: StoredVehicle[] = [];
   const trips: { companyId: bigint | null; driverId: bigint }[] = [];
-  const changeLog: (ChangeLogEntry & { createdAt: Date })[] = [];
+  /** El histórico que borra la retención (RN-70): viajes (con lo que cuelga de ellos) y avisos. */
+  const history: { trips: { id: bigint; startedAt: Date }[]; notifications: { id: bigint; createdAt: Date }[] } = {
+    trips: [],
+    notifications: [],
+  };
+  const changeLog: (ChangeLogEntry & { id: bigint; createdAt: Date })[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
   let databaseUp = true;
 
@@ -127,6 +132,12 @@ export function memoryRepositories() {
     status: user.status,
   });
   const find = (userId: bigint) => users.find((user) => user.id === userId);
+  /** Saca del array los que cumplen y dice cuántos (como deleteMany). */
+  const removeWhere = <T>(rows: T[], matches: (row: T) => boolean) => {
+    const before = rows.length;
+    rows.splice(0, rows.length, ...rows.filter((row) => !matches(row)));
+    return before - rows.length;
+  };
   const findCompany = (companyId: bigint) => companies.find((company) => company.id === companyId);
 
   const memberRecord = (member: StoredMember): MemberRecord => {
@@ -496,13 +507,62 @@ export function memoryRepositories() {
 
     changeLog: {
       async record(entry, now) {
-        changeLog.push({ ...entry, createdAt: now });
+        changeLog.push({ ...entry, id: id(), createdAt: now });
+      },
+      async list(scope, { entity, entityId, from, to, page, pageSize }) {
+        // Como MySQL: el JSON guarda los BigInt como texto.
+        const json = (value: Record<string, unknown> | null | undefined) =>
+          value
+            ? (JSON.parse(
+                JSON.stringify(value, (_key, item: unknown) => (typeof item === 'bigint' ? item.toString() : item)),
+              ) as Record<string, unknown>)
+            : null;
+        const rows = changeLog
+          .filter(
+            (row) =>
+              row.companyId === scope.companyId &&
+              (entity === undefined || row.entity === entity) &&
+              (entityId === undefined || row.entityId === entityId) &&
+              (from === undefined || row.createdAt >= from) &&
+              (to === undefined || row.createdAt < to),
+          )
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || Number(b.id - a.id));
+        return {
+          total: rows.length,
+          data: rows.slice((page - 1) * pageSize, page * pageSize).map((row) => {
+            const user = find(row.userId)!;
+            return {
+              id: row.id,
+              createdAt: row.createdAt,
+              user: {
+                id: user.id,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                isSystemAdmin: user.isSystemAdmin,
+              },
+              entity: row.entity,
+              entityId: row.entityId,
+              action: row.action,
+              before: json(row.before),
+              after: json(row.after),
+            };
+          }),
+        };
       },
     },
 
     parameters: { getValue: async (key) => parameters.get(key) ?? null },
 
     transactions: { run: (work) => transaction(work) },
+
+    retention: {
+      deleteTripsStartedBefore: async (before) => removeWhere(history.trips, (trip) => trip.startedAt < before),
+      deleteNotificationsCreatedBefore: async (before) =>
+        removeWhere(history.notifications, (notification) => notification.createdAt < before),
+      deleteSessionsExpiredBefore: async (now) => removeWhere(sessions, (session) => session.expiresAt <= now),
+      deletePasswordResetsExpiredBefore: async (now) => removeWhere(resets, (reset) => reset.expiresAt <= now),
+      deleteLoginAttemptsBefore: async (before) => removeWhere(attempts, (attempt) => attempt.createdAt < before),
+    },
 
     invitations: {
       async create(scope, data, now) {
@@ -642,6 +702,7 @@ export function memoryRepositories() {
 
   return {
     repositories,
+    history,
     users,
     sessions,
     devices,

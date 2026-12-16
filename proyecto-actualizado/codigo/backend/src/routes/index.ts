@@ -4,6 +4,7 @@ import type { RouteDoc } from '../lib/openapi';
 import { accountDocs, createAccountRouter } from './account.routes';
 import { adminDocs, createAdminRouter } from './admin.routes';
 import { authDocs, createAuthRouter } from './auth.routes';
+import { changeLogDocs, createChangeLogRouter } from './change-log.routes';
 import { companyDocs, createCompanyRouter } from './company.routes';
 import { createDocsRouter } from './docs.routes';
 import { createHealthRouter, healthDocs } from './health.routes';
@@ -17,6 +18,7 @@ export const routeDocs: RouteDoc[] = [
   ...companyDocs,
   ...memberDocs,
   ...invitationDocs,
+  ...changeLogDocs,
   ...adminDocs,
   ...healthDocs,
 ];
@@ -29,6 +31,7 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   router.use('/companies', createCompanyRouter(services));
   router.use('/members', createMemberRouter(services));
   router.use('/invitations', createInvitationRouter(services, options.strictLimiter));
+  router.use('/change-log', createChangeLogRouter(services));
   router.use('/admin', createAdminRouter(services));
   router.use('/health', createHealthRouter(services.health));
   if (options.docs) router.use('/docs', createDocsRouter(routeDocs));
