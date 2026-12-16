@@ -4,7 +4,10 @@ import type { PrismaClient } from '../generated/prisma/client';
 export interface MembershipRepository {
   /** Las empresas del usuario con sus roles vigentes en cada una (A-02). */
   listCompanies(userId: bigint): Promise<(Omit<MyCompany, 'id'> & { id: bigint })[]>;
-  /** Empresas activas (o en prueba) donde el usuario es el único administrador activo (RN-07). */
+  /**
+   * Empresas donde el usuario es el único administrador activo (RN-07). Cuentan todas, sea cual sea
+   * su estado: ninguna empresa puede quedar sin al menos un administrador (D-44).
+   */
   companiesWhereOnlyAdmin(userId: bigint): Promise<bigint[]>;
   /** Si maneja un viaje en curso (RN-07, A-06). */
   hasTripInProgress(userId: bigint): Promise<boolean>;
@@ -40,7 +43,7 @@ export function createMembershipRepository(prisma: PrismaClient): MembershipRepo
 
     async companiesWhereOnlyAdmin(userId) {
       const adminOf = await prisma.companyMember.findMany({
-        where: { userId, role: 'ADMIN', status: 'ACTIVE', company: { status: { in: ['TRIAL', 'ACTIVE'] } } },
+        where: { userId, role: 'ADMIN', status: 'ACTIVE' },
         select: { companyId: true },
       });
       const result: bigint[] = [];

@@ -13,7 +13,7 @@ export const accountMessages = {
   passwordRequired: 'Escribí tu contraseña para confirmar.',
   systemAdmin: 'No se puede borrar la cuenta del administrador del sistema.',
   onlyAdmin:
-    'No podés borrar tu cuenta porque sos el único administrador de una empresa activa. Sumá otro administrador y probá de nuevo.',
+    'No podés borrar tu cuenta porque sos el único administrador de una empresa. Sumá otro administrador y probá de nuevo.',
   tripInProgress: 'No podés borrar tu cuenta mientras tenés un viaje en curso. Terminalo y probá de nuevo.',
 } as const;
 

@@ -134,16 +134,22 @@ describe('authentication against MySQL', () => {
     expect(again.status).toBe(201);
   });
 
-  it('[A-10] the only administrator of an active company cannot delete the account', async () => {
-    const { body } = await api().post('/api/v1/auth/register').send(newUser(5));
+  it.each([
+    ['TRIAL', 51],
+    ['ACTIVE', 52],
+    ['SUSPENDED', 53],
+    ['INACTIVE', 54],
+  ] as const)('[A-10] [RN-07] the only administrator of a %s company cannot delete the account', async (status, n) => {
+    const { body } = await api().post('/api/v1/auth/register').send(newUser(n));
     const company = await client.company.create({
       data: {
-        name: 'Transporte único',
+        name: `Transporte único ${status}`,
+        status,
         country: 'UY',
         timeZone: 'America/Montevideo',
         contactName: 'Contacto',
         contactPhone: '099000000',
-        contactEmail: 'unico@test.local',
+        contactEmail: `unico-${n}@test.local`,
         billingDay: 1,
       },
     });
@@ -152,6 +158,9 @@ describe('authentication against MySQL', () => {
     const response = await api().delete('/api/v1/me').set(bearer(body.tokens.accessToken)).send({ password: PASSWORD });
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('ONLY_ADMIN');
+    expect(await client.user.findUniqueOrThrow({ where: { id: BigInt(body.me.id) } })).toMatchObject({
+      status: 'ACTIVE',
+    });
   });
 
   it('[A-10] a driver with a trip in progress cannot delete the account', async () => {
