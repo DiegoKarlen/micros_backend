@@ -37,6 +37,18 @@ const ENDPOINTS: {
     refusedFor: 'SYSTEM_ADMIN',
   },
   { method: 'post', path: '/admin/companies/:company/enter', action: 'admin.company.enter', doc8: ['SYSTEM_ADMIN'] },
+  // El responsable invita solo a otro responsable o a un autorizado de su hijo (RN-03): el pasajero es el suyo.
+  {
+    method: 'post',
+    path: '/invitations',
+    action: 'invitation.create',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { role: 'AUTHORIZED', name: 'Abuela', mobilePhone: '099 123 456', passengerId: ':passenger' },
+  },
+  { method: 'get', path: '/invitations', action: 'invitation.list', doc8: ['ADMIN'] },
+  // Cada pedido usa una invitación nueva, mandada por el responsable: el responsable maneja solo las suyas.
+  { method: 'post', path: '/invitations/:invitation/resend', action: 'invitation.resend', doc8: ['ADMIN', 'GUARDIAN'] },
+  { method: 'delete', path: '/invitations/:invitation', action: 'invitation.cancel', doc8: ['ADMIN'] },
 ];
 
 describe('matriz de permisos (A-11)', () => {
@@ -55,12 +67,22 @@ describe('matriz de permisos (A-11)', () => {
     const { api, bearer, memberId } = world;
     // Un conductor de la empresa al que apuntan los endpoints /members/:id (otro, para no tocar al que pide).
     const target = await world.userWith(['DRIVER']);
+    const guardian = await world.userWith(['GUARDIAN']);
     const tokens: Record<Role, string> = {
       SYSTEM_ADMIN: (await world.systemAdmin()).token,
       ADMIN: (await world.userWith(['ADMIN'])).token,
       DRIVER: (await world.userWith(['DRIVER'])).token,
-      GUARDIAN: (await world.userWith(['GUARDIAN'])).token,
+      GUARDIAN: guardian.token,
       AUTHORIZED: (await world.userWith(['AUTHORIZED'])).token,
+    };
+    // El hijo del responsable, y una invitación nueva suya para cada pedido.
+    const passengerId = world.memory.familyRoles.find((f) => f.userId === guardian.userId)!.passengerId.toString();
+    const freshInvitation = async () => {
+      const created = await api()
+        .post('/api/v1/invitations')
+        .set(bearer(guardian.token))
+        .send({ role: 'GUARDIAN', name: 'Papá', mobilePhone: '099 222 333', passengerId });
+      return created.body.invitation.id as string;
     };
 
     const results: string[] = [];
@@ -68,11 +90,11 @@ describe('matriz de permisos (A-11)', () => {
       for (const role of ROLES) {
         const path = endpoint.path
           .replace(':member', memberId(target.userId, 'DRIVER').toString())
-          .replace(':company', world.company.id.toString());
+          .replace(':company', world.company.id.toString())
+          .replace(':invitation', endpoint.path.includes(':invitation') ? await freshInvitation() : '');
+        const body = JSON.parse(JSON.stringify(endpoint.body ?? {}).replace(':passenger', passengerId));
         const client = api();
-        const response = await client[endpoint.method](`/api/v1${path}`)
-          .set(bearer(tokens[role]))
-          .send(endpoint.body ?? {});
+        const response = await client[endpoint.method](`/api/v1${path}`).set(bearer(tokens[role])).send(body);
         // El administrador del sistema que entró a la empresa cuenta como su administrador.
         const roles: Role[] = role === 'SYSTEM_ADMIN' ? ['SYSTEM_ADMIN', 'ADMIN'] : [role];
         const allowed = can(roles, endpoint.action) && endpoint.refusedFor !== role;
@@ -87,7 +109,7 @@ describe('matriz de permisos (A-11)', () => {
 
   it('every endpoint of the matrix is in the API documentation, with the lock', () => {
     for (const endpoint of ENDPOINTS) {
-      const path = endpoint.path.replace(':member', '{id}').replace(':company', '{id}');
+      const path = endpoint.path.replace(':member', '{id}').replace(':company', '{id}').replace(':invitation', '{id}');
       expect(
         routeDocs.find((doc) => doc.path === path && doc.method === endpoint.method),
         path,
@@ -100,7 +122,7 @@ describe('matriz de permisos (A-11)', () => {
   it('[A-11] without a session, every endpoint asks to log in', async () => {
     const { api } = companyWorld();
     for (const endpoint of ENDPOINTS) {
-      const path = endpoint.path.replace(':member', '1').replace(':company', '1');
+      const path = endpoint.path.replace(':member', '1').replace(':company', '1').replace(':invitation', '1');
       const client = api();
       const response = await client[endpoint.method](`/api/v1${path}`).send(endpoint.body ?? {});
       expect(response.status, path).toBe(401);

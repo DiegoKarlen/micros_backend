@@ -154,11 +154,13 @@ Administradores y conductores de la empresa (tabla `company_member`). Un solo co
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
 | POST | `/invitations` | Crea una invitación: rol, nombre, celular y, para familias, el pasajero. Devuelve el link y el texto para WhatsApp. | AE, RE | A-01, E-06, F-15, RN-03 |
-| GET | `/invitations?status=PENDING` | Invitaciones de la empresa: pendientes, aceptadas o vencidas. | AE | E-08 |
+| GET | `/invitations?status=PENDING` | Invitaciones de la empresa: pendientes, aceptadas, vencidas o canceladas (D-46, 16/12). | AE | E-08 |
 | POST | `/invitations/:id/resend` | Genera un link nuevo para una pendiente o vencida. | AE, RE | E-08, E-12 |
 | DELETE | `/invitations/:id` | Cancela una pendiente. | AE | E-08 |
 | GET | `/invitations/by-token/:token` | Datos para mostrar antes de aceptar (empresa, rol, pasajero). | Público | A-16 |
 | POST | `/invitations/accept` | Acepta con el token y vincula al usuario. | Todos | F-01, A-01 |
+
+Al aceptar (D-46, 16/12): la invitación de familia vincula solo al pasajero que nombra; los hermanos se suman en el alta del pasajero (E-06). No se exige que el email de quien acepta sea el de la invitación. Un responsable que acepta una invitación de autorizado del mismo pasajero sigue como responsable. Un link usado, vencido o cancelado responde 409 con `INVITATION_USED`, `INVITATION_EXPIRED` o `INVITATION_CANCELED`; uno que no existe, 404. No se invita a la familia de un pasajero dado de baja (409 `PASSENGER_INACTIVE`). Si la invitación tiene email, también se manda por mail; si el mail falla, la invitación se crea igual.
 
 ### 7. Vehículos · `/vehicles`
 

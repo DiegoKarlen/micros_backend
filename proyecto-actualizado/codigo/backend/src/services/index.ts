@@ -9,6 +9,7 @@ import { createAuthService, type AuthService } from './auth.service';
 import { createChangeLogService, type ChangeLogService } from './change-log.service';
 import { createCompanyService, type CompanyService } from './company.service';
 import { createHealthService, type HealthService } from './health.service';
+import { createInvitationService, type InvitationService } from './invitation.service';
 import { createMemberService, type MemberService } from './member.service';
 import { createParameterService, type ParameterService } from './parameter.service';
 import { createPermissionService, type PermissionService } from './permission.service';
@@ -25,10 +26,11 @@ export interface Services {
   members: MemberService;
   changeLog: ChangeLogService;
   parameters: ParameterService;
+  invitations: InvitationService;
 }
 
 export interface ServiceDeps {
-  config: Pick<Config, 'JWT_SECRET' | 'PASSWORD_RESET_URL'>;
+  config: Pick<Config, 'JWT_SECRET' | 'PASSWORD_RESET_URL' | 'INVITATION_URL'>;
   mailer: Mailer;
   logger: Logger;
   clock: Clock;
@@ -47,8 +49,27 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     activeCompany: permissions.resolveActiveCompany,
   });
   const userService = createUserService({ users, companyAccess, sessions: repositories.sessions, clock: deps.clock });
+  const invitations = createInvitationService({
+    invitations: repositories.invitations,
+    passengers: repositories.passengers,
+    familyMembers: repositories.familyMembers,
+    members: repositories.members,
+    companies: repositories.companies,
+    users,
+    transactions: repositories.transactions,
+    parameters,
+    changeLog,
+    sessions,
+    userService,
+    mailer: deps.mailer,
+    logger: deps.logger,
+    clock: deps.clock,
+    invitationUrl: deps.config.INVITATION_URL,
+  });
   const auth = createAuthService({
     users,
+    invitations,
+    transactions: repositories.transactions,
     companies: repositories.companies,
     companyAccess,
     loginAttempts,
@@ -82,5 +103,6 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     members,
     changeLog,
     parameters,
+    invitations,
   };
 }

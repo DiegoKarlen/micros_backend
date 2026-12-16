@@ -35,6 +35,12 @@ export const registerRequestSchema = z
     phone: phoneSchema,
     email: emailSchema,
     password: passwordSchema,
+    invitationToken: z
+      .string()
+      .min(20, 'El link de la invitación no es válido.')
+      .max(200, 'El link de la invitación no es válido.')
+      .optional()
+      .describe('Si viene, acepta la invitación en el mismo paso (F-01, A-01)'),
   })
   .meta({ id: 'RegisterRequest' });
 

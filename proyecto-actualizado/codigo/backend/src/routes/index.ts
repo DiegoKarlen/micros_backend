@@ -7,6 +7,7 @@ import { authDocs, createAuthRouter } from './auth.routes';
 import { companyDocs, createCompanyRouter } from './company.routes';
 import { createDocsRouter } from './docs.routes';
 import { createHealthRouter, healthDocs } from './health.routes';
+import { createInvitationRouter, invitationDocs } from './invitation.routes';
 import { createMemberRouter, memberDocs } from './member.routes';
 
 /** Documentación de todas las rutas. Cada módulo nuevo suma la suya acá. */
@@ -15,6 +16,7 @@ export const routeDocs: RouteDoc[] = [
   ...accountDocs,
   ...companyDocs,
   ...memberDocs,
+  ...invitationDocs,
   ...adminDocs,
   ...healthDocs,
 ];
@@ -26,6 +28,7 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   router.use('/me', createAccountRouter(services));
   router.use('/companies', createCompanyRouter(services));
   router.use('/members', createMemberRouter(services));
+  router.use('/invitations', createInvitationRouter(services, options.strictLimiter));
   router.use('/admin', createAdminRouter(services));
   router.use('/health', createHealthRouter(services.health));
   if (options.docs) router.use('/docs', createDocsRouter(routeDocs));

@@ -1,7 +1,8 @@
-import type { CompanyRole, CompanyStatus, MemberRole, MemberStatus } from '@micros/shared';
+import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
 import type { CompanyRecord } from '../../src/repositories/company.repository';
+import type { InvitationRecord } from '../../src/repositories/invitation.repository';
 import type { MemberRecord } from '../../src/repositories/member.repository';
 import { OPEN_COMPANY_STATUSES } from '../../src/repositories/company-access.repository';
 import type { PasswordResetRecord } from '../../src/repositories/password-reset.repository';
@@ -36,10 +37,38 @@ interface StoredMember {
 
 /** Un vínculo de familia (responsable o autorizado de un pasajero) con una empresa. */
 interface StoredFamilyRole {
+  id: bigint;
   userId: bigint;
   companyId: bigint;
+  passengerId: bigint;
   role: 'GUARDIAN' | 'AUTHORIZED';
   active: boolean;
+  invitedBy: bigint | null;
+}
+
+interface StoredPassenger {
+  id: bigint;
+  companyId: bigint;
+  firstName: string;
+  lastName: string;
+  status: 'WAITING_FOR_FAMILY' | 'READY' | 'INACTIVE';
+}
+
+interface StoredInvitation {
+  id: bigint;
+  companyId: bigint;
+  role: InvitationRole;
+  passengerId: bigint | null;
+  name: string;
+  mobilePhone: string;
+  email: string | null;
+  tokenHash: string;
+  invitedBy: bigint;
+  expiresAt: Date;
+  usedAt: Date | null;
+  usedBy: bigint | null;
+  canceledAt: Date | null;
+  createdAt: Date;
 }
 
 interface StoredVehicle {
@@ -77,6 +106,8 @@ export function memoryRepositories() {
   const companies: CompanyRecord[] = [];
   const members: StoredMember[] = [];
   const familyRoles: StoredFamilyRole[] = [];
+  const passengers: StoredPassenger[] = [];
+  const invitations: StoredInvitation[] = [];
   const routes: StoredRoute[] = [];
   const vehicles: StoredVehicle[] = [];
   const trips: { companyId: bigint | null; driverId: bigint }[] = [];
@@ -131,7 +162,17 @@ export function memoryRepositories() {
    * que ya existían vuelven a sus valores (sin cambiar de identidad) y los nuevos se sacan.
    */
   async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
-    const stores: object[][] = [users, companies, members, routes, vehicles, changeLog];
+    const stores: object[][] = [
+      users,
+      companies,
+      members,
+      familyRoles,
+      passengers,
+      invitations,
+      routes,
+      vehicles,
+      changeLog,
+    ];
     const saved = stores.map((store) => ({ length: store.length, items: store.map((item) => ({ ...item })) }));
     try {
       return await work(memoryTx);
@@ -144,6 +185,30 @@ export function memoryRepositories() {
       throw error;
     }
   }
+
+  const person = (userId: bigint) => {
+    const user = find(userId)!;
+    return { id: user.id, firstName: user.firstName, lastName: user.lastName };
+  };
+  const invitationRecord = (invitation: StoredInvitation): InvitationRecord => {
+    const rest: Partial<StoredInvitation> = { ...invitation };
+    delete rest.tokenHash;
+    const passenger = passengers.find((p) => p.id === invitation.passengerId);
+    return {
+      ...(rest as Omit<StoredInvitation, 'tokenHash'>),
+      passenger: passenger ? { id: passenger.id, firstName: passenger.firstName, lastName: passenger.lastName } : null,
+      inviter: person(invitation.invitedBy),
+    };
+  };
+  const statusMatches = (invitation: StoredInvitation, status: string | undefined, now: Date) => {
+    if (!status) return true;
+    if (status === 'ACCEPTED') return invitation.usedAt !== null;
+    if (status === 'CANCELED') return invitation.usedAt === null && invitation.canceledAt !== null;
+    const open = invitation.usedAt === null && invitation.canceledAt === null;
+    return status === 'EXPIRED' ? open && invitation.expiresAt <= now : open && invitation.expiresAt > now;
+  };
+  const scopedInvitation = (scope: { companyId: bigint }, invitationId: bigint) =>
+    invitations.find((i) => i.id === invitationId && i.companyId === scope.companyId);
 
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
@@ -436,7 +501,121 @@ export function memoryRepositories() {
     parameters: { getValue: async (key) => parameters.get(key) ?? null },
 
     transactions: { run: (work) => transaction(work) },
+
+    invitations: {
+      async create(scope, data, now) {
+        const invitation: StoredInvitation = {
+          id: id(),
+          companyId: scope.companyId,
+          ...data,
+          usedAt: null,
+          usedBy: null,
+          canceledAt: null,
+          createdAt: now,
+        };
+        invitations.push(invitation);
+        return invitationRecord(invitation);
+      },
+      async list(scope, { status, invitedBy, page, pageSize }, now) {
+        const all = invitations
+          .filter(
+            (i) =>
+              i.companyId === scope.companyId &&
+              statusMatches(i, status, now) &&
+              (invitedBy === undefined || i.invitedBy === invitedBy),
+          )
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || byId(b, a));
+        return { data: all.slice((page - 1) * pageSize, page * pageSize).map(invitationRecord), total: all.length };
+      },
+      async findById(scope, invitationId) {
+        const invitation = scopedInvitation(scope, invitationId);
+        return invitation ? invitationRecord(invitation) : null;
+      },
+      async findByTokenHash(tokenHash) {
+        const invitation = invitations.find((i) => i.tokenHash === tokenHash);
+        if (!invitation) return null;
+        const company = findCompany(invitation.companyId)!;
+        return { ...invitationRecord(invitation), company: { name: company.name, status: company.status } };
+      },
+      async renew(scope, invitationId, tokenHash, expiresAt) {
+        const invitation = scopedInvitation(scope, invitationId)!;
+        Object.assign(invitation, { tokenHash, expiresAt });
+        return invitationRecord(invitation);
+      },
+      async cancel(scope, invitationId, now) {
+        const invitation = scopedInvitation(scope, invitationId)!;
+        invitation.canceledAt = now;
+        return invitationRecord(invitation);
+      },
+      async markUsed(invitationId, userId, now) {
+        const invitation = invitations.find((i) => i.id === invitationId)!;
+        if (invitation.usedAt || invitation.canceledAt || invitation.expiresAt <= now) return false;
+        Object.assign(invitation, { usedAt: now, usedBy: userId });
+        return true;
+      },
+    },
+
+    passengers: {
+      async findById(scope, passengerId) {
+        const passenger = passengers.find((p) => p.id === passengerId && p.companyId === scope.companyId);
+        return passenger
+          ? { id: passenger.id, firstName: passenger.firstName, lastName: passenger.lastName, status: passenger.status }
+          : null;
+      },
+    },
+
+    familyMembers: {
+      isActiveGuardian: async (scope, userId, passengerId) =>
+        familyRoles.some(
+          (f) =>
+            f.userId === userId &&
+            f.passengerId === passengerId &&
+            f.companyId === scope.companyId &&
+            f.role === 'GUARDIAN' &&
+            f.active,
+        ),
+      async find(scope, userId, passengerId) {
+        const link = familyRoles.find(
+          (f) => f.userId === userId && f.passengerId === passengerId && f.companyId === scope.companyId,
+        );
+        return link ? { id: link.id, type: link.role, active: link.active } : null;
+      },
+      async activate(scope, link) {
+        const passenger = passengers.find((p) => p.id === link.passengerId && p.companyId === scope.companyId);
+        if (!passenger) throw new Error('passenger not in company');
+        const existing = familyRoles.find((f) => f.userId === link.userId && f.passengerId === link.passengerId);
+        if (existing) {
+          Object.assign(existing, { role: link.type, active: true });
+          return existing.id;
+        }
+        const created: StoredFamilyRole = {
+          id: id(),
+          userId: link.userId,
+          companyId: scope.companyId,
+          passengerId: link.passengerId,
+          role: link.type,
+          active: true,
+          invitedBy: link.invitedBy,
+        };
+        familyRoles.push(created);
+        return created.id;
+      },
+    },
   };
+
+  /** Un pasajero de la empresa (E-04). */
+  function addPassenger(companyId: bigint, data: Partial<Omit<StoredPassenger, 'id' | 'companyId'>> = {}) {
+    const passenger: StoredPassenger = {
+      id: id(),
+      companyId,
+      firstName: 'Tomás',
+      lastName: 'Pérez',
+      status: 'WAITING_FOR_FAMILY',
+      ...data,
+    };
+    passengers.push(passenger);
+    return passenger;
+  }
 
   /** Crea una empresa con datos de ejemplo. */
   function createCompany(data: Partial<CompanyRecord> = {}): CompanyRecord {
@@ -475,6 +654,22 @@ export function memoryRepositories() {
       databaseUp = up;
     },
     createCompany,
+    addPassenger,
+    familyRoles,
+    invitations,
+    /** Hace a esa persona responsable o autorizado de un pasajero. */
+    addFamily(userId: bigint, passengerId: bigint, role: 'GUARDIAN' | 'AUTHORIZED' = 'GUARDIAN') {
+      const passenger = passengers.find((p) => p.id === passengerId)!;
+      familyRoles.push({
+        id: id(),
+        userId,
+        companyId: passenger.companyId,
+        passengerId,
+        role,
+        active: true,
+        invitedBy: null,
+      });
+    },
     /**
      * Le da a un usuario roles en una empresa (la crea si no existe): ADMIN y DRIVER como miembro,
      * GUARDIAN y AUTHORIZED como familia de un pasajero.
@@ -502,7 +697,16 @@ export function memoryRepositories() {
             createdAt: new Date('2026-12-01T12:00:00Z'),
           });
         } else {
-          familyRoles.push({ userId, companyId: stored.id, role, active: true });
+          const passenger = addPassenger(stored.id);
+          familyRoles.push({
+            id: id(),
+            userId,
+            companyId: stored.id,
+            passengerId: passenger.id,
+            role,
+            active: true,
+            invitedBy: null,
+          });
         }
       }
       return stored;

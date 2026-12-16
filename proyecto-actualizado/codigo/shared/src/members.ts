@@ -4,8 +4,8 @@ import { z } from 'zod';
 export const memberRoleSchema = z.enum(['ADMIN', 'DRIVER']);
 export const memberStatusSchema = z.enum(['ACTIVE', 'INACTIVE']);
 
-const pageSchema = z.coerce.number({ error: 'La página tiene que ser un número.' }).int().min(1).default(1);
-const pageSizeSchema = z.coerce
+export const pageSchema = z.coerce.number({ error: 'La página tiene que ser un número.' }).int().min(1).default(1);
+export const pageSizeSchema = z.coerce
   .number({ error: 'El tamaño de página tiene que ser un número.' })
   .int()
   .min(1)

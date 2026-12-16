@@ -34,6 +34,11 @@ export const PERMISSIONS = {
   'member.update': company('ADMIN'),
   'member.deactivate': company('ADMIN'),
   'member.driveMyself': company('ADMIN'),
+  // 6. Invitaciones (A-01, E-08, F-15, RN-03). A quién puede invitar cada rol: INVITABLE_ROLES.
+  'invitation.create': company('ADMIN', 'GUARDIAN'),
+  'invitation.list': company('ADMIN'),
+  'invitation.resend': company('ADMIN', 'GUARDIAN'),
+  'invitation.cancel': company('ADMIN'),
   // 19. Administración del sistema (P-12)
   'admin.company.enter': platform('SYSTEM_ADMIN'),
 } as const satisfies Record<string, Permission>;
@@ -46,5 +51,24 @@ export const ACTIONS = Object.keys(PERMISSIONS) as Action[];
 export function can(roles: Iterable<Role>, action: Action): boolean {
   const allowed: readonly Role[] = PERMISSIONS[action].roles;
   for (const role of roles) if (allowed.includes(role)) return true;
+  return false;
+}
+
+/** Roles a los que se puede invitar. */
+export type InvitableRole = 'ADMIN' | 'DRIVER' | 'GUARDIAN' | 'AUTHORIZED';
+
+/**
+ * Quién invita a quién (RN-03, A-01): el administrador de la empresa invita a cualquier rol,
+ * incluidos otros administradores; el responsable, solo a otro responsable o a un autorizado de su
+ * hijo; el conductor y el autorizado no invitan (F-14).
+ */
+export const INVITABLE_ROLES: Partial<Record<Role, readonly InvitableRole[]>> = {
+  ADMIN: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  GUARDIAN: ['GUARDIAN', 'AUTHORIZED'],
+};
+
+/** Si alguno de los roles puede invitar a ese rol. */
+export function canInvite(roles: Iterable<Role>, role: InvitableRole): boolean {
+  for (const mine of roles) if (INVITABLE_ROLES[mine]?.includes(role)) return true;
   return false;
 }
