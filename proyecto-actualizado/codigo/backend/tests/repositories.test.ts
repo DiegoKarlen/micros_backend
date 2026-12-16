@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '../src/generated/prisma/client';
 import { createChangeLogRepository } from '../src/repositories/change-log.repository';
 import { createCompanyRepository } from '../src/repositories/company.repository';
+import { createFamilyMemberRepository } from '../src/repositories/family-member.repository';
+import { createInvitationRepository, statusWhere } from '../src/repositories/invitation.repository';
+import { createPassengerRepository } from '../src/repositories/passenger.repository';
 import { createMemberRepository } from '../src/repositories/member.repository';
 import { createCompanyAccessRepository } from '../src/repositories/company-access.repository';
 import { createParameterRepository } from '../src/repositories/parameter.repository';
@@ -31,6 +34,8 @@ function fakePrisma() {
     company: model(),
     companyMember: model(),
     familyMember: model(),
+    invitation: model(),
+    passenger: model(),
     route: model(),
     vehicle: model(),
     trip: model(),
@@ -321,5 +326,171 @@ describe('small repositories', () => {
     const { prisma, client } = fakePrisma();
     expect(await createTransactions(client).run(async (tx) => tx)).toBe(prisma);
     expect(prisma.$transaction).toHaveBeenCalledOnce();
+  });
+});
+
+describe('invitation repository (A-01, E-08, RN-02, RN-08)', () => {
+  const inviter = { id: 1n, firstName: 'Ana', lastName: 'Pérez' };
+  const row = {
+    id: 9n,
+    companyId: 7n,
+    role: 'DRIVER',
+    passengerId: null,
+    name: 'Juan',
+    mobilePhone: '099',
+    email: null,
+    invitedBy: 1n,
+    expiresAt: now,
+    usedAt: null,
+    usedBy: null,
+    canceledAt: null,
+    createdAt: now,
+    passenger: null,
+    invitedByUser: inviter,
+  };
+  const data = {
+    role: 'DRIVER' as const,
+    passengerId: null,
+    name: 'Juan',
+    mobilePhone: '099',
+    email: null,
+    tokenHash: 'h'.repeat(64),
+    invitedBy: 1n,
+    expiresAt: now,
+  };
+
+  it('[RN-08] creates and lists only in the active company, newest first, by status', async () => {
+    const { prisma, client } = fakePrisma();
+    const invitations = createInvitationRepository(client);
+    prisma.invitation.create.mockResolvedValueOnce(row);
+    expect(await invitations.create(scope, data, now)).toMatchObject({ id: 9n, inviter });
+    expect(prisma.invitation.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { ...data, createdAt: now, companyId: 7n } }),
+    );
+
+    prisma.invitation.findMany.mockResolvedValueOnce([row]);
+    prisma.invitation.count.mockResolvedValueOnce(1);
+    expect(await invitations.list(scope, { status: 'PENDING', invitedBy: 1n, page: 2, pageSize: 10 }, now)).toEqual({
+      data: [expect.objectContaining({ id: 9n })],
+      total: 1,
+    });
+    expect(prisma.invitation.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { ...statusWhere('PENDING', now), invitedBy: 1n, companyId: 7n },
+        skip: 10,
+        take: 10,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+    );
+    await invitations.list(scope, { page: 1, pageSize: 50 }, now);
+    expect(prisma.invitation.count).toHaveBeenLastCalledWith({ where: { companyId: 7n } });
+  });
+
+  it('[E-08] each status has its condition', () => {
+    expect(statusWhere('ACCEPTED', now)).toEqual({ usedAt: { not: null } });
+    expect(statusWhere('CANCELED', now)).toEqual({ usedAt: null, canceledAt: { not: null } });
+    expect(statusWhere('EXPIRED', now)).toEqual({ usedAt: null, canceledAt: null, expiresAt: { lte: now } });
+    expect(statusWhere('PENDING', now)).toEqual({ usedAt: null, canceledAt: null, expiresAt: { gt: now } });
+  });
+
+  it('[RN-08] finds by id in the active company, and by token in any company', async () => {
+    const { prisma, client } = fakePrisma();
+    const invitations = createInvitationRepository(client);
+    expect(await invitations.findById(scope, 9n)).toBeNull();
+    expect(prisma.invitation.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 9n, companyId: 7n } }),
+    );
+    expect(await invitations.findByTokenHash('h')).toBeNull();
+    prisma.invitation.findFirst.mockResolvedValueOnce(row);
+    expect(await invitations.findById(scope, 9n)).toMatchObject({ id: 9n });
+    prisma.invitation.findUnique.mockResolvedValueOnce({ ...row, company: { name: 'Sur', status: 'ACTIVE' } });
+    expect(await invitations.findByTokenHash('h')).toMatchObject({ company: { name: 'Sur' }, inviter });
+    expect(prisma.invitation.findUnique).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { tokenHash: 'h' } }),
+    );
+  });
+
+  it('[E-08] renews and cancels only in the active company', async () => {
+    const { prisma, client } = fakePrisma();
+    const invitations = createInvitationRepository(client);
+    await expect(invitations.renew(scope, 9n, 'n', now)).rejects.toThrow('is not in company 7');
+    await expect(invitations.cancel(scope, 9n, now)).rejects.toThrow('is not in company 7');
+
+    prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+    prisma.invitation.findUniqueOrThrow.mockResolvedValue(row);
+    await invitations.renew(scope, 9n, 'n', now);
+    expect(prisma.invitation.updateMany).toHaveBeenCalledWith({
+      where: { id: 9n, companyId: 7n },
+      data: { tokenHash: 'n', expiresAt: now },
+    });
+    await invitations.cancel(scope, 9n, now);
+    expect(prisma.invitation.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 9n, companyId: 7n },
+      data: { canceledAt: now },
+    });
+  });
+
+  it('[RN-02] marks it used only if it still works, in one statement', async () => {
+    const { prisma, client } = fakePrisma();
+    const invitations = createInvitationRepository(client);
+    expect(await invitations.markUsed(9n, 5n, now)).toBe(false);
+    prisma.invitation.updateMany.mockResolvedValueOnce({ count: 1 });
+    expect(await invitations.markUsed(9n, 5n, now)).toBe(true);
+    expect(prisma.invitation.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 9n, usedAt: null, canceledAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now, usedBy: 5n },
+    });
+  });
+});
+
+describe('passenger and family member repositories (F-14, E-07, RN-08)', () => {
+  it('[RN-08] finds a passenger only in the active company', async () => {
+    const { prisma, client } = fakePrisma();
+    await createPassengerRepository(client).findById(scope, 3n);
+    expect(prisma.passenger.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 3n, companyId: 7n } }),
+    );
+  });
+
+  it('[RN-03] knows if someone is an active guardian of a passenger of the company', async () => {
+    const { prisma, client } = fakePrisma();
+    const family = createFamilyMemberRepository(client);
+    expect(await family.isActiveGuardian(scope, 5n, 3n)).toBe(false);
+    prisma.familyMember.count.mockResolvedValueOnce(1);
+    expect(await family.isActiveGuardian(scope, 5n, 3n)).toBe(true);
+    expect(prisma.familyMember.count).toHaveBeenCalledWith({
+      where: {
+        userId: 5n,
+        passengerId: 3n,
+        type: 'GUARDIAN',
+        deactivatedAt: null,
+        passenger: { deactivatedAt: null, companyId: 7n },
+      },
+    });
+  });
+
+  it('[E-07] finds the link, and creates or reactivates it for a passenger of the company', async () => {
+    const { prisma, client } = fakePrisma();
+    const family = createFamilyMemberRepository(client);
+    expect(await family.find(scope, 5n, 3n)).toBeNull();
+    prisma.familyMember.findFirst.mockResolvedValueOnce({ id: 4n, type: 'GUARDIAN', deactivatedAt: now });
+    expect(await family.find(scope, 5n, 3n)).toEqual({ id: 4n, type: 'GUARDIAN', active: false });
+    expect(prisma.familyMember.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 5n, passengerId: 3n, passenger: { companyId: 7n } } }),
+    );
+
+    prisma.familyMember.upsert.mockResolvedValueOnce({ id: 4n });
+    const link = { userId: 5n, passengerId: 3n, type: 'AUTHORIZED' as const, invitedBy: 1n };
+    expect(await family.activate(scope, link, now)).toBe(4n);
+    expect(prisma.passenger.findFirstOrThrow).toHaveBeenCalledWith({
+      where: { id: 3n, companyId: 7n },
+      select: { id: true },
+    });
+    expect(prisma.familyMember.upsert).toHaveBeenCalledWith({
+      where: { userId_passengerId: { userId: 5n, passengerId: 3n } },
+      update: { type: 'AUTHORIZED', deactivatedAt: null },
+      create: { ...link, createdAt: now },
+      select: { id: true },
+    });
   });
 });

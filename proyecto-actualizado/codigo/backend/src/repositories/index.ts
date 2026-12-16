@@ -1,11 +1,14 @@
 import type { PrismaClient } from '../generated/prisma/client';
 import { createChangeLogRepository, type ChangeLogRepository } from './change-log.repository';
 import { createCompanyRepository, type CompanyRepository } from './company.repository';
+import { createFamilyMemberRepository, type FamilyMemberRepository } from './family-member.repository';
 import { createHealthRepository, type HealthRepository } from './health.repository';
+import { createInvitationRepository, type InvitationRepository } from './invitation.repository';
 import { createLoginAttemptRepository, type LoginAttemptRepository } from './login-attempt.repository';
 import { createMemberRepository, type MemberRepository } from './member.repository';
 import { createCompanyAccessRepository, type CompanyAccessRepository } from './company-access.repository';
 import { createParameterRepository, type ParameterRepository } from './parameter.repository';
+import { createPassengerRepository, type PassengerRepository } from './passenger.repository';
 import { createPasswordResetRepository, type PasswordResetRepository } from './password-reset.repository';
 import { createSessionRepository, type SessionRepository } from './session.repository';
 import { createTransactions, type Transactions } from './transaction';
@@ -23,6 +26,9 @@ export interface Repositories {
   members: MemberRepository;
   changeLog: ChangeLogRepository;
   parameters: ParameterRepository;
+  invitations: InvitationRepository;
+  passengers: PassengerRepository;
+  familyMembers: FamilyMemberRepository;
   /** Para que un service junte varias escrituras en una transacción. */
   transactions: Transactions;
 }
@@ -39,6 +45,9 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     members: createMemberRepository(prisma),
     changeLog: createChangeLogRepository(prisma),
     parameters: createParameterRepository(prisma),
+    invitations: createInvitationRepository(prisma),
+    passengers: createPassengerRepository(prisma),
+    familyMembers: createFamilyMemberRepository(prisma),
     transactions: createTransactions(prisma),
   };
 }

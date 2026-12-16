@@ -682,16 +682,16 @@ Link de invitación de un uso, 7 días (A-01, RN-02).
 | id | BIGINT | PK, autoincremental |
 | company_id | BIGINT | → company |
 | role | ENUM | ADMIN, DRIVER, GUARDIAN, AUTHORIZED |
-| passenger_id | BIGINT | → passenger. Solo GUARDIAN y AUTHORIZED |
+| passenger_id | BIGINT | → passenger. Nulo: solo GUARDIAN y AUTHORIZED lo llevan |
 | name | VARCHAR(120) | A quién se invita |
 | mobile_phone | VARCHAR(30) |  |
 | email | VARCHAR(190) | Nulo |
 | token_hash | CHAR(64) | Único |
 | invited_by | BIGINT | → user |
 | expires_at | DATETIME |  |
-| used_at | DATETIME |  |
-| used_by | BIGINT | → user |
-| canceled_at | DATETIME |  |
+| used_at | DATETIME | Nulo hasta que se acepta |
+| used_by | BIGINT | → user. Nulo hasta que se acepta |
+| canceled_at | DATETIME | Nulo si no se canceló |
 | created_at | DATETIME | Fecha de alta |
 
 #### vehicle

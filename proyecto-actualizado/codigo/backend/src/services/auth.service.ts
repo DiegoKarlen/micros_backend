@@ -16,9 +16,11 @@ import type { CompanyAccessRepository } from '../repositories/company-access.rep
 import type { CompanyRepository } from '../repositories/company.repository';
 import type { LoginAttemptRepository } from '../repositories/login-attempt.repository';
 import type { PasswordResetRepository } from '../repositories/password-reset.repository';
+import type { Transactions } from '../repositories/transaction';
 import type { UserRepository } from '../repositories/user.repository';
 import type { UserService } from './user.service';
 import { toCompanyDto } from './company.service';
+import type { InvitationService } from './invitation.service';
 import { noCompanyAccessError } from './permission.service';
 import type { AuthContext, SessionService } from './session.service';
 
@@ -56,6 +58,8 @@ export interface AuthService {
 
 export function createAuthService(deps: {
   users: UserRepository;
+  invitations: InvitationService;
+  transactions: Transactions;
   companies: CompanyRepository;
   companyAccess: CompanyAccessRepository;
   loginAttempts: LoginAttemptRepository;
@@ -69,6 +73,8 @@ export function createAuthService(deps: {
 }): AuthService {
   const {
     users,
+    invitations,
+    transactions,
     companies,
     companyAccess,
     loginAttempts,
@@ -102,15 +108,33 @@ export function createAuthService(deps: {
 
   return {
     async register(input) {
-      const user = await users.create({
+      const { invitationToken } = input;
+      // Con invitación, primero se revisa que el link sirva: así no queda una cuenta sin vínculo.
+      if (invitationToken) await invitations.assertUsable(invitationToken);
+      const data = {
         email: input.email,
         passwordHash: await hashPassword(input.password),
         firstName: input.firstName,
         lastName: input.lastName,
         phone: input.phone,
+      };
+      const emailTaken = () =>
+        new AppError(409, 'EMAIL_TAKEN', authMessages.emailTaken, { email: authMessages.emailTaken });
+
+      if (!invitationToken) {
+        const user = await users.create(data);
+        if (!user) throw emailTaken();
+        return openSession(user);
+      }
+      // La cuenta y el vínculo se crean juntos: si la invitación falla, no queda la cuenta (F-01, A-01).
+      const created = await transactions.run(async (tx) => {
+        const user = await users.create(data, tx);
+        if (!user) throw emailTaken();
+        await invitations.redeem(user.id, invitationToken, tx);
+        return user;
       });
-      if (!user) throw new AppError(409, 'EMAIL_TAKEN', authMessages.emailTaken, { email: authMessages.emailTaken });
-      return openSession(user);
+      // Ya con la empresa de la invitación como activa (A-04).
+      return openSession((await users.findById(created.id))!);
     },
 
     async login(input, ip) {

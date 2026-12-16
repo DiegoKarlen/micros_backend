@@ -26,7 +26,7 @@ export interface UserRepository {
   /** Solo cuentas no borradas: una cuenta borrada ya no tiene email (RN-07). */
   findByEmail(email: string): Promise<UserRecord | null>;
   /** Devuelve null si el email ya tiene cuenta (RN-74). */
-  create(data: NewUser): Promise<UserRecord | null>;
+  create(data: NewUser, tx?: Tx): Promise<UserRecord | null>;
   updateProfile(id: bigint, data: Partial<Pick<UserRecord, 'firstName' | 'lastName' | 'phone'>>): Promise<UserRecord>;
   setPasswordHash(id: bigint, passwordHash: string): Promise<void>;
   /** Guarda la última empresa elegida, para la próxima sesión (A-04). */
@@ -61,9 +61,9 @@ export function createUserRepository(prisma: PrismaClient): UserRepository {
 
     findByEmail: (email) => prisma.user.findFirst({ where: { email, status: 'ACTIVE' }, select }),
 
-    async create(data) {
+    async create(data, tx) {
       try {
-        return await prisma.user.create({ data, select });
+        return await dbOf(prisma, tx).user.create({ data, select });
       } catch (error) {
         if (isUniqueViolation(error)) return null;
         throw error;

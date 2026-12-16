@@ -42,6 +42,8 @@ const envSchema = z
     MAIL_FROM: z.string().default('MICROS <no-reply@micros.local>'),
     /** Página que abre el link de recuperar contraseña; se le agrega ?token=... Por defecto, la web. */
     PASSWORD_RESET_URL: z.url().optional(),
+    /** Página que abre el link de una invitación; se le agrega ?token=... Por defecto, la web (A-16). */
+    INVITATION_URL: z.url().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
@@ -61,9 +63,10 @@ const envSchema = z
 
 type ParsedEnv = z.infer<typeof envSchema>;
 
-export type Config = Omit<ParsedEnv, 'FRONTEND_URL' | 'LOG_LEVEL' | 'PASSWORD_RESET_URL'> & {
+export type Config = Omit<ParsedEnv, 'FRONTEND_URL' | 'LOG_LEVEL' | 'PASSWORD_RESET_URL' | 'INVITATION_URL'> & {
   FRONTEND_URL: string[];
   PASSWORD_RESET_URL: string;
+  INVITATION_URL: string;
   LOG_LEVEL: NonNullable<ParsedEnv['LOG_LEVEL']>;
   isProduction: boolean;
 };
@@ -89,6 +92,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     ...env,
     FRONTEND_URL: frontendUrls,
     PASSWORD_RESET_URL: env.PASSWORD_RESET_URL ?? `${frontendUrls[0] ?? DEV_FRONTEND_URL}/reset-password`,
+    INVITATION_URL: env.INVITATION_URL ?? `${frontendUrls[0] ?? DEV_FRONTEND_URL}/invitation`,
     LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
     isProduction: env.NODE_ENV === 'production',
   };

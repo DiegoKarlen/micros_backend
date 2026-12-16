@@ -80,6 +80,13 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Registro de cambios (RN-71):** las altas, cambios y bajas de empresas y miembros escriben su fila con `ChangeLogService.record(entry, tx)`, dentro de la misma transacción que el cambio.
 - **Ninguna empresa sin administrador (RN-07, D-44):** `MemberService.update` trabaja dentro de `members.withCompanyLock` (`SELECT … FOR UPDATE` sobre la empresa): aplica el cambio y, si la deja sin administradores activos, lo deshace con `409 LAST_ADMIN`. Si el miembro deja de ser conductor activo, `members.unassignDriver` saca sus recorridos y vehículos (RN-09, D-45).
 
+## Invitaciones
+
+- **Quién invita a quién (RN-03, A-11):** `INVITABLE_ROLES` en `src/lib/permissions.ts`. El administrador invita cualquier rol; el responsable, solo a otro responsable o a un autorizado de un pasajero del que es responsable activo (si no, 404). El responsable reenvía solo las que mandó él; listar y cancelar son del administrador.
+- **Token (RN-02):** aleatorio; en `invitation.token_hash` va solo su sha256. El link (`INVITATION_URL?token=…`) y el texto para WhatsApp se devuelven solo a quien invita, al crear y al reenviar. Vence a los `invitation_valid_days` días (parámetro, 7 por defecto). Reenviar cambia el token: el link anterior deja de servir. Con email, además se manda por mail; si el mail falla, la invitación igual se crea.
+- **Estado:** no se guarda, sale de las fechas (`statusOf`): `ACCEPTED` (used_at), `CANCELED` (canceled_at), `EXPIRED` (expires_at pasado) o `PENDING`.
+- **Aceptar (F-01):** `POST /invitations/accept` con sesión, o `POST /auth/register` con `invitationToken` para quien no tiene cuenta (la cuenta y el vínculo se crean en la misma transacción). `InvitationService.redeem` marca la invitación usada con un `updateMany` condicionado (dos pedidos a la vez la usan una sola vez), suma el rol en `company_member` o el vínculo en `family_member` (o los reactiva; un responsable no pasa a autorizado), deja la empresa como activa y escribe dos filas en `change_log`. Un link usado, vencido o cancelado responde 409 con su código; uno que no existe, 404.
+
 ## Cómo crear un endpoint nuevo
 
 Con `GET /api/v1/health` de ejemplo (RNF-16):
