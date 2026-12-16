@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaClient } from '../src/generated/prisma/client';
-import { changeLogData, createChangeLogRepository } from '../src/repositories/change-log.repository';
+import { createChangeLogRepository } from '../src/repositories/change-log.repository';
 import { createCompanyRepository } from '../src/repositories/company.repository';
 import { createMemberRepository } from '../src/repositories/member.repository';
-import { createMembershipRepository } from '../src/repositories/membership.repository';
+import { createCompanyAccessRepository } from '../src/repositories/company-access.repository';
 import { createParameterRepository } from '../src/repositories/parameter.repository';
 import { createSessionRepository } from '../src/repositories/session.repository';
+import { createTransactions } from '../src/repositories/transaction';
 import { createUserRepository } from '../src/repositories/user.repository';
 
 /**
@@ -101,21 +102,62 @@ describe('member repository (RN-08, RN-07, RN-09)', () => {
     expect(prisma.trip.count).toHaveBeenCalledWith({ where: { driverId: 5n, status: 'IN_PROGRESS', companyId: 7n } });
   });
 
-  it('[RN-09] deactivating a driver locks the company, unassigns its routes and logs it', async () => {
+  it('[RN-07] runs the work in a transaction that locks the company row', async () => {
     const { prisma, client } = fakePrisma();
-    prisma.companyMember.findFirstOrThrow.mockResolvedValueOnce(memberRow());
+    const result = await createMemberRepository(client).withCompanyLock(scope, async (tx) => {
+      expect(tx).toBe(prisma);
+      return 'done';
+    });
+    expect(result).toBe('done');
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(prisma.$queryRaw).toHaveBeenCalledOnce();
+  });
+
+  it('[RN-07] counts the other active administrators with an active account', async () => {
+    const { prisma, client } = fakePrisma();
+    prisma.companyMember.count.mockResolvedValueOnce(2);
+    expect(await createMemberRepository(client).countOtherActiveAdmins(scope, 3n)).toBe(2);
+    expect(prisma.companyMember.count).toHaveBeenCalledWith({
+      where: { id: { not: 3n }, role: 'ADMIN', status: 'ACTIVE', user: { status: 'ACTIVE' }, companyId: 7n },
+    });
+  });
+
+  it('[RN-08] applies a change only to a member of the active company; a repeated role is ROLE_TAKEN', async () => {
+    const { prisma, client } = fakePrisma();
+    const members = createMemberRepository(client);
+    await expect(members.applyChanges(scope, 3n, { status: 'INACTIVE' })).rejects.toThrow('is not in company 7');
+
+    prisma.companyMember.findFirst.mockResolvedValue({ id: 3n });
     prisma.companyMember.update.mockResolvedValueOnce(memberRow({ status: 'INACTIVE', deactivatedAt: now }));
-    prisma.companyMember.count.mockResolvedValueOnce(1);
-    prisma.route.findMany.mockResolvedValueOnce([{ id: 40n }]);
-    prisma.vehicle.findMany.mockResolvedValueOnce([{ id: 50n }]);
-
-    const result = await createMemberRepository(client).update(scope, 3n, { status: 'INACTIVE' }, 1n, now);
-
-    expect(result).toMatchObject({ status: 'INACTIVE' });
-    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(await members.applyChanges(scope, 3n, { status: 'INACTIVE', deactivatedAt: now })).toMatchObject({
+      status: 'INACTIVE',
+    });
+    expect(prisma.companyMember.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 3n, companyId: 7n } }),
+    );
     expect(prisma.companyMember.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 3n }, data: { status: 'INACTIVE', deactivatedAt: now } }),
     );
+
+    prisma.companyMember.update.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
+    expect(await members.applyChanges(scope, 3n, { role: 'ADMIN' })).toBe('ROLE_TAKEN');
+    prisma.companyMember.update.mockRejectedValueOnce(new Error('connection lost'));
+    await expect(members.applyChanges(scope, 3n, { role: 'ADMIN' })).rejects.toThrow('connection lost');
+  });
+
+  it('[RN-09] unassigns the routes and vehicles of a driver only in the active company', async () => {
+    const { prisma, client } = fakePrisma();
+    prisma.route.findMany.mockResolvedValueOnce([{ id: 40n }]);
+    prisma.vehicle.findMany.mockResolvedValueOnce([{ id: 50n }]);
+
+    expect(await createMemberRepository(client).unassignDriver(scope, 5n)).toEqual({
+      routeIds: [40n],
+      vehicleIds: [50n],
+    });
+    expect(prisma.route.findMany).toHaveBeenCalledWith({
+      where: { driverId: 5n, companyId: 7n },
+      select: { id: true },
+    });
     expect(prisma.route.updateMany).toHaveBeenCalledWith({
       where: { id: { in: [40n] }, companyId: 7n },
       data: { driverId: null },
@@ -124,69 +166,24 @@ describe('member repository (RN-08, RN-07, RN-09)', () => {
       where: { id: { in: [50n] }, companyId: 7n },
       data: { regularDriverId: null },
     });
-    expect(prisma.changeLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        action: 'DEACTIVATE',
-        entity: 'company_member',
-        companyId: 7n,
-        userId: 1n,
-        after: { role: 'DRIVER', status: 'INACTIVE', unassignedRouteIds: ['40'], unassignedVehicleIds: ['50'] },
-      }),
-    });
   });
 
-  it('[RN-07] refuses a change that leaves the company without an administrator', async () => {
-    const { prisma, client } = fakePrisma();
-    prisma.companyMember.findFirstOrThrow.mockResolvedValueOnce(memberRow({ role: 'ADMIN' }));
-    prisma.companyMember.update.mockResolvedValueOnce(memberRow({ role: 'DRIVER' }));
-    prisma.companyMember.count.mockResolvedValueOnce(0);
-
-    expect(await createMemberRepository(client).update(scope, 3n, { role: 'DRIVER' }, 1n, now)).toBe('LAST_ADMIN');
-    expect(prisma.changeLog.create).not.toHaveBeenCalled();
-  });
-
-  it('a repeated role is ROLE_TAKEN; any other error goes up', async () => {
-    const { prisma, client } = fakePrisma();
-    const members = createMemberRepository(client);
-    prisma.companyMember.findFirstOrThrow.mockResolvedValue(memberRow());
-    prisma.companyMember.update.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
-    expect(await members.update(scope, 3n, { role: 'ADMIN' }, 1n, now)).toBe('ROLE_TAKEN');
-
-    prisma.companyMember.update.mockRejectedValueOnce(new Error('connection lost'));
-    await expect(members.update(scope, 3n, { role: 'ADMIN' }, 1n, now)).rejects.toThrow('connection lost');
-  });
-
-  it('reactivating clears the deactivation date and changing the role keeps the routes of a driver that stays', async () => {
-    const { prisma, client } = fakePrisma();
-    prisma.companyMember.findFirstOrThrow.mockResolvedValueOnce(memberRow({ role: 'ADMIN', status: 'INACTIVE' }));
-    prisma.companyMember.update.mockResolvedValueOnce(memberRow({ role: 'ADMIN' }));
-    prisma.companyMember.count.mockResolvedValueOnce(1);
-
-    await createMemberRepository(client).update(scope, 3n, { status: 'ACTIVE' }, 1n, now);
-    expect(prisma.companyMember.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: 'ACTIVE', deactivatedAt: null } }),
-    );
-    expect(prisma.route.updateMany).not.toHaveBeenCalled();
-    expect(prisma.changeLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'UPDATE' }) });
-  });
-
-  it('[E-02] Yo manejo creates the driver role, or reactivates it', async () => {
+  it('[E-02] activates a role: creates it, or reactivates it and says how it was', async () => {
     const { prisma, client } = fakePrisma();
     const members = createMemberRepository(client);
     prisma.companyMember.upsert.mockResolvedValue(memberRow());
 
-    await members.addDriverRole(scope, 5n, 5n, now);
+    expect(await members.activateRole(scope, 5n, 'DRIVER', now)).toMatchObject({ previousStatus: null });
     expect(prisma.companyMember.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { userId_companyId_role: { userId: 5n, companyId: 7n, role: 'DRIVER' } },
+        update: { status: 'ACTIVE', deactivatedAt: null },
         create: { userId: 5n, role: 'DRIVER', createdAt: now, companyId: 7n },
       }),
     );
-    expect(prisma.changeLog.create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ action: 'CREATE' }) });
 
     prisma.companyMember.findUnique.mockResolvedValueOnce({ status: 'INACTIVE' });
-    await members.addDriverRole(scope, 5n, 5n, now);
-    expect(prisma.changeLog.create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ action: 'UPDATE' }) });
+    expect(await members.activateRole(scope, 5n, 'DRIVER', now)).toMatchObject({ previousStatus: 'INACTIVE' });
   });
 });
 
@@ -206,7 +203,7 @@ describe('company repository (RN-01, E-01)', () => {
     createdAt: now,
   };
 
-  it('[RN-01] registers the company, its first administrator and the active company in one transaction', async () => {
+  it('[RN-01] creates the company with its trial end as a date', async () => {
     const { prisma, client } = fakePrisma();
     prisma.company.create.mockResolvedValueOnce(companyRow);
     const data = {
@@ -221,20 +218,17 @@ describe('company repository (RN-01, E-01)', () => {
       billingDay: 16,
     };
 
-    const company = await createCompanyRepository(client).register(data, 5n, now);
+    const company = await createCompanyRepository(client).create(data, now);
 
     expect(company).toMatchObject({ id: 7n, trialEndsOn: '2027-01-15' });
     expect(prisma.company.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ trialEndsOn: new Date('2027-01-15T00:00:00Z') }) }),
+      expect.objectContaining({
+        data: { ...data, trialEndsOn: new Date('2027-01-15T00:00:00Z'), createdAt: now },
+      }),
     );
-    expect(prisma.companyMember.create).toHaveBeenCalledWith({
-      data: { userId: 5n, companyId: 7n, role: 'ADMIN', createdAt: now },
-    });
-    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 5n }, data: { activeCompanyId: 7n } });
-    expect(prisma.changeLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'CREATE' }) });
   });
 
-  it('[E-01] reads and changes the active company, logging the before and after', async () => {
+  it('[E-01] [RN-08] reads and changes only the active company', async () => {
     const { prisma, client } = fakePrisma();
     const companies = createCompanyRepository(client);
     expect(await companies.findById(9n)).toBeNull();
@@ -244,18 +238,16 @@ describe('company repository (RN-01, E-01)', () => {
     prisma.company.findUnique.mockResolvedValueOnce(companyRow);
     expect(await companies.findById(7n)).toMatchObject({ trialEndsOn: '2027-01-15' });
 
-    prisma.company.findUniqueOrThrow.mockResolvedValueOnce(companyRow);
     prisma.company.update.mockResolvedValueOnce({ ...companyRow, name: 'Sur SA' });
-    const updated = await companies.updateCurrent(scope, { name: 'Sur SA' }, 5n, now);
+    const updated = await companies.updateCurrent(scope, { name: 'Sur SA' });
     expect(updated.name).toBe('Sur SA');
-    expect(prisma.company.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 7n } }));
-    expect(prisma.changeLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ action: 'UPDATE', before: { name: 'Sur' }, after: { name: 'Sur SA' } }),
-    });
+    expect(prisma.company.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 7n }, data: { name: 'Sur SA' } }),
+    );
   });
 });
 
-describe('membership repository (A-04, RN-05)', () => {
+describe('company access repository (A-04, RN-05)', () => {
   it('[A-04] the companies with a current link: roles and families, without repeats, in order', async () => {
     const { prisma, client } = fakePrisma();
     prisma.companyMember.findMany.mockResolvedValueOnce([{ companyId: 9n }, { companyId: 2n }]);
@@ -264,7 +256,7 @@ describe('membership repository (A-04, RN-05)', () => {
       { passenger: { companyId: 4n } },
     ]);
 
-    expect(await createMembershipRepository(client).accessibleCompanyIds(5n)).toEqual([2n, 4n, 9n]);
+    expect(await createCompanyAccessRepository(client).accessibleCompanyIds(5n)).toEqual([2n, 4n, 9n]);
     expect(prisma.companyMember.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { userId: 5n, status: 'ACTIVE', company: { status: { in: ['TRIAL', 'ACTIVE'] } } },
@@ -274,13 +266,13 @@ describe('membership repository (A-04, RN-05)', () => {
 
   it('[A-02] the roles in one company, with the status of the company', async () => {
     const { prisma, client } = fakePrisma();
-    const memberships = createMembershipRepository(client);
-    expect(await memberships.accessIn(5n, 7n)).toBeNull();
+    const companyAccess = createCompanyAccessRepository(client);
+    expect(await companyAccess.accessIn(5n, 7n)).toBeNull();
 
     prisma.company.findUnique.mockResolvedValueOnce({ status: 'SUSPENDED' });
     prisma.companyMember.findMany.mockResolvedValueOnce([{ role: 'ADMIN' }, { role: 'DRIVER' }]);
     prisma.familyMember.findMany.mockResolvedValueOnce([{ type: 'GUARDIAN' }, { type: 'GUARDIAN' }]);
-    expect(await memberships.accessIn(5n, 7n)).toEqual({
+    expect(await companyAccess.accessIn(5n, 7n)).toEqual({
       companyStatus: 'SUSPENDED',
       roles: ['ADMIN', 'DRIVER', 'GUARDIAN'],
     });
@@ -297,9 +289,13 @@ describe('small repositories', () => {
     expect(prisma.changeLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ after: { ids: ['1'] }, before: undefined, createdAt: now }),
     });
-    expect(
-      changeLogData({ companyId: null, userId: 5n, entity: 'x', entityId: 1n, action: 'UPDATE' }, now),
-    ).toMatchObject({ before: undefined, after: undefined });
+    await createChangeLogRepository(client).record(
+      { companyId: null, userId: 5n, entity: 'x', entityId: 1n, action: 'UPDATE' },
+      now,
+    );
+    expect(prisma.changeLog.create).toHaveBeenLastCalledWith({
+      data: expect.objectContaining({ before: undefined, after: undefined }),
+    });
   });
 
   it('[P-09] reads a parameter, or null if it is not loaded', async () => {
@@ -319,5 +315,11 @@ describe('small repositories', () => {
       where: { userId: 5n, tokenFamily: 'family', revokedAt: null },
       data: { revokedAt: now },
     });
+  });
+
+  it('runs a unit of work in one transaction, with its client', async () => {
+    const { prisma, client } = fakePrisma();
+    expect(await createTransactions(client).run(async (tx) => tx)).toBe(prisma);
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
   });
 });

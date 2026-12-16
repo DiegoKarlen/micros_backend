@@ -2,7 +2,6 @@ import type { Request, Response } from 'express';
 import {
   companySchema,
   companySessionResponseSchema,
-  idSchema,
   registerCompanyRequestSchema,
   updateCompanyRequestSchema,
 } from '@micros/shared';
@@ -24,13 +23,6 @@ export function createCompanyController(companies: CompanyService) {
     async updateCurrent(req: Request, res: Response) {
       const company = await companies.updateCurrent(getAccess(res), updateCompanyRequestSchema.parse(req.body));
       res.json(companySchema.parse(company));
-    },
-
-    /** POST /admin/companies/:id/enter (P-12). */
-    async enter(req: Request, res: Response) {
-      const companyId = BigInt(idSchema.parse(req.params.id));
-      const session = await companies.enterAsSystemAdmin(getAccess(res), companyId);
-      res.json(companySessionResponseSchema.parse(session));
     },
   };
 }

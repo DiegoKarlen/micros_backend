@@ -29,18 +29,24 @@ tests/integration/   tests contra MySQL real
 
 Un pedido entra por la ruta y baja siempre en este orden: **route → controller → service → repository**.
 
-| Capa       | Hace                                                                                              | No hace                   |
-| ---------- | ------------------------------------------------------------------------------------------------- | ------------------------- |
-| route      | Asocia método y ruta con un controller. Suma middlewares (por ejemplo el rate limiting estricto). | Lógica                    |
-| controller | Valida la entrada con el esquema Zod de `@micros/shared`, llama al service y arma la respuesta.   | Reglas de negocio ni base |
-| service    | Reglas de negocio y permisos. Tira `AppError` con un mensaje para el usuario.                     | Importar Prisma           |
-| repository | Consulta la base con Prisma, siempre filtrando por la empresa activa (`companyWhere`, RN-08).     | Reglas de negocio         |
+| Capa       | Hace                                                                                              | No hace                                      |
+| ---------- | ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| route      | Asocia método y ruta con un controller. Suma middlewares (por ejemplo el rate limiting estricto). | Lógica                                       |
+| controller | Valida la entrada con el esquema Zod de `@micros/shared`, llama al service y arma la respuesta.   | Reglas de negocio ni base                    |
+| service    | Reglas de negocio y permisos. Tira `AppError` con un mensaje para el usuario.                     | Importar Prisma                              |
+| repository | Consulta la base con Prisma, siempre filtrando por la empresa activa (`companyWhere`, RN-08).     | Reglas de negocio, ni el registro de cambios |
+
+**Transacciones:** cuando una regla y sus escrituras tienen que ir juntas, el service abre la transacción y le pasa el `Tx` (opaco, de `repositories/transaction.ts`) a cada repository que usa: `repositories.transactions.run(async (tx) => …)`, o `members.withCompanyLock(scope, async (tx) => …)` cuando además hay que bloquear la fila de la empresa. Si el service tira un `AppError` adentro, no queda nada escrito. Los métodos de repository que pueden ir en una transacción reciben `tx?` como último parámetro.
+
+**Servicios transversales** (doc 8): `ChangeLogService` guarda el registro de cambios (RN-71) y `ParameterService` lee los parámetros (P-09) con una caché de un minuto (`invalidate()` para cuando se cambie uno). Los services los usan; los repositories no escriben el registro de cambios.
 
 Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `createXController(service)`), así se testea con dobles sin base. `repositories/index.ts` y `services/index.ts` arman todas; `index.ts` les pasa el cliente único de Prisma.
 
 ## Reglas
 
 - **Un recurso, un controller, una ruta base** (doc 8), bajo `/api/v1`. No hay rutas por rol (`/driver/...`, `/parent/...`): el service decide qué ve cada rol.
+- **Cada controller es uno del mapa de módulos del doc 8**, con su nombre en kebab-case: `AdminCompanyController` → `admin-company.controller.ts`. La lista está en `doc8-controllers.json`, y `tests/architecture.test.ts` la compara con el doc 8 y con los archivos de `src/controllers/`. Un endpoint va en el controller de su módulo, aunque use el service de otro (por ejemplo, `POST /admin/companies/:id/enter` está en `AdminCompanyController` y usa `CompanyService`).
+- **Qué importa cada capa** (lo revisa `tests/architecture.test.ts`): un controller importa solo services, esquemas de `@micros/shared`, los tipos de Express y `getAuth`/`getAccess` de `middleware/`; un repository nunca importa un service.
 - **Archivos por capa:** `<resource>.routes.ts`, `<resource>.controller.ts`, `<resource>.service.ts`, `<resource>.repository.ts`.
 - **Prisma solo en `repositories/`** (y en `db/`, que arma el cliente). ESLint (`no-restricted-imports`) falla si un controller, service, middleware o lib importa el cliente; `tests/architecture.test.ts` lo comprueba.
 - **Cada repository recibe la empresa activa** (`CompanyScope`) y la usa en cada consulta con `companyWhere(scope, where)` y en cada alta con `companyData(scope, data)`. Las tablas que llegan a la empresa por su tabla madre filtran por la relación (`{ route: companyWhere(scope) }`). Un id de otra empresa responde 404 (RN-08).
@@ -66,13 +72,13 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 ## Empresa activa y permisos
 
-- **Empresa activa (A-04):** viaja en el token (`cid`). Al abrir o renovar la sesión, `permissions.resolveActiveCompany` deja la última elegida (`user.active_company_id`) si sigue vigente; si no, la única que tenga; con varias, ninguna hasta que elija con `POST /auth/active-company`, que da tokens nuevos en la misma sesión. Vigente = un rol activo o un pasajero activo como familia, en una empresa en prueba o activa (RN-05).
+- **Empresa activa (A-04):** viaja en el token (`cid`). Al abrir o renovar la sesión, `permissions.resolveActiveCompany` deja la última elegida (`user.active_company_id`) si sigue vigente; si no, la única que tenga; con varias, ninguna hasta que elija con `POST /auth/active-company` (`AuthService.selectActiveCompany`), que da tokens nuevos en la misma sesión. Vigente = un rol activo o un pasajero activo como familia, en una empresa en prueba o activa (RN-05).
 - **Matriz de permisos (A-11):** un solo archivo, `src/lib/permissions.ts`. Cada acción dice su alcance (`company` o `platform`) y qué roles la pueden hacer. La ruta la declara con `authorize(services.permissions, 'member.update')` (`src/middleware/authorize.ts`), que deja el `Access` en `res.locals`; el controller lo toma con `getAccess(res)` y se lo pasa al service. El service saca la empresa con `companyScopeOf(access)`, nunca del cliente.
 - **Respuestas:** sin empresa activa, `409 COMPANY_REQUIRED`; sin vínculo con la empresa del token, `404 NOT_FOUND` (RN-08, nunca 403); con vínculo pero con la empresa suspendida o de baja, `404 COMPANY_UNAVAILABLE`, para que la app diga que no está disponible; con vínculo pero sin el rol, `403 FORBIDDEN`. Los roles se revisan en cada pedido: quitar un rol corta el acceso enseguida.
 - **Administrador del sistema (P-12):** entra a cualquier empresa, en cualquier estado, con `POST /admin/companies/:id/enter`, y ahí cuenta como su administrador (`access.asSystemAdmin`). Cada entrada queda en `change_log` con la acción `ENTER`. Lo que hace se reconoce porque el usuario es administrador del sistema, sin un campo aparte (D-45).
 - **Acción nueva:** se suma a `PERMISSIONS` y a la tabla de `tests/permissions.test.ts`, que prueba todos los roles contra cada endpoint y compara con la columna «Quién» del doc 8.
-- **Registro de cambios (RN-71):** las altas, cambios y bajas de empresas y miembros escriben su fila en `change_log` dentro de la misma transacción (`changeLogData`).
-- **Ninguna empresa sin administrador (RN-07, D-44):** `members.update` bloquea la fila de la empresa (`SELECT … FOR UPDATE`) y no aplica un cambio que la deje sin administradores activos (`409 LAST_ADMIN`).
+- **Registro de cambios (RN-71):** las altas, cambios y bajas de empresas y miembros escriben su fila con `ChangeLogService.record(entry, tx)`, dentro de la misma transacción que el cambio.
+- **Ninguna empresa sin administrador (RN-07, D-44):** `MemberService.update` trabaja dentro de `members.withCompanyLock` (`SELECT … FOR UPDATE` sobre la empresa): aplica el cambio y, si la deja sin administradores activos, lo deshace con `409 LAST_ADMIN`. Si el miembro deja de ser conductor activo, `members.unassignDriver` saca sus recorridos y vehículos (RN-09, D-45).
 
 ## Cómo crear un endpoint nuevo
 

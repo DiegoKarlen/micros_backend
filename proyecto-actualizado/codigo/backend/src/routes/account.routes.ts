@@ -12,7 +12,7 @@ import type { Services } from '../services';
 
 /** /me (doc 8, módulo 2). Todas sus rutas necesitan sesión. */
 export function createAccountRouter(services: Services): Router {
-  const controller = createAccountController(services.accounts);
+  const controller = createAccountController(services.users);
   const router = Router();
   router.use(requireAuth(services.sessions));
   router.get('/', controller.get);

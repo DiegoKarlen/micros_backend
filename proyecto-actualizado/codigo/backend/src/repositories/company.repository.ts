@@ -1,8 +1,8 @@
 import type { CompanyStatus } from '@micros/shared';
 import type { PrismaClient } from '../generated/prisma/client';
 import { fromDbDate, toDbDate } from '../lib/dates';
-import { changeLogData } from './change-log.repository';
 import { assertCompanyScope, type CompanyScope } from './company-scope';
+import { dbOf, type Tx } from './transaction';
 
 export interface CompanyRecord {
   id: bigint;
@@ -37,17 +37,14 @@ export type CompanyChanges = Partial<
 >;
 
 export interface CompanyRepository {
-  /**
-   * En una transacción: crea la empresa, deja a quien la registra como su primer administrador
-   * y con ella como empresa activa, y registra el alta (RN-01, RN-71).
-   */
-  register(data: NewCompany, adminUserId: bigint, now: Date): Promise<CompanyRecord>;
+  /** Crea la empresa (P-01). */
+  create(data: NewCompany, now: Date, tx?: Tx): Promise<CompanyRecord>;
   /** Cualquier empresa, por id. Solo para lo que no depende de la empresa activa (P-12). */
   findById(id: bigint): Promise<CompanyRecord | null>;
   /** La empresa activa (RN-08). */
-  findCurrent(scope: CompanyScope): Promise<CompanyRecord | null>;
-  /** Cambia sus datos y registra el antes y el después (E-01, RN-71). */
-  updateCurrent(scope: CompanyScope, changes: CompanyChanges, actorId: bigint, now: Date): Promise<CompanyRecord>;
+  findCurrent(scope: CompanyScope, tx?: Tx): Promise<CompanyRecord | null>;
+  /** Cambia los datos de la empresa activa (E-01). */
+  updateCurrent(scope: CompanyScope, changes: CompanyChanges, tx?: Tx): Promise<CompanyRecord>;
 }
 
 const select = {
@@ -74,32 +71,12 @@ const toRecord = (row: Row): CompanyRecord => ({
 
 export function createCompanyRepository(prisma: PrismaClient): CompanyRepository {
   return {
-    async register(data, adminUserId, now) {
-      const company = await prisma.$transaction(async (tx) => {
-        const created = await tx.company.create({
-          data: { ...data, trialEndsOn: toDbDate(data.trialEndsOn), createdAt: now },
-          select,
-        });
-        await tx.companyMember.create({
-          data: { userId: adminUserId, companyId: created.id, role: 'ADMIN', createdAt: now },
-        });
-        await tx.user.update({ where: { id: adminUserId }, data: { activeCompanyId: created.id } });
-        await tx.changeLog.create({
-          data: changeLogData(
-            {
-              companyId: created.id,
-              userId: adminUserId,
-              entity: 'company',
-              entityId: created.id,
-              action: 'CREATE',
-              after: data as unknown as Record<string, unknown>,
-            },
-            now,
-          ),
-        });
-        return created;
+    async create(data, now, tx) {
+      const row = await dbOf(prisma, tx).company.create({
+        data: { ...data, trialEndsOn: toDbDate(data.trialEndsOn), createdAt: now },
+        select,
       });
-      return toRecord(company);
+      return toRecord(row);
     },
 
     async findById(id) {
@@ -107,34 +84,15 @@ export function createCompanyRepository(prisma: PrismaClient): CompanyRepository
       return row ? toRecord(row) : null;
     },
 
-    async findCurrent(scope) {
+    async findCurrent(scope, tx) {
       assertCompanyScope(scope);
-      const row = await prisma.company.findUnique({ where: { id: scope.companyId }, select });
+      const row = await dbOf(prisma, tx).company.findUnique({ where: { id: scope.companyId }, select });
       return row ? toRecord(row) : null;
     },
 
-    async updateCurrent(scope, changes, actorId, now) {
+    async updateCurrent(scope, changes, tx) {
       assertCompanyScope(scope);
-      const row = await prisma.$transaction(async (tx) => {
-        const before = await tx.company.findUniqueOrThrow({ where: { id: scope.companyId }, select });
-        const after = await tx.company.update({ where: { id: scope.companyId }, data: changes, select });
-        const keys = Object.keys(changes) as (keyof CompanyChanges)[];
-        await tx.changeLog.create({
-          data: changeLogData(
-            {
-              companyId: scope.companyId,
-              userId: actorId,
-              entity: 'company',
-              entityId: scope.companyId,
-              action: 'UPDATE',
-              before: Object.fromEntries(keys.map((key) => [key, before[key]])),
-              after: Object.fromEntries(keys.map((key) => [key, after[key]])),
-            },
-            now,
-          ),
-        });
-        return after;
-      });
+      const row = await dbOf(prisma, tx).company.update({ where: { id: scope.companyId }, data: changes, select });
       return toRecord(row);
     },
   };

@@ -1,0 +1,31 @@
+{
+  "description": "Controladores del mapa de módulos del doc 8 (Diseño de la API). Cada archivo de src/controllers tiene que ser uno de estos, con el nombre en kebab-case: AdminCompanyController → admin-company.controller.ts. tests/architecture.test.ts compara esta lista con el doc 8: si el doc cambia, se cambia acá también.",
+  "controllers": [
+    "AuthController",
+    "AccountController",
+    "TermsController",
+    "CompanyController",
+    "MemberController",
+    "InvitationController",
+    "VehicleController",
+    "DestinationController",
+    "PassengerController",
+    "FamilyController",
+    "AddressController",
+    "RouteController",
+    "TripController",
+    "TrackingController",
+    "NotificationController",
+    "MessageController",
+    "QuickMessageController",
+    "FeeController",
+    "MembershipController",
+    "ChangeLogController",
+    "AdminCompanyController",
+    "AdminMembershipController",
+    "AdminSystemController"
+  ],
+  "outsideModuleMap": {
+    "HealthController": "Salud (doc 8): GET /health, para el monitoreo (RNF-16). No es un módulo del mapa."
+  }
+}

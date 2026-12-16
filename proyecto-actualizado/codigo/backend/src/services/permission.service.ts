@@ -1,6 +1,6 @@
 import { AppError } from '../lib/errors';
 import { can, PERMISSIONS, type Action, type Role } from '../lib/permissions';
-import { OPEN_COMPANY_STATUSES, type MembershipRepository } from '../repositories/membership.repository';
+import { OPEN_COMPANY_STATUSES, type CompanyAccessRepository } from '../repositories/company-access.repository';
 import type { UserRecord, UserRepository } from '../repositories/user.repository';
 import type { AuthContext } from './session.service';
 
@@ -39,16 +39,16 @@ const invalidSession = () => new AppError(401, 'SESSION_INVALID', 'Tu sesión ya
 
 export function createPermissionService(deps: {
   users: UserRepository;
-  memberships: MembershipRepository;
+  companyAccess: CompanyAccessRepository;
 }): PermissionService {
-  const { users, memberships } = deps;
+  const { users, companyAccess } = deps;
 
   /** Roles en una empresa, o por qué no puede trabajar en ella. */
   async function companyRoles(
     user: Pick<UserRecord, 'id' | 'isSystemAdmin'>,
     companyId: bigint,
   ): Promise<{ roles: Set<Role>; asSystemAdmin: boolean } | NoCompanyAccess> {
-    const access = await memberships.accessIn(user.id, companyId);
+    const access = await companyAccess.accessIn(user.id, companyId);
     if (!access) return 'NO_LINK';
     // Una empresa suspendida o de baja no deja entrar a sus usuarios (RN-05).
     const open = OPEN_COMPANY_STATUSES.includes(access.companyStatus);
@@ -88,7 +88,7 @@ export function createPermissionService(deps: {
       if (user.activeCompanyId !== null && typeof (await companyRoles(user, user.activeCompanyId)) !== 'string') {
         return user.activeCompanyId;
       }
-      const ids = await memberships.accessibleCompanyIds(user.id);
+      const ids = await companyAccess.accessibleCompanyIds(user.id);
       const chosen = ids.length === 1 ? ids[0]! : null;
       if (chosen !== user.activeCompanyId) await users.setActiveCompany(user.id, chosen);
       return chosen;

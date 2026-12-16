@@ -4,11 +4,13 @@ import type { Logger } from '../lib/logger';
 import type { Mailer } from '../lib/mailer';
 import { createAccessTokens } from '../lib/tokens';
 import type { Repositories } from '../repositories';
-import { createAccountService, type AccountService } from './account.service';
+import { createUserService, type UserService } from './user.service';
 import { createAuthService, type AuthService } from './auth.service';
+import { createChangeLogService, type ChangeLogService } from './change-log.service';
 import { createCompanyService, type CompanyService } from './company.service';
 import { createHealthService, type HealthService } from './health.service';
 import { createMemberService, type MemberService } from './member.service';
+import { createParameterService, type ParameterService } from './parameter.service';
 import { createPermissionService, type PermissionService } from './permission.service';
 import { createSessionService, type SessionService } from './session.service';
 
@@ -16,11 +18,13 @@ import { createSessionService, type SessionService } from './session.service';
 export interface Services {
   health: HealthService;
   sessions: SessionService;
-  accounts: AccountService;
+  users: UserService;
   auth: AuthService;
   permissions: PermissionService;
   companies: CompanyService;
   members: MemberService;
+  changeLog: ChangeLogService;
+  parameters: ParameterService;
 }
 
 export interface ServiceDeps {
@@ -31,8 +35,10 @@ export interface ServiceDeps {
 }
 
 export function createServices(repositories: Repositories, deps: ServiceDeps): Services {
-  const { users, memberships, loginAttempts, passwordResets } = repositories;
-  const permissions = createPermissionService({ users, memberships });
+  const { users, companyAccess, loginAttempts, passwordResets } = repositories;
+  const permissions = createPermissionService({ users, companyAccess });
+  const changeLog = createChangeLogService({ changeLog: repositories.changeLog, clock: deps.clock });
+  const parameters = createParameterService({ parameters: repositories.parameters, clock: deps.clock });
   const sessions = createSessionService({
     sessions: repositories.sessions,
     users,
@@ -40,13 +46,15 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     clock: deps.clock,
     activeCompany: permissions.resolveActiveCompany,
   });
-  const accounts = createAccountService({ users, memberships, sessions: repositories.sessions, clock: deps.clock });
+  const userService = createUserService({ users, companyAccess, sessions: repositories.sessions, clock: deps.clock });
   const auth = createAuthService({
     users,
+    companies: repositories.companies,
+    companyAccess,
     loginAttempts,
     passwordResets,
     sessions,
-    accounts,
+    userService,
     mailer: deps.mailer,
     logger: deps.logger,
     clock: deps.clock,
@@ -54,22 +62,25 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
   });
   const companies = createCompanyService({
     companies: repositories.companies,
-    memberships,
+    members: repositories.members,
     users,
-    parameters: repositories.parameters,
-    changeLog: repositories.changeLog,
+    transactions: repositories.transactions,
+    parameters,
+    changeLog,
     sessions,
-    accounts,
+    userService,
     clock: deps.clock,
   });
-  const members = createMemberService({ members: repositories.members, clock: deps.clock });
+  const members = createMemberService({ members: repositories.members, changeLog, clock: deps.clock });
   return {
     health: createHealthService(repositories.health),
     sessions,
-    accounts,
+    users: userService,
     auth,
     permissions,
     companies,
     members,
+    changeLog,
+    parameters,
   };
 }

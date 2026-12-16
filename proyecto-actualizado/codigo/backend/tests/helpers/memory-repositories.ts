@@ -3,9 +3,10 @@ import type { Repositories } from '../../src/repositories';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
 import type { CompanyRecord } from '../../src/repositories/company.repository';
 import type { MemberRecord } from '../../src/repositories/member.repository';
-import { OPEN_COMPANY_STATUSES } from '../../src/repositories/membership.repository';
+import { OPEN_COMPANY_STATUSES } from '../../src/repositories/company-access.repository';
 import type { PasswordResetRecord } from '../../src/repositories/password-reset.repository';
 import type { SessionRecord } from '../../src/repositories/session.repository';
+import type { Tx } from '../../src/repositories/transaction';
 import type { UserRecord } from '../../src/repositories/user.repository';
 
 interface StoredSession extends SessionRecord {
@@ -55,6 +56,9 @@ interface StoredRoute {
   status: 'DRAFT' | 'ACTIVE' | 'INACTIVE';
   driverId: bigint | null;
 }
+
+/** En memoria no hay cliente de transacción: cualquier valor sirve. */
+const memoryTx = {} as Tx;
 
 const byId = (a: { id: bigint }, b: { id: bigint }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -116,14 +120,30 @@ export function memoryRepositories() {
     ]),
   ];
 
-  const isActiveDriver = (member: { role: MemberRole; status: MemberStatus }) =>
-    member.role === 'DRIVER' && member.status === 'ACTIVE';
-
   const activeAdmins = (companyId: bigint) =>
     members.filter(
       (m) =>
         m.companyId === companyId && m.role === 'ADMIN' && m.status === 'ACTIVE' && find(m.userId)?.status === 'ACTIVE',
     );
+
+  /**
+   * Como una transacción de la base: si `work` tira un error, lo escrito se deshace. Los objetos
+   * que ya existían vuelven a sus valores (sin cambiar de identidad) y los nuevos se sacan.
+   */
+  async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+    const stores: object[][] = [users, companies, members, routes, vehicles, changeLog];
+    const saved = stores.map((store) => ({ length: store.length, items: store.map((item) => ({ ...item })) }));
+    try {
+      return await work(memoryTx);
+    } catch (error) {
+      stores.forEach((store, index) => {
+        const { length, items } = saved[index]!;
+        store.splice(length);
+        store.forEach((item, position) => Object.assign(item, items[position]));
+      });
+      throw error;
+    }
+  }
 
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
@@ -180,7 +200,7 @@ export function memoryRepositories() {
       },
     },
 
-    memberships: {
+    companyAccess: {
       async listCompanies(userId) {
         return companies
           .map((company) => ({
@@ -315,28 +335,9 @@ export function memoryRepositories() {
     },
 
     companies: {
-      async register(data, adminUserId, now) {
+      async create(data, now) {
         const company: CompanyRecord = { id: id(), ...data, taxId: null, createdAt: now };
         companies.push(company);
-        members.push({
-          id: id(),
-          userId: adminUserId,
-          companyId: company.id,
-          role: 'ADMIN',
-          status: 'ACTIVE',
-          deactivatedAt: null,
-          createdAt: now,
-        });
-        find(adminUserId)!.activeCompanyId = company.id;
-        changeLog.push({
-          companyId: company.id,
-          userId: adminUserId,
-          entity: 'company',
-          entityId: company.id,
-          action: 'CREATE',
-          after: { ...data },
-          createdAt: now,
-        });
         return { ...company };
       },
       async findById(companyId) {
@@ -347,21 +348,9 @@ export function memoryRepositories() {
         const company = findCompany(scope.companyId);
         return company ? { ...company } : null;
       },
-      async updateCurrent(scope, changes, actorId, now) {
+      async updateCurrent(scope, changes) {
         const company = findCompany(scope.companyId)!;
-        const keys = Object.keys(changes) as (keyof typeof changes)[];
-        const before = Object.fromEntries(keys.map((key) => [key, company[key]]));
         Object.assign(company, changes);
-        changeLog.push({
-          companyId: scope.companyId,
-          userId: actorId,
-          entity: 'company',
-          entityId: scope.companyId,
-          action: 'UPDATE',
-          before,
-          after: { ...changes },
-          createdAt: now,
-        });
         return { ...company };
       },
     },
@@ -388,81 +377,53 @@ export function memoryRepositories() {
       },
       hasTripInProgress: async (scope, userId) =>
         trips.some((trip) => trip.companyId === scope.companyId && trip.driverId === userId),
-      async update(scope, memberId, changes, actorId, now) {
+      withCompanyLock: (_scope, work) => transaction(work),
+      countOtherActiveAdmins: async (scope, exceptId) =>
+        activeAdmins(scope.companyId).filter((m) => m.id !== exceptId).length,
+      async applyChanges(scope, memberId, changes) {
         const member = members.find((m) => m.id === memberId && m.companyId === scope.companyId)!;
-        const before = { role: member.role, status: member.status };
-        const after = { role: changes.role ?? member.role, status: changes.status ?? member.status };
+        const role = changes.role ?? member.role;
         const taken = members.some(
-          (m) => m !== member && m.userId === member.userId && m.companyId === scope.companyId && m.role === after.role,
+          (m) => m !== member && m.userId === member.userId && m.companyId === scope.companyId && m.role === role,
         );
         if (taken) return 'ROLE_TAKEN';
-        const snapshot = { ...member };
-        Object.assign(member, after);
-        if (after.status === 'INACTIVE' && before.status === 'ACTIVE') member.deactivatedAt = now;
-        if (after.status === 'ACTIVE') member.deactivatedAt = null;
-        if (activeAdmins(scope.companyId).length === 0) {
-          Object.assign(member, snapshot);
-          return 'LAST_ADMIN';
-        }
-        const unassignedRouteIds: bigint[] = [];
-        const unassignedVehicleIds: bigint[] = [];
-        if (isActiveDriver(before) && !isActiveDriver(after)) {
-          for (const route of routes) {
-            if (route.companyId === scope.companyId && route.driverId === member.userId) {
-              route.driverId = null;
-              unassignedRouteIds.push(route.id);
-            }
-          }
-          for (const vehicle of vehicles) {
-            if (vehicle.companyId === scope.companyId && vehicle.regularDriverId === member.userId) {
-              vehicle.regularDriverId = null;
-              unassignedVehicleIds.push(vehicle.id);
-            }
-          }
-        }
-        changeLog.push({
-          companyId: scope.companyId,
-          userId: actorId,
-          entity: 'company_member',
-          entityId: memberId,
-          action: after.status === 'INACTIVE' && before.status === 'ACTIVE' ? 'DEACTIVATE' : 'UPDATE',
-          before,
-          after: {
-            ...after,
-            ...(unassignedRouteIds.length > 0 && { unassignedRouteIds }),
-            ...(unassignedVehicleIds.length > 0 && { unassignedVehicleIds }),
-          },
-          createdAt: now,
-        });
+        Object.assign(member, changes);
         return memberRecord(member);
       },
-      async addDriverRole(scope, userId, actorId, now) {
-        let member = members.find((m) => m.userId === userId && m.companyId === scope.companyId && m.role === 'DRIVER');
-        const before = member ? { role: member.role, status: member.status } : null;
+      async unassignDriver(scope, userId) {
+        const routeIds: bigint[] = [];
+        const vehicleIds: bigint[] = [];
+        for (const route of routes) {
+          if (route.companyId === scope.companyId && route.driverId === userId) {
+            route.driverId = null;
+            routeIds.push(route.id);
+          }
+        }
+        for (const vehicle of vehicles) {
+          if (vehicle.companyId === scope.companyId && vehicle.regularDriverId === userId) {
+            vehicle.regularDriverId = null;
+            vehicleIds.push(vehicle.id);
+          }
+        }
+        return { routeIds, vehicleIds };
+      },
+      async activateRole(scope, userId, role, now) {
+        let member = members.find((m) => m.userId === userId && m.companyId === scope.companyId && m.role === role);
+        const previousStatus = member?.status ?? null;
         if (member) Object.assign(member, { status: 'ACTIVE', deactivatedAt: null });
         else {
           member = {
             id: id(),
             userId,
             companyId: scope.companyId,
-            role: 'DRIVER',
+            role,
             status: 'ACTIVE',
             deactivatedAt: null,
             createdAt: now,
           };
           members.push(member);
         }
-        changeLog.push({
-          companyId: scope.companyId,
-          userId: actorId,
-          entity: 'company_member',
-          entityId: member.id,
-          action: before ? 'UPDATE' : 'CREATE',
-          before,
-          after: { role: 'DRIVER', status: 'ACTIVE' },
-          createdAt: now,
-        });
-        return memberRecord(member);
+        return { member: memberRecord(member), previousStatus };
       },
     },
 
@@ -473,6 +434,8 @@ export function memoryRepositories() {
     },
 
     parameters: { getValue: async (key) => parameters.get(key) ?? null },
+
+    transactions: { run: (work) => transaction(work) },
   };
 
   /** Crea una empresa con datos de ejemplo. */
