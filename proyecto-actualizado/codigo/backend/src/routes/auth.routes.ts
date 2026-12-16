@@ -1,6 +1,8 @@
 import { Router, type RequestHandler } from 'express';
 import {
+  activeCompanyRequestSchema,
   authTokensSchema,
+  companySessionResponseSchema,
   forgotPasswordRequestSchema,
   loginRequestSchema,
   refreshRequestSchema,
@@ -15,7 +17,7 @@ import type { Services } from '../services';
 
 /** /auth (doc 8, módulo 1). El limitador estricto protege registro, login y recuperación. */
 export function createAuthRouter(services: Services, strictLimiter: RequestHandler): Router {
-  const controller = createAuthController(services.auth, services.sessions);
+  const controller = createAuthController(services.auth, services.sessions, services.companies);
   const authenticated = requireAuth(services.sessions);
   const router = Router();
   router.post('/register', strictLimiter, controller.register);
@@ -25,6 +27,7 @@ export function createAuthRouter(services: Services, strictLimiter: RequestHandl
   router.post('/logout-all', authenticated, controller.logoutAll);
   router.post('/forgot-password', strictLimiter, controller.forgotPassword);
   router.post('/reset-password', strictLimiter, controller.resetPassword);
+  router.post('/active-company', authenticated, controller.activeCompany);
   return router;
 }
 
@@ -98,6 +101,19 @@ export const authDocs: RouteDoc[] = [
     responses: {
       204: { description: 'Contraseña cambiada' },
       400: { description: 'El link se usó o venció (RESET_LINK_INVALID)' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/auth/active-company',
+    tag: TAG,
+    summary:
+      'Cambia la empresa activa entre las del usuario y devuelve tokens nuevos con ella (A-04). Una empresa ajena o cerrada responde 404 (RN-08).',
+    auth: true,
+    body: activeCompanyRequestSchema,
+    responses: {
+      200: { description: 'Tokens con la empresa elegida', schema: companySessionResponseSchema },
+      404: { description: 'No tiene un vínculo vigente con esa empresa (NOT_FOUND)' },
     },
   },
 ];

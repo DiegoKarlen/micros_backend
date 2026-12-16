@@ -28,8 +28,8 @@ export const sessionMessages = {
 const invalidSession = () => new AppError(401, 'SESSION_INVALID', sessionMessages.invalid);
 
 export interface SessionService {
-  /** Abre una sesión nueva (login o registro). */
-  start(user: Pick<UserRecord, 'id' | 'activeCompanyId'>): Promise<AuthTokens>;
+  /** Abre una sesión nueva (login o registro), con la empresa activa que le corresponde (A-04). */
+  start(user: UserRecord): Promise<AuthTokens>;
   /** Renueva la sesión: rota el token de renovación y da uno de acceso nuevo (A-06). */
   refresh(refreshToken: string): Promise<AuthTokens>;
   /** Valida un token de acceso: firma, vencimiento, sesión abierta y cuenta activa. */
@@ -38,6 +38,8 @@ export interface SessionService {
   logout(auth: AuthContext): Promise<void>;
   /** Cierra todas las sesiones salvo la actual (A-14). */
   logoutOthers(auth: AuthContext): Promise<void>;
+  /** Tokens nuevos para la misma sesión, con otra empresa activa (A-04, P-12). Los anteriores quedan cerrados. */
+  switchCompany(auth: AuthContext, companyId: bigint): Promise<AuthTokens>;
 }
 
 export function createSessionService(deps: {
@@ -45,29 +47,28 @@ export function createSessionService(deps: {
   users: UserRepository;
   accessTokens: AccessTokens;
   clock: Clock;
+  /** La empresa activa que le toca al abrir o renovar la sesión (A-04). */
+  activeCompany: (user: UserRecord) => Promise<bigint | null>;
 }): SessionService {
-  const { sessions, users, accessTokens, clock } = deps;
+  const { sessions, users, accessTokens, clock, activeCompany } = deps;
 
-  async function issue(user: Pick<UserRecord, 'id' | 'activeCompanyId'>, tokenFamily: string, now: Date) {
+  async function issue(userId: bigint, activeCompanyId: bigint | null, tokenFamily: string, now: Date) {
     const refreshToken = randomToken();
     await sessions.create(
       {
-        userId: user.id,
+        userId,
         tokenFamily,
         tokenHash: hashToken(refreshToken),
         expiresAt: new Date(now.getTime() + REFRESH_TOKEN_DAYS * DAY_MS),
       },
       now,
     );
-    const accessToken = await accessTokens.sign(
-      { userId: user.id, sessionId: tokenFamily, activeCompanyId: user.activeCompanyId },
-      now,
-    );
+    const accessToken = await accessTokens.sign({ userId, sessionId: tokenFamily, activeCompanyId }, now);
     return { accessToken, refreshToken, accessTokenExpiresIn: ACCESS_TOKEN_SECONDS };
   }
 
   return {
-    start: (user) => issue(user, randomUUID(), clock()),
+    start: async (user) => issue(user.id, await activeCompany(user), randomUUID(), clock()),
 
     async refresh(refreshToken) {
       const now = clock();
@@ -92,7 +93,7 @@ export function createSessionService(deps: {
       if (!user || user.status !== 'ACTIVE') throw invalidSession();
 
       if (!stored.revokedAt) await sessions.closeRotated(stored.id, now);
-      return issue(user, stored.tokenFamily, now);
+      return issue(user.id, await activeCompany(user), stored.tokenFamily, now);
     },
 
     async authenticate(accessToken) {
@@ -116,5 +117,11 @@ export function createSessionService(deps: {
     logout: (auth) => sessions.revokeFamily(auth.userId, auth.sessionId, clock()),
 
     logoutOthers: (auth) => sessions.revokeAll(auth.userId, clock(), auth.sessionId),
+
+    async switchCompany(auth, companyId) {
+      const now = clock();
+      await sessions.closeOpen(auth.userId, auth.sessionId, now);
+      return issue(auth.userId, companyId, auth.sessionId, now);
+    },
   };
 }

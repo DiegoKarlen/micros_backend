@@ -1596,7 +1596,7 @@ Bajas y cambios importantes con fecha y usuario (E-09, RN-71).
 | user_id | BIGINT | → user |
 | entity | VARCHAR(40) | Ej. passenger, mark, fee_payment |
 | entity_id | BIGINT |  |
-| action | VARCHAR(30) | CREATE, UPDATE, DEACTIVATE, CORRECTION, PAYMENT, UNDO |
+| action | VARCHAR(30) | CREATE, UPDATE, DEACTIVATE, CORRECTION, PAYMENT, UNDO, ENTER (el administrador del sistema entra a la empresa, P-12; 16/12) |
 | before | JSON |  |
 | after | JSON |  |
 | created_at | DATETIME | Fecha de alta |
