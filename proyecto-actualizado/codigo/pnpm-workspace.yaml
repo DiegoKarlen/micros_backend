@@ -7,7 +7,14 @@ packages:
 # Dependencias que pueden correr scripts al instalarse
 onlyBuiltDependencies:
   - esbuild
+  - '@prisma/engines'
+  - prisma
 
 # Opcional (vigilancia de archivos): anda sin su script de instalación
 ignoredBuiltDependencies:
   - '@parcel/watcher'
+
+# prisma 7.10.1 fija effect 3.20.0, que tiene una vulnerabilidad alta (GHSA-7589-6fvf-x4pw).
+# Se fuerza la versión corregida de la misma línea 3.x. Sacar cuando prisma la actualice.
+overrides:
+  effect: ^3.22.1

@@ -3,3 +3,5 @@ dist
 coverage
 .expo
 pnpm-lock.yaml
+backend/src/generated
+backend/prisma/migrations

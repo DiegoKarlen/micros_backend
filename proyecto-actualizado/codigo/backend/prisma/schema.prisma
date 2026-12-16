@@ -1,0 +1,1004 @@
+// Esquema de la base de MICROS 2.0 (MySQL 8). Sale del documento 7 · Modelo de datos.
+// Nombres técnicos en inglés (D-43): modelos en PascalCase y campos en camelCase,
+// guardados en snake_case con @@map y @map. Las fechas con hora se guardan en UTC.
+// Un cambio de este archivo va siempre con su migración (pnpm db:migrate:dev).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ---------- Enums ----------
+
+enum UserStatus {
+  ACTIVE
+  DELETED
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+enum TermsVersionType {
+  TERMS
+  PRIVACY
+  CONSENT
+}
+
+enum CompanyStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+enum CompanyRole {
+  ADMIN
+  DRIVER
+}
+
+enum ActiveStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum InvitationRole {
+  ADMIN
+  DRIVER
+  GUARDIAN
+  AUTHORIZED
+}
+
+enum PassengerStatus {
+  WAITING_FOR_FAMILY
+  READY
+  INACTIVE
+}
+
+enum FamilyMemberType {
+  GUARDIAN
+  AUTHORIZED
+}
+
+enum ApprovalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum Direction {
+  OUTBOUND
+  RETURN
+}
+
+enum AbsenceDirection {
+  OUTBOUND
+  RETURN
+  BOTH
+}
+
+enum AbsenceSource {
+  FAMILY
+  COMPANY
+}
+
+enum RouteStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
+enum TripStatus {
+  IN_PROGRESS
+  FINISHED
+  CANCELED
+  AUTO_CLOSED
+}
+
+enum TripStopType {
+  ADDRESS
+  DESTINATION
+}
+
+enum TripPassengerStatus {
+  PENDING
+  BOARDED
+  NO_SHOW
+  DROPPED_OFF
+  NOT_RIDING
+}
+
+enum MarkStatus {
+  BOARDED
+  NO_SHOW
+  DROPPED_OFF
+}
+
+enum NotificationType {
+  DEPARTED
+  ARRIVING
+  BOARDED
+  NO_SHOW
+  DROPPED_OFF
+  ARRIVED_AT_DESTINATION
+  LEFT_DESTINATION
+  DELAYED
+  ABSENCE
+  CORRECTION
+  ADDRESS
+  FEE
+  MEMBERSHIP
+  MESSAGE
+  OTHER
+}
+
+enum PushDeliveryStatus {
+  SENT
+  ACCEPTED
+  FAILED
+}
+
+enum MessageScope {
+  ALL
+  ROUTE
+  DESTINATION
+  FAMILY
+  COMPANY
+}
+
+enum FeeSettingsDriverPermission {
+  NONE
+  VIEW
+  VIEW_AND_RECORD
+}
+
+enum MembershipPeriodStatus {
+  IN_PROGRESS
+  UNPAID
+  PAID
+}
+
+enum MembershipPaymentMethod {
+  MANUAL
+  ONLINE
+}
+
+// ---------- Modelos ----------
+
+/// Una persona, con una sola cuenta por email (RN-74).
+model User {
+  id                              BigInt                   @id @default(autoincrement())
+  email                           String?                  @unique @db.VarChar(190)
+  passwordHash                    String?                  @map("password_hash") @db.VarChar(255)
+  firstName                       String                   @map("first_name") @db.VarChar(80)
+  lastName                        String                   @map("last_name") @db.VarChar(80)
+  phone                           String                   @db.VarChar(30)
+  googleSub                       String?                  @unique @map("google_sub") @db.VarChar(64)
+  appleSub                        String?                  @unique @map("apple_sub") @db.VarChar(64)
+  isSystemAdmin                   Boolean                  @default(false) @map("is_system_admin")
+  activeCompanyId                 BigInt?                  @map("active_company_id")
+  arrivingNoticeMinutes           Int                      @default(5) @map("arriving_notice_minutes") @db.SmallInt
+  status                          UserStatus               @default(ACTIVE)
+  deletedAt                       DateTime?                @map("deleted_at") @db.DateTime(3)
+  deletedEmail                    String?                  @map("deleted_email") @db.VarChar(190)
+  createdAt                       DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
+  activeCompany                   Company?                 @relation("user_active_company_id", fields: [activeCompanyId], references: [id], onDelete: Restrict)
+  sessions                        Session[]                @relation("session_user_id")
+  devices                         Device[]                 @relation("device_user_id")
+  passwordResetTokens             PasswordResetToken[]     @relation("password_reset_token_user_id")
+  termsVersions                   TermsVersion[]           @relation("terms_version_published_by")
+  consents                        Consent[]                @relation("consent_user_id")
+  companyMembers                  CompanyMember[]          @relation("company_member_user_id")
+  invitationsByInvitedByUser      Invitation[]             @relation("invitation_invited_by")
+  invitationsByUsedByUser         Invitation[]             @relation("invitation_used_by")
+  vehicles                        Vehicle[]                @relation("vehicle_regular_driver_id")
+  familyMembersByUser             FamilyMember[]           @relation("family_member_user_id")
+  familyMembersByInvitedByUser    FamilyMember[]           @relation("family_member_invited_by")
+  addressesByResolvedByUser       Address[]                @relation("address_resolved_by")
+  addressesByCreatedByUser        Address[]                @relation("address_created_by")
+  addressChangesByRequestedByUser AddressChange[]          @relation("address_change_requested_by")
+  addressChangesByResolvedByUser  AddressChange[]          @relation("address_change_resolved_by")
+  addressByDates                  AddressByDate[]          @relation("address_by_date_created_by")
+  absences                        Absence[]                @relation("absence_created_by")
+  routes                          Route[]                  @relation("route_driver_id")
+  routeAssignments                RouteAssignment[]        @relation("route_assignment_created_by")
+  trips                           Trip[]                   @relation("trip_driver_id")
+  marks                           Mark[]                   @relation("mark_user_id")
+  notifications                   Notification[]           @relation("notification_user_id")
+  notificationPreferences         NotificationPreference[] @relation("notification_preference_user_id")
+  messages                        Message[]                @relation("message_author_id")
+  messageRecipients               MessageRecipient[]       @relation("message_recipient_user_id")
+  feePayments                     FeePayment[]             @relation("fee_payment_recorded_by")
+  membershipPayments              MembershipPayment[]      @relation("membership_payment_recorded_by")
+  parameters                      Parameter[]              @relation("parameter_updated_by")
+  changeLogs                      ChangeLog[]              @relation("change_log_user_id")
+
+  @@map("user")
+}
+
+/// Sesión con renovación y detección de robo (A-06).
+model Session {
+  id          BigInt    @id @default(autoincrement())
+  userId      BigInt    @map("user_id")
+  tokenFamily String    @map("token_family") @db.Char(36)
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  expiresAt   DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt   DateTime? @map("revoked_at") @db.DateTime(3)
+  deviceId    BigInt?   @map("device_id")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  user        User      @relation("session_user_id", fields: [userId], references: [id], onDelete: Cascade)
+  device      Device?   @relation("session_device_id", fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@map("session")
+}
+
+/// Celular o navegador con su token de push (A-12).
+model Device {
+  id             BigInt         @id @default(autoincrement())
+  userId         BigInt         @map("user_id")
+  pushToken      String         @unique @map("push_token") @db.VarChar(255)
+  platform       DevicePlatform
+  lastUsedAt     DateTime       @map("last_used_at") @db.DateTime(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  user           User           @relation("device_user_id", fields: [userId], references: [id], onDelete: Cascade)
+  sessions       Session[]      @relation("session_device_id")
+  pushDeliveries PushDelivery[] @relation("push_delivery_device_id")
+
+  @@map("device")
+}
+
+/// Link de recuperar contraseña: un uso, 1 hora (A-08).
+model PasswordResetToken {
+  id        BigInt    @id @default(autoincrement())
+  userId    BigInt    @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime? @map("used_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  user      User      @relation("password_reset_token_user_id", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_token")
+}
+
+/// Para el bloqueo por intentos (A-07).
+model LoginAttempt {
+  id        BigInt   @id @default(autoincrement())
+  email     String   @db.VarChar(190)
+  ip        String   @db.VarChar(45)
+  succeeded Boolean
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+  @@map("login_attempt")
+}
+
+/// Versiones publicadas de términos, privacidad y consentimiento (P-19).
+model TermsVersion {
+  id              BigInt           @id @default(autoincrement())
+  type            TermsVersionType
+  version         String           @db.VarChar(20)
+  url             String           @db.VarChar(255)
+  publishedAt     DateTime         @map("published_at") @db.DateTime(3)
+  publishedBy     BigInt           @map("published_by")
+  publishedByUser User             @relation("terms_version_published_by", fields: [publishedBy], references: [id], onDelete: Restrict)
+  consents        Consent[]        @relation("consent_terms_version_id")
+
+  @@map("terms_version")
+}
+
+/// Quién aceptó qué versión y cuándo (F-02, RN-72).
+model Consent {
+  id             BigInt       @id @default(autoincrement())
+  userId         BigInt       @map("user_id")
+  termsVersionId BigInt       @map("terms_version_id")
+  acceptedAt     DateTime     @map("accepted_at") @db.DateTime(3)
+  user           User         @relation("consent_user_id", fields: [userId], references: [id], onDelete: Restrict)
+  termsVersion   TermsVersion @relation("consent_terms_version_id", fields: [termsVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, termsVersionId])
+  @@map("consent")
+}
+
+/// La cuenta de una empresa de transporte (o conductor independiente).
+model Company {
+  id                BigInt             @id @default(autoincrement())
+  name              String             @db.VarChar(120)
+  country           String             @db.Char(2)
+  timeZone          String             @map("time_zone") @db.VarChar(50)
+  taxId             String?            @map("tax_id") @db.VarChar(30)
+  contactName       String             @map("contact_name") @db.VarChar(120)
+  contactPhone      String             @map("contact_phone") @db.VarChar(30)
+  contactEmail      String             @map("contact_email") @db.VarChar(190)
+  status            CompanyStatus      @default(TRIAL)
+  trialEndsOn       DateTime?          @map("trial_ends_on") @db.Date
+  billingDay        Int                @map("billing_day") @db.UnsignedTinyInt
+  suspendedAt       DateTime?          @map("suspended_at") @db.DateTime(3)
+  feesEnabled       Boolean            @default(false) @map("fees_enabled")
+  createdAt         DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  users             User[]             @relation("user_active_company_id")
+  companyMembers    CompanyMember[]    @relation("company_member_company_id")
+  invitations       Invitation[]       @relation("invitation_company_id")
+  vehicles          Vehicle[]          @relation("vehicle_company_id")
+  destinations      Destination[]      @relation("destination_company_id")
+  families          Family[]           @relation("family_company_id")
+  passengers        Passenger[]        @relation("passenger_company_id")
+  routes            Route[]            @relation("route_company_id")
+  trips             Trip[]             @relation("trip_company_id")
+  notifications     Notification[]     @relation("notification_company_id")
+  messages          Message[]          @relation("message_company_id")
+  quickMessages     QuickMessage[]     @relation("quick_message_company_id")
+  feeSettingses     FeeSettings[]      @relation("fee_settings_company_id")
+  membershipPeriods MembershipPeriod[] @relation("membership_period_company_id")
+  changeLogs        ChangeLog[]        @relation("change_log_company_id")
+
+  @@unique([country, taxId])
+  @@map("company")
+}
+
+/// Rol de un usuario en una empresa: administrador o conductor (A-02).
+model CompanyMember {
+  id            BigInt       @id @default(autoincrement())
+  userId        BigInt       @map("user_id")
+  companyId     BigInt       @map("company_id")
+  role          CompanyRole
+  status        ActiveStatus @default(ACTIVE)
+  deactivatedAt DateTime?    @map("deactivated_at") @db.DateTime(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  user          User         @relation("company_member_user_id", fields: [userId], references: [id], onDelete: Restrict)
+  company       Company      @relation("company_member_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, companyId, role])
+  @@index([companyId])
+  @@map("company_member")
+}
+
+/// Link de invitación de un uso, 7 días (A-01, RN-02).
+model Invitation {
+  id            BigInt         @id @default(autoincrement())
+  companyId     BigInt         @map("company_id")
+  role          InvitationRole
+  passengerId   BigInt         @map("passenger_id")
+  name          String         @db.VarChar(120)
+  mobilePhone   String         @map("mobile_phone") @db.VarChar(30)
+  email         String?        @db.VarChar(190)
+  tokenHash     String         @unique @map("token_hash") @db.Char(64)
+  invitedBy     BigInt         @map("invited_by")
+  expiresAt     DateTime       @map("expires_at") @db.DateTime(3)
+  usedAt        DateTime?      @map("used_at") @db.DateTime(3)
+  usedBy        BigInt         @map("used_by")
+  canceledAt    DateTime?      @map("canceled_at") @db.DateTime(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  company       Company        @relation("invitation_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  passenger     Passenger      @relation("invitation_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  invitedByUser User           @relation("invitation_invited_by", fields: [invitedBy], references: [id], onDelete: Restrict)
+  usedByUser    User           @relation("invitation_used_by", fields: [usedBy], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@map("invitation")
+}
+
+/// Vehículo de la empresa (E-03).
+model Vehicle {
+  id              BigInt   @id @default(autoincrement())
+  companyId       BigInt   @map("company_id")
+  licensePlate    String   @map("license_plate") @db.VarChar(20)
+  seats           Int      @db.SmallInt
+  regularDriverId BigInt?  @map("regular_driver_id")
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  company         Company  @relation("vehicle_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  regularDriver   User?    @relation("vehicle_regular_driver_id", fields: [regularDriverId], references: [id], onDelete: Restrict)
+  routes          Route[]  @relation("route_vehicle_id")
+  trips           Trip[]   @relation("trip_vehicle_id")
+
+  @@unique([companyId, licensePlate])
+  @@map("vehicle")
+}
+
+/// Escuela o club, elegido en el mapa (R-14).
+model Destination {
+  id                BigInt             @id @default(autoincrement())
+  companyId         BigInt             @map("company_id")
+  name              String             @db.VarChar(120)
+  addressLine       String             @map("address_line") @db.VarChar(255)
+  lat               Decimal            @db.Decimal(9, 6)
+  lng               Decimal            @db.Decimal(9, 6)
+  active            Boolean            @default(true)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  company           Company            @relation("destination_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  passengers        Passenger[]        @relation("passenger_destination_id")
+  weeklyPlans       WeeklyPlan[]       @relation("weekly_plan_destination_id")
+  routeDestinations RouteDestination[] @relation("route_destination_destination_id")
+  tripStops         TripStop[]         @relation("trip_stop_destination_id")
+  messages          Message[]          @relation("message_destination_id")
+
+  @@index([companyId])
+  @@map("destination")
+}
+
+/// Agrupa a los hermanos: comparten domicilios, responsables y cuota (C-02).
+model Family {
+  id          BigInt       @id @default(autoincrement())
+  companyId   BigInt       @map("company_id")
+  name        String       @db.VarChar(120)
+  feeDueDay   Int?         @map("fee_due_day") @db.UnsignedTinyInt
+  createdAt   DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  company     Company      @relation("family_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  passengers  Passenger[]  @relation("passenger_family_id")
+  addresses   Address[]    @relation("address_family_id")
+  feePayments FeePayment[] @relation("fee_payment_family_id")
+
+  @@index([companyId])
+  @@map("family")
+}
+
+/// Quien viaja (E-04).
+model Passenger {
+  id               BigInt            @id @default(autoincrement())
+  companyId        BigInt            @map("company_id")
+  familyId         BigInt            @map("family_id")
+  firstName        String            @map("first_name") @db.VarChar(80)
+  lastName         String            @map("last_name") @db.VarChar(80)
+  documentNumber   String?           @map("document_number") @db.VarChar(30)
+  status           PassengerStatus   @default(WAITING_FOR_FAMILY)
+  destinationId    BigInt            @map("destination_id")
+  ridesOutbound    Boolean           @default(true) @map("rides_outbound")
+  ridesReturn      Boolean           @default(true) @map("rides_return")
+  activatedAt      DateTime?         @map("activated_at") @db.DateTime(3)
+  deactivatedAt    DateTime?         @map("deactivated_at") @db.DateTime(3)
+  createdAt        DateTime          @default(now()) @map("created_at") @db.DateTime(3)
+  company          Company           @relation("passenger_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  family           Family            @relation("passenger_family_id", fields: [familyId], references: [id], onDelete: Restrict)
+  destination      Destination       @relation("passenger_destination_id", fields: [destinationId], references: [id], onDelete: Restrict)
+  invitations      Invitation[]      @relation("invitation_passenger_id")
+  familyMembers    FamilyMember[]    @relation("family_member_passenger_id")
+  weeklyPlans      WeeklyPlan[]      @relation("weekly_plan_passenger_id")
+  addressByDates   AddressByDate[]   @relation("address_by_date_passenger_id")
+  absences         Absence[]         @relation("absence_passenger_id")
+  routeAssignments RouteAssignment[] @relation("route_assignment_passenger_id")
+  stopPassengers   StopPassenger[]   @relation("stop_passenger_passenger_id")
+  tripPassengers   TripPassenger[]   @relation("trip_passenger_passenger_id")
+  notifications    Notification[]    @relation("notification_passenger_id")
+  messages         Message[]         @relation("message_passenger_id")
+
+  @@unique([companyId, documentNumber])
+  @@map("passenger")
+}
+
+/// Responsable o autorizado de un pasajero (F-14, E-07).
+model FamilyMember {
+  id            BigInt           @id @default(autoincrement())
+  userId        BigInt           @map("user_id")
+  passengerId   BigInt           @map("passenger_id")
+  type          FamilyMemberType
+  invitedBy     BigInt           @map("invited_by")
+  deactivatedAt DateTime?        @map("deactivated_at") @db.DateTime(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  user          User             @relation("family_member_user_id", fields: [userId], references: [id], onDelete: Restrict)
+  passenger     Passenger        @relation("family_member_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  invitedByUser User             @relation("family_member_invited_by", fields: [invitedBy], references: [id], onDelete: Restrict)
+
+  @@unique([userId, passengerId])
+  @@map("family_member")
+}
+
+/// Domicilio de la familia, con nombre corto (E-05).
+model Address {
+  id             BigInt          @id @default(autoincrement())
+  familyId       BigInt          @map("family_id")
+  shortName      String          @map("short_name") @db.VarChar(40)
+  addressLine    String          @map("address_line") @db.VarChar(255)
+  lat            Decimal         @db.Decimal(9, 6)
+  lng            Decimal         @db.Decimal(9, 6)
+  status         ApprovalStatus  @default(ACCEPTED)
+  resolvedBy     BigInt?         @map("resolved_by")
+  resolvedAt     DateTime?       @map("resolved_at") @db.DateTime(3)
+  active         Boolean         @default(true)
+  createdBy      BigInt          @map("created_by")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  family         Family          @relation("address_family_id", fields: [familyId], references: [id], onDelete: Restrict)
+  resolvedByUser User?           @relation("address_resolved_by", fields: [resolvedBy], references: [id], onDelete: Restrict)
+  createdByUser  User            @relation("address_created_by", fields: [createdBy], references: [id], onDelete: Restrict)
+  addressChanges AddressChange[] @relation("address_change_address_id")
+  weeklyPlans    WeeklyPlan[]    @relation("weekly_plan_address_id")
+  addressByDates AddressByDate[] @relation("address_by_date_address_id")
+  stopPassengers StopPassenger[] @relation("stop_passenger_address_id")
+
+  @@map("address")
+}
+
+/// Cambio de un domicilio en uso, esperando que la empresa lo acepte (E-14, RN-23).
+model AddressChange {
+  id              BigInt         @id @default(autoincrement())
+  addressId       BigInt         @map("address_id")
+  addressLine     String         @map("address_line") @db.VarChar(255)
+  lat             Decimal        @db.Decimal(9, 6)
+  lng             Decimal        @db.Decimal(9, 6)
+  requestedBy     BigInt         @map("requested_by")
+  status          ApprovalStatus @default(PENDING)
+  resolvedBy      BigInt         @map("resolved_by")
+  resolvedAt      DateTime?      @map("resolved_at") @db.DateTime(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  address         Address        @relation("address_change_address_id", fields: [addressId], references: [id], onDelete: Restrict)
+  requestedByUser User           @relation("address_change_requested_by", fields: [requestedBy], references: [id], onDelete: Restrict)
+  resolvedByUser  User           @relation("address_change_resolved_by", fields: [resolvedBy], references: [id], onDelete: Restrict)
+
+  @@map("address_change")
+}
+
+/// Por día y sentido, domicilio y destino (R-09, RN-24).
+model WeeklyPlan {
+  id            BigInt      @id @default(autoincrement())
+  passengerId   BigInt      @map("passenger_id")
+  weekday       Int         @db.UnsignedTinyInt
+  direction     Direction
+  addressId     BigInt      @map("address_id")
+  destinationId BigInt      @map("destination_id")
+  passenger     Passenger   @relation("weekly_plan_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  address       Address     @relation("weekly_plan_address_id", fields: [addressId], references: [id], onDelete: Restrict)
+  destination   Destination @relation("weekly_plan_destination_id", fields: [destinationId], references: [id], onDelete: Restrict)
+
+  @@unique([passengerId, weekday, direction])
+  @@map("weekly_plan")
+}
+
+/// "Mañana va a lo de la abuela" (F-19, RN-27).
+model AddressByDate {
+  id            BigInt    @id @default(autoincrement())
+  passengerId   BigInt    @map("passenger_id")
+  date          DateTime  @db.Date
+  direction     Direction
+  addressId     BigInt    @map("address_id")
+  createdBy     BigInt    @map("created_by")
+  canceledAt    DateTime? @map("canceled_at") @db.DateTime(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  passenger     Passenger @relation("address_by_date_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  address       Address   @relation("address_by_date_address_id", fields: [addressId], references: [id], onDelete: Restrict)
+  createdByUser User      @relation("address_by_date_created_by", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([passengerId, date])
+  @@map("address_by_date")
+}
+
+/// No viaja hoy, mañana o un rango (F-11, R-11, RN-46).
+model Absence {
+  id            BigInt           @id @default(autoincrement())
+  passengerId   BigInt           @map("passenger_id")
+  startDate     DateTime         @map("start_date") @db.Date
+  endDate       DateTime         @map("end_date") @db.Date
+  direction     AbsenceDirection
+  source        AbsenceSource
+  createdBy     BigInt           @map("created_by")
+  canceledAt    DateTime?        @map("canceled_at") @db.DateTime(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  passenger     Passenger        @relation("absence_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  createdByUser User             @relation("absence_created_by", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([passengerId, startDate, endDate])
+  @@map("absence")
+}
+
+/// Un sentido de un recorrido, con sus días y horario (RN-30).
+model Route {
+  id                  BigInt             @id @default(autoincrement())
+  companyId           BigInt             @map("company_id")
+  name                String             @db.VarChar(120)
+  direction           Direction
+  weekdays            Int                @db.UnsignedTinyInt
+  departureTime       DateTime           @map("departure_time") @db.Time(0)
+  vehicleId           BigInt?            @map("vehicle_id")
+  driverId            BigInt?            @map("driver_id")
+  pairedRouteId       BigInt?            @map("paired_route_id")
+  status              RouteStatus        @default(DRAFT)
+  wizardStep          Int?               @map("wizard_step") @db.UnsignedTinyInt
+  createdAt           DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  company             Company            @relation("route_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  vehicle             Vehicle?           @relation("route_vehicle_id", fields: [vehicleId], references: [id], onDelete: Restrict)
+  driver              User?              @relation("route_driver_id", fields: [driverId], references: [id], onDelete: Restrict)
+  pairedRoute         Route?             @relation("route_paired_route_id", fields: [pairedRouteId], references: [id], onDelete: Restrict)
+  routesByPairedRoute Route[]            @relation("route_paired_route_id")
+  routeDestinations   RouteDestination[] @relation("route_destination_route_id")
+  stops               Stop[]             @relation("stop_route_id")
+  routeAssignments    RouteAssignment[]  @relation("route_assignment_route_id")
+  trips               Trip[]             @relation("trip_route_id")
+  messages            Message[]          @relation("message_route_id")
+
+  @@index([companyId])
+  @@map("route")
+}
+
+/// Destinos del recorrido, en orden (R-12).
+model RouteDestination {
+  id            BigInt      @id @default(autoincrement())
+  routeId       BigInt      @map("route_id")
+  destinationId BigInt      @map("destination_id")
+  sortOrder     Int         @map("sort_order") @db.SmallInt
+  entryTime     DateTime?   @map("entry_time") @db.Time(0)
+  departureTime DateTime?   @map("departure_time") @db.Time(0)
+  route         Route       @relation("route_destination_route_id", fields: [routeId], references: [id], onDelete: Restrict)
+  destination   Destination @relation("route_destination_destination_id", fields: [destinationId], references: [id], onDelete: Restrict)
+
+  @@unique([routeId, destinationId])
+  @@map("route_destination")
+}
+
+/// Parada del recorrido, en orden (R-01, R-02, R-16).
+model Stop {
+  id                   BigInt          @id @default(autoincrement())
+  routeId              BigInt          @map("route_id")
+  sortOrder            Int             @map("sort_order") @db.SmallInt
+  name                 String          @db.VarChar(80)
+  addressLine          String          @map("address_line") @db.VarChar(255)
+  lat                  Decimal         @db.Decimal(9, 6)
+  lng                  Decimal         @db.Decimal(9, 6)
+  minutesFromDeparture Int             @map("minutes_from_departure") @db.SmallInt
+  manual               Boolean         @default(false)
+  active               Boolean         @default(true)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  route                Route           @relation("stop_route_id", fields: [routeId], references: [id], onDelete: Restrict)
+  stopPassengers       StopPassenger[] @relation("stop_passenger_stop_id")
+  tripStops            TripStop[]      @relation("trip_stop_stop_id")
+
+  @@map("stop")
+}
+
+/// Pasajero en un recorrido, con fechas opcionales (R-08).
+model RouteAssignment {
+  id            BigInt    @id @default(autoincrement())
+  routeId       BigInt    @map("route_id")
+  passengerId   BigInt    @map("passenger_id")
+  startDate     DateTime? @map("start_date") @db.Date
+  endDate       DateTime? @map("end_date") @db.Date
+  createdBy     BigInt    @map("created_by")
+  deactivatedAt DateTime? @map("deactivated_at") @db.DateTime(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  route         Route     @relation("route_assignment_route_id", fields: [routeId], references: [id], onDelete: Restrict)
+  passenger     Passenger @relation("route_assignment_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  createdByUser User      @relation("route_assignment_created_by", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@index([routeId, passengerId])
+  @@map("route_assignment")
+}
+
+/// En qué parada sube o baja un pasajero según el domicilio (R-02).
+model StopPassenger {
+  id          BigInt    @id @default(autoincrement())
+  stopId      BigInt    @map("stop_id")
+  passengerId BigInt    @map("passenger_id")
+  addressId   BigInt    @map("address_id")
+  stop        Stop      @relation("stop_passenger_stop_id", fields: [stopId], references: [id], onDelete: Restrict)
+  passenger   Passenger @relation("stop_passenger_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  address     Address   @relation("stop_passenger_address_id", fields: [addressId], references: [id], onDelete: Restrict)
+
+  @@unique([stopId, passengerId, addressId])
+  @@map("stop_passenger")
+}
+
+/// Una realización de un recorrido en una fecha (V-02).
+model Trip {
+  id                 BigInt          @id @default(autoincrement())
+  companyId          BigInt          @map("company_id")
+  routeId            BigInt          @map("route_id")
+  date               DateTime        @db.Date
+  direction          Direction
+  status             TripStatus      @default(IN_PROGRESS)
+  inProgressRouteId  BigInt?         @map("in_progress_route_id")
+  driverId           BigInt          @map("driver_id")
+  vehicleId          BigInt          @map("vehicle_id")
+  clientId           String          @unique @map("client_id") @db.Char(36)
+  startedAt          DateTime        @map("started_at") @db.DateTime(3)
+  finishedAt         DateTime?       @map("finished_at") @db.DateTime(3)
+  cancellationReason String?         @map("cancellation_reason") @db.VarChar(255)
+  company            Company         @relation("trip_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  route              Route           @relation("trip_route_id", fields: [routeId], references: [id], onDelete: Restrict)
+  driver             User            @relation("trip_driver_id", fields: [driverId], references: [id], onDelete: Restrict)
+  vehicle            Vehicle         @relation("trip_vehicle_id", fields: [vehicleId], references: [id], onDelete: Restrict)
+  tripStops          TripStop[]      @relation("trip_stop_trip_id")
+  tripPassengers     TripPassenger[] @relation("trip_passenger_trip_id")
+  locations          Location[]      @relation("location_trip_id")
+  notifications      Notification[]  @relation("notification_trip_id")
+
+  @@unique([inProgressRouteId])
+  @@index([companyId, date])
+  @@map("trip")
+}
+
+/// Foto de las paradas y destinos del día al iniciar (RN-41).
+model TripStop {
+  id                              BigInt          @id @default(autoincrement())
+  tripId                          BigInt          @map("trip_id")
+  sortOrder                       Int             @map("sort_order") @db.SmallInt
+  type                            TripStopType
+  stopId                          BigInt?         @map("stop_id")
+  destinationId                   BigInt?         @map("destination_id")
+  name                            String          @db.VarChar(120)
+  lat                             Decimal         @db.Decimal(9, 6)
+  lng                             Decimal         @db.Decimal(9, 6)
+  estimatedTime                   DateTime?       @map("estimated_time") @db.Time(0)
+  arrivedAt                       DateTime?       @map("arrived_at") @db.DateTime(3)
+  departedAt                      DateTime?       @map("departed_at") @db.DateTime(3)
+  trip                            Trip            @relation("trip_stop_trip_id", fields: [tripId], references: [id], onDelete: Cascade)
+  stop                            Stop?           @relation("trip_stop_stop_id", fields: [stopId], references: [id], onDelete: Restrict)
+  destination                     Destination?    @relation("trip_stop_destination_id", fields: [destinationId], references: [id], onDelete: Restrict)
+  tripPassengersByHomeStop        TripPassenger[] @relation("trip_passenger_home_stop_id")
+  tripPassengersByDestinationStop TripPassenger[] @relation("trip_passenger_destination_stop_id")
+
+  @@map("trip_stop")
+}
+
+/// Cada pasajero en el viaje y su estado actual.
+model TripPassenger {
+  id                 BigInt              @id @default(autoincrement())
+  tripId             BigInt              @map("trip_id")
+  passengerId        BigInt              @map("passenger_id")
+  homeStopId         BigInt              @map("home_stop_id")
+  destinationStopId  BigInt              @map("destination_stop_id")
+  status             TripPassengerStatus @default(PENDING)
+  arrivingNotifiedAt DateTime?           @map("arriving_notified_at") @db.DateTime(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+  trip               Trip                @relation("trip_passenger_trip_id", fields: [tripId], references: [id], onDelete: Cascade)
+  passenger          Passenger           @relation("trip_passenger_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  homeStop           TripStop            @relation("trip_passenger_home_stop_id", fields: [homeStopId], references: [id], onDelete: Cascade)
+  destinationStop    TripStop            @relation("trip_passenger_destination_stop_id", fields: [destinationStopId], references: [id], onDelete: Cascade)
+  marks              Mark[]              @relation("mark_trip_passenger_id")
+
+  @@unique([tripId, passengerId])
+  @@map("trip_passenger")
+}
+
+/// Historial de marcas del conductor, incluidas las correcciones (V-05, V-06).
+model Mark {
+  id                  BigInt        @id @default(autoincrement())
+  tripPassengerId     BigInt        @map("trip_passenger_id")
+  status              MarkStatus
+  clientId            String        @unique @map("client_id") @db.Char(36)
+  capturedAt          DateTime      @map("captured_at") @db.DateTime(3)
+  receivedAt          DateTime      @map("received_at") @db.DateTime(3)
+  userId              BigInt        @map("user_id")
+  correctsMarkId      BigInt?       @map("corrects_mark_id")
+  tripPassenger       TripPassenger @relation("mark_trip_passenger_id", fields: [tripPassengerId], references: [id], onDelete: Cascade)
+  user                User          @relation("mark_user_id", fields: [userId], references: [id], onDelete: Restrict)
+  correctsMark        Mark?         @relation("mark_corrects_mark_id", fields: [correctsMarkId], references: [id], onDelete: Cascade)
+  marksByCorrectsMark Mark[]        @relation("mark_corrects_mark_id")
+
+  @@map("mark")
+}
+
+/// Puntos del GPS durante el viaje (V-12).
+model Location {
+  id         BigInt   @id @default(autoincrement())
+  tripId     BigInt   @map("trip_id")
+  lat        Decimal  @db.Decimal(9, 6)
+  lng        Decimal  @db.Decimal(9, 6)
+  accuracyM  Int?     @map("accuracy_m") @db.SmallInt
+  speed      Decimal? @db.Decimal(5, 2)
+  heading    Int?     @db.SmallInt
+  capturedAt DateTime @map("captured_at") @db.DateTime(3)
+  receivedAt DateTime @map("received_at") @db.DateTime(3)
+  trip       Trip     @relation("location_trip_id", fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, capturedAt])
+  @@map("location")
+}
+
+/// Aviso automático o de un mensaje, en la bandeja de una persona (N-09).
+model Notification {
+  id             BigInt           @id @default(autoincrement())
+  userId         BigInt           @map("user_id")
+  companyId      BigInt           @map("company_id")
+  type           NotificationType
+  passengerId    BigInt?          @map("passenger_id")
+  tripId         BigInt?          @map("trip_id")
+  messageId      BigInt?          @map("message_id")
+  title          String           @db.VarChar(120)
+  body           String           @db.VarChar(500)
+  data           Json?
+  readAt         DateTime?        @map("read_at") @db.DateTime(3)
+  withdrawnAt    DateTime?        @map("withdrawn_at") @db.DateTime(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  user           User             @relation("notification_user_id", fields: [userId], references: [id], onDelete: Restrict)
+  company        Company          @relation("notification_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  passenger      Passenger?       @relation("notification_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  trip           Trip?            @relation("notification_trip_id", fields: [tripId], references: [id], onDelete: SetNull)
+  message        Message?         @relation("notification_message_id", fields: [messageId], references: [id], onDelete: Restrict)
+  pushDeliveries PushDelivery[]   @relation("push_delivery_notification_id")
+
+  @@index([userId, createdAt])
+  @@index([companyId])
+  @@map("notification")
+}
+
+/// Cada intento de push de un aviso (N-14).
+model PushDelivery {
+  id             BigInt             @id @default(autoincrement())
+  notificationId BigInt             @map("notification_id")
+  deviceId       BigInt             @map("device_id")
+  status         PushDeliveryStatus
+  error          String             @db.VarChar(255)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  notification   Notification       @relation("push_delivery_notification_id", fields: [notificationId], references: [id], onDelete: Cascade)
+  device         Device             @relation("push_delivery_device_id", fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@map("push_delivery")
+}
+
+/// Tipos de aviso apagados por cada persona (F-13).
+model NotificationPreference {
+  userId BigInt           @map("user_id")
+  type   NotificationType
+  active Boolean          @default(true)
+  user   User             @relation("notification_preference_user_id", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([userId, type])
+  @@map("notification_preference")
+}
+
+/// Mensaje escrito por una persona (N-10, N-11, N-17, F-18).
+model Message {
+  id                BigInt             @id @default(autoincrement())
+  companyId         BigInt             @map("company_id")
+  authorId          BigInt             @map("author_id")
+  scope             MessageScope
+  routeId           BigInt?            @map("route_id")
+  destinationId     BigInt?            @map("destination_id")
+  passengerId       BigInt?            @map("passenger_id")
+  replyToId         BigInt?            @map("reply_to_id")
+  text              String             @db.Text
+  createdAt         DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  company           Company            @relation("message_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  author            User               @relation("message_author_id", fields: [authorId], references: [id], onDelete: Restrict)
+  route             Route?             @relation("message_route_id", fields: [routeId], references: [id], onDelete: Restrict)
+  destination       Destination?       @relation("message_destination_id", fields: [destinationId], references: [id], onDelete: Restrict)
+  passenger         Passenger?         @relation("message_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
+  replyTo           Message?           @relation("message_reply_to_id", fields: [replyToId], references: [id], onDelete: Restrict)
+  notifications     Notification[]     @relation("notification_message_id")
+  messagesByReplyTo Message[]          @relation("message_reply_to_id")
+  messageRecipients MessageRecipient[] @relation("message_recipient_message_id")
+
+  @@index([companyId])
+  @@map("message")
+}
+
+/// A quién le llegó un mensaje y si lo leyó (N-19).
+model MessageRecipient {
+  messageId BigInt    @map("message_id")
+  userId    BigInt    @map("user_id")
+  readAt    DateTime? @map("read_at") @db.DateTime(3)
+  message   Message   @relation("message_recipient_message_id", fields: [messageId], references: [id], onDelete: Restrict)
+  user      User      @relation("message_recipient_user_id", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([messageId, userId])
+  @@map("message_recipient")
+}
+
+/// Frases listas para el viaje (N-12, V-19).
+model QuickMessage {
+  id        BigInt   @id @default(autoincrement())
+  companyId BigInt?  @map("company_id")
+  text      String   @db.VarChar(200)
+  sortOrder Int      @map("sort_order") @db.SmallInt
+  active    Boolean  @default(true)
+  company   Company? @relation("quick_message_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@map("quick_message")
+}
+
+/// Configuración del módulo de cada empresa (C-01, C-06, C-07, C-12).
+model FeeSettings {
+  companyId          BigInt                      @id @map("company_id")
+  dueDay             Int                         @map("due_day") @db.UnsignedTinyInt
+  reminderDaysBefore Int                         @map("reminder_days_before") @db.UnsignedTinyInt
+  remindOnDueDay     Boolean                     @default(true) @map("remind_on_due_day")
+  repeatEveryDays    Int                         @map("repeat_every_days") @db.UnsignedTinyInt
+  reminderTime       DateTime                    @map("reminder_time") @db.Time(0)
+  reminderText       String                      @map("reminder_text") @db.VarChar(500)
+  driverPermission   FeeSettingsDriverPermission @default(NONE) @map("driver_permission")
+  company            Company                     @relation("fee_settings_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@map("fee_settings")
+}
+
+/// Un mes de una familia marcado como pagado (C-04).
+model FeePayment {
+  id             BigInt    @id @default(autoincrement())
+  familyId       BigInt    @map("family_id")
+  month          String    @db.Char(7)
+  paidOn         DateTime  @map("paid_on") @db.Date
+  note           String?   @db.VarChar(255)
+  recordedBy     BigInt    @map("recorded_by")
+  undoneAt       DateTime? @map("undone_at") @db.DateTime(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  family         Family    @relation("fee_payment_family_id", fields: [familyId], references: [id], onDelete: Restrict)
+  recordedByUser User      @relation("fee_payment_recorded_by", fields: [recordedBy], references: [id], onDelete: Restrict)
+
+  @@index([familyId, month])
+  @@map("fee_payment")
+}
+
+/// Precio por cantidad de pasajeros activos (P-05, RN-11).
+model PriceTier {
+  id                BigInt             @id @default(autoincrement())
+  minPassengers     Int                @map("min_passengers")
+  maxPassengers     Int?               @map("max_passengers")
+  priceUsd          Decimal            @map("price_usd") @db.Decimal(10, 2)
+  validFrom         DateTime           @map("valid_from") @db.Date
+  validTo           DateTime?          @map("valid_to") @db.Date
+  membershipPeriods MembershipPeriod[] @relation("membership_period_price_tier_id")
+
+  @@map("price_tier")
+}
+
+/// Un período de membresía de una empresa, de un vencimiento al siguiente. Se paga por adelantado: el pago vence el primer día del período. La prueba es gratis: el primer período empieza el primer día de vencimiento después de terminar la prueba (D-42, decidido el 16/12; P-06, P-07, P-14).
+model MembershipPeriod {
+  id                 BigInt                 @id @default(autoincrement())
+  companyId          BigInt                 @map("company_id")
+  startsOn           DateTime               @map("starts_on") @db.Date
+  endsOn             DateTime               @map("ends_on") @db.Date
+  priceTierId        BigInt                 @map("price_tier_id")
+  peakPassengers     Int                    @map("peak_passengers")
+  amountUsd          Decimal                @map("amount_usd") @db.Decimal(10, 2)
+  dueOn              DateTime               @map("due_on") @db.Date
+  status             MembershipPeriodStatus @default(IN_PROGRESS)
+  company            Company                @relation("membership_period_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  priceTier          PriceTier              @relation("membership_period_price_tier_id", fields: [priceTierId], references: [id], onDelete: Restrict)
+  membershipPayments MembershipPayment[]    @relation("membership_payment_membership_period_id")
+
+  @@unique([companyId, startsOn])
+  @@map("membership_period")
+}
+
+/// Registro del pago de un período (P-18, RN-12).
+model MembershipPayment {
+  id                 BigInt                  @id @default(autoincrement())
+  membershipPeriodId BigInt                  @map("membership_period_id")
+  method             MembershipPaymentMethod @default(MANUAL)
+  reference          String?                 @db.VarChar(120)
+  paidOn             DateTime                @map("paid_on") @db.Date
+  recordedBy         BigInt                  @map("recorded_by")
+  createdAt          DateTime                @default(now()) @map("created_at") @db.DateTime(3)
+  membershipPeriod   MembershipPeriod        @relation("membership_payment_membership_period_id", fields: [membershipPeriodId], references: [id], onDelete: Restrict)
+  recordedByUser     User                    @relation("membership_payment_recorded_by", fields: [recordedBy], references: [id], onDelete: Restrict)
+
+  @@map("membership_payment")
+}
+
+/// Parámetros configurables sin sacar versión (P-09).
+model Parameter {
+  key           String   @id @db.VarChar(60)
+  value         String   @db.VarChar(255)
+  defaultValue  String   @map("default_value") @db.VarChar(255)
+  description   String   @db.VarChar(255)
+  updatedBy     BigInt?  @map("updated_by")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedByUser User?    @relation("parameter_updated_by", fields: [updatedBy], references: [id], onDelete: Restrict)
+
+  @@map("parameter")
+}
+
+/// Bajas y cambios importantes con fecha y usuario (E-09, RN-71).
+model ChangeLog {
+  id        BigInt   @id @default(autoincrement())
+  companyId BigInt?  @map("company_id")
+  userId    BigInt   @map("user_id")
+  entity    String   @db.VarChar(40)
+  entityId  BigInt   @map("entity_id")
+  action    String   @db.VarChar(30)
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  company   Company? @relation("change_log_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  user      User     @relation("change_log_user_id", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@index([entity, entityId])
+  @@map("change_log")
+}
