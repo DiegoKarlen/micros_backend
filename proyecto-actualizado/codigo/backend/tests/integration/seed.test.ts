@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_PARAMETERS, seed } from '../../prisma/seed';
 import type { PrismaClient } from '../../src/generated/prisma/client';
-import { verifyPassword } from '../../src/utils/password';
+import { verifyPassword } from '../../src/lib/password';
 import { freshMigratedDatabase } from './helpers/database';
 
 const PASSWORD = 'seed-test-password';

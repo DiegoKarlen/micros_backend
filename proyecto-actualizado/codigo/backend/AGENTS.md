@@ -7,11 +7,13 @@ API de MICROS 2.0: Express 5, TypeScript y Zod. Leé primero `../AGENTS.md`.
 ```
 src/
 ├── app.ts           arma la app de Express (sin escuchar en un puerto, para poder testearla)
-├── index.ts         arranca el servidor
-├── config/          variables de entorno validadas con Zod
+├── index.ts         arranca: config, logger, Prisma, repositories, services, servidor y apagado ordenado
+├── config/          variables de entorno validadas con Zod (loadConfig)
 ├── db/              cliente de Prisma (createPrismaClient)
 ├── generated/       cliente que genera Prisma (no se versiona)
-├── routes/          una ruta base por recurso (doc 8)
+├── lib/             piezas sin capa: AppError, logger, OpenAPI, apagado, contraseñas
+├── middleware/      requestId y log, errores, seguridad (helmet y CORS), rate limiting
+├── routes/          una ruta base por recurso (doc 8), montadas en /api/v1 desde routes/index.ts
 ├── controllers/     validan con Zod y llaman al service
 ├── services/        reglas de negocio y permisos
 └── repositories/    acceso a la base; los únicos que usan Prisma
@@ -19,21 +21,47 @@ prisma/
 ├── schema.prisma    esquema de la base (sale del doc 7)
 ├── migrations/      migraciones SQL, en orden
 └── seed.ts          datos de ejemplo para desarrollo
-tests/               tests con Vitest + Supertest
+tests/               tests unitarios con Vitest + Supertest (sin base)
 tests/integration/   tests contra MySQL real
 ```
 
+## Capas
+
+Un pedido entra por la ruta y baja siempre en este orden: **route → controller → service → repository**.
+
+| Capa       | Hace                                                                                              | No hace                   |
+| ---------- | ------------------------------------------------------------------------------------------------- | ------------------------- |
+| route      | Asocia método y ruta con un controller. Suma middlewares (por ejemplo el rate limiting estricto). | Lógica                    |
+| controller | Valida la entrada con el esquema Zod de `@micros/shared`, llama al service y arma la respuesta.   | Reglas de negocio ni base |
+| service    | Reglas de negocio y permisos. Tira `AppError` con un mensaje para el usuario.                     | Importar Prisma           |
+| repository | Consulta la base con Prisma, siempre filtrando por la empresa activa (`companyWhere`, RN-08).     | Reglas de negocio         |
+
+Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `createXController(service)`), así se testea con dobles sin base. `repositories/index.ts` y `services/index.ts` arman todas; `index.ts` les pasa el cliente único de Prisma.
+
 ## Reglas
 
-- **Un recurso, un controller, una ruta base** (doc 8). No hay rutas por rol (`/driver/...`, `/parent/...`): el service decide qué ve cada rol.
+- **Un recurso, un controller, una ruta base** (doc 8), bajo `/api/v1`. No hay rutas por rol (`/driver/...`, `/parent/...`): el service decide qué ve cada rol.
 - **Archivos por capa:** `<resource>.routes.ts`, `<resource>.controller.ts`, `<resource>.service.ts`, `<resource>.repository.ts`.
-- **Prisma solo en `repositories/`.** Un controller o un service nunca importa Prisma.
-- **Cada repository recibe la empresa activa** y filtra por ella. Un id de otra empresa responde 404.
-- **La configuración se lee solo desde `config/`**, validada con Zod. Nada de `process.env` suelto en el resto del código.
-- **Los esquemas de request y response** se importan de `@micros/shared`.
-- **Errores:** un solo formato `{ error: { code, message, fields? } }`, con el mensaje para el usuario en español (doc 8).
-- **Sin `console.log`:** se usa el logger (llega en la próxima fase).
+- **Prisma solo en `repositories/`** (y en `db/`, que arma el cliente). ESLint (`no-restricted-imports`) falla si un controller, service, middleware o lib importa el cliente; `tests/architecture.test.ts` lo comprueba.
+- **Cada repository recibe la empresa activa** (`CompanyScope`) y la usa en cada consulta con `companyWhere(scope, where)` y en cada alta con `companyData(scope, data)`. Las tablas que llegan a la empresa por su tabla madre filtran por la relación (`{ route: companyWhere(scope) }`). Un id de otra empresa responde 404 (RN-08).
+- **La configuración se lee solo desde `config/`**, validada con Zod. Nada de `process.env` suelto en el resto del código. Una variable nueva va también en `.env.example`. En producción la API no arranca si falta un secreto o si quedó el valor de ejemplo.
+- **Los esquemas de request y response** se importan de `@micros/shared`. Un esquema con `.meta({ id })` sale como componente en la documentación.
+- **Errores:** se tira `new AppError(status, code, message, fields?)`. El manejador responde `{ error: { code, message, fields? } }` (doc 8). `message` es para el usuario: en español, simple y diciendo qué hacer (UX-09). Un `ZodError` sale solo como `400 VALIDATION_ERROR` con `fields`. Cualquier otro error responde 500 con un mensaje genérico y el `requestId`; el detalle queda en el log.
+- **Logs:** con el logger (pino, JSON de una línea), nunca `console.log`. Cada pedido lleva un `requestId` (header `x-request-id`) y deja una línea con método, ruta, estado y tiempo. No se loguean bodies, queries, IP ni datos personales; los campos comunes (email, teléfono, contraseña, tokens…) se tapan solos.
+- **Seguridad HTTP:** helmet, CORS cerrado a `FRONTEND_URL` fuera de desarrollo, tope del body (`BODY_LIMIT`) y rate limiting general. El limitador estricto (`rateLimiters.strict`) va en login, recuperar contraseña y endpoints públicos.
+- **Documentación:** `/api/v1/docs` (y `/api/v1/docs/openapi.json`), solo fuera de producción. Sale de los `RouteDoc` de cada módulo.
 - **Tests:** cada endpoint tiene tests de su caso feliz, de validación, de permisos por rol y de aislamiento entre empresas.
+
+## Cómo crear un endpoint nuevo
+
+Con `GET /api/v1/health` de ejemplo (RNF-16):
+
+1. **Esquema en `shared/`.** `shared/src/health.ts` define `healthResponseSchema` con Zod y `.meta({ id: 'HealthResponse' })`, y se exporta en `shared/src/index.ts`. Si el endpoint recibe un body, su esquema va ahí también.
+2. **Repository.** `src/repositories/health.repository.ts` define la interfaz (`HealthRepository`) y `createHealthRepository(prisma)`. Se suma en `src/repositories/index.ts`. Si la tabla es de una empresa, cada método recibe el `CompanyScope` y usa `companyWhere`.
+3. **Service.** `src/services/health.service.ts`: `createHealthService(repository)` con la regla (base caída → `degraded`). Se suma en `src/services/index.ts`.
+4. **Controller.** `src/controllers/health.controller.ts`: llama al service, valida la respuesta con el esquema compartido y elige el estado HTTP (200 o 503). Para un body: `const input = schema.parse(req.body)`; si no es válido, el manejador responde 400.
+5. **Ruta y documentación.** `src/routes/health.routes.ts` exporta `createHealthRouter(service)` y `healthDocs` (método, ruta, resumen y respuestas). En `src/routes/index.ts` se monta con `router.use('/health', …)` y se suma `healthDocs` a `routeDocs`.
+6. **Tests.** Unitarios del service con un repository falso (`tests/health.service.test.ts`) y del endpoint con `testApp()` y services falsos (`tests/app.test.ts`). De integración contra MySQL (`tests/integration/api.test.ts`). El nombre de cada test lleva el código del requerimiento (`[RNF-16] …`).
 
 ## Base de datos
 
@@ -50,7 +78,8 @@ Prisma 7 con MySQL 8 y el adapter de MariaDB. La base local es la de `../databas
 ## Comandos
 
 ```bash
-pnpm dev                  # servidor con recarga (tsx watch)
+pnpm dev                  # servidor con recarga (tsx watch), en http://localhost:3000/api/v1
+                          # documentación: http://localhost:3000/api/v1/docs
 pnpm test                 # tests unitarios (Vitest)
 pnpm test:integration     # tests contra MySQL (DATABASE_URL_TEST)
 pnpm typecheck

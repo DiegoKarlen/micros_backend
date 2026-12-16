@@ -30,6 +30,24 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // Capas del backend: solo los repositories (y db/, que arma el cliente) usan Prisma (doc 8).
+    files: ['backend/src/**/*.ts'],
+    ignores: ['backend/src/repositories/**', 'backend/src/db/**', 'backend/src/index.ts', 'backend/src/generated/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/generated/prisma', '**/generated/prisma/**', '@prisma/*', '**/db/client', '**/db'],
+              message: 'Prisma solo se usa en src/repositories. Pedile los datos a un repository.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['frontend/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
   },
