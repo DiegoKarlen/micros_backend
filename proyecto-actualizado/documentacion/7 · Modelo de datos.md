@@ -1552,7 +1552,7 @@ Un período de membresía de una empresa, de un vencimiento al siguiente. Se pag
 | company_id | BIGINT | → company |
 | starts_on | DATE | Primer día del período: el día de vencimiento de la empresa, company.billing_day (D-42) |
 | ends_on | DATE | Último día del período: el día anterior al próximo vencimiento (D-42) |
-| price_tier_id | BIGINT | → price_tier. La más alta del período (RN-10) |
+| price_tier_id | BIGINT | → price_tier. La más alta del período (RN-10). Si no llega a ninguna (por ejemplo, sin pasajeros), la más baja vigente (17/12) |
 | peak_passengers | INT |  |
 | amount_usd | DECIMAL(10,2) |  |
 | due_on | DATE | Vencimiento del pago: el primer día del período, porque se paga por adelantado (D-42, 16/12). Los días de gracia se cuentan desde acá (RN-13) |
@@ -1595,7 +1595,7 @@ Bajas y cambios importantes con fecha y usuario (E-09, RN-71).
 |---|---|---|
 | id | BIGINT | PK, autoincremental |
 | company_id | BIGINT | → company, nulo |
-| user_id | BIGINT | → user |
+| user_id | BIGINT | → user, nulo. Nulo: lo hizo el sistema solo, en una tarea programada (por ejemplo, el fin de la prueba); la API lo muestra como «Sistema» (17/12) |
 | entity | VARCHAR(40) | Ej. passenger, mark, fee_payment |
 | entity_id | BIGINT |  |
 | passenger_id | BIGINT | → passenger, nulo. El pasajero al que se refiere el cambio, para ver su historial completo con el filtro por pasajero (E-09). Nulo si el cambio no toca a un pasajero (17/12) |

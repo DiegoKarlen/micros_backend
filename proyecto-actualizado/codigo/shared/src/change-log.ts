@@ -66,9 +66,13 @@ export const changeLogEntrySchema = z
   .object({
     id: z.string(),
     createdAt: z.iso.datetime(),
+    author: z.string().describe('Quién lo hizo, para mostrar: su nombre y apellido, o «Sistema» (17/12)'),
     user: z
       .object({ id: z.string(), firstName: z.string(), lastName: z.string(), isSystemAdmin: z.boolean() })
-      .describe('Quién lo hizo. isSystemAdmin: lo hizo el administrador del sistema (D-45)'),
+      .nullable()
+      .describe(
+        'Quién lo hizo. isSystemAdmin: lo hizo el administrador del sistema (D-45). null: lo hizo el sistema solo, en una tarea programada (17/12)',
+      ),
     entity: z.string(),
     entityId: z.string(),
     passengerId: z.string().nullable().describe('El pasajero al que se refiere el cambio; nulo si no toca a ninguno'),

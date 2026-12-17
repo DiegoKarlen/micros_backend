@@ -3,6 +3,7 @@ import { addDays, dateInZone, firstDueDateFrom, nextDueDate } from '../lib/dates
 import type { Logger } from '../lib/logger';
 import type { MembershipRepository } from '../repositories/membership.repository';
 import type { Transactions } from '../repositories/transaction';
+import type { ChangeLogService } from './change-log.service';
 
 /** Qué hizo una corrida del fin de la prueba. */
 export interface EndTrialsResult {
@@ -28,10 +29,11 @@ export interface MembershipService {
 export function createMembershipService(deps: {
   membership: MembershipRepository;
   transactions: Transactions;
+  changeLog: ChangeLogService;
   clock: Clock;
   logger: Logger;
 }): MembershipService {
-  const { membership, transactions, clock, logger } = deps;
+  const { membership, transactions, changeLog, clock, logger } = deps;
 
   return {
     async endTrials() {
@@ -47,11 +49,27 @@ export function createMembershipService(deps: {
         await transactions.run(async (tx) => {
           if (!(await membership.endTrial(scope, tx))) return;
           result.activated++;
+          // Lo hizo el sistema solo: sin usuario, la API lo muestra como «Sistema» (E-09, 17/12).
+          await changeLog.record(
+            {
+              companyId: company.id,
+              userId: null,
+              entity: 'company',
+              entityId: company.id,
+              action: 'UPDATE',
+              before: { status: 'TRIAL' },
+              after: { status: 'ACTIVE' },
+            },
+            tx,
+          );
           const startsOn = firstDueDateFrom(company.trialEndsOn, company.billingDay);
           const passengers = await membership.countActivePassengers(scope, tx);
-          const tier = await membership.findPriceTier(passengers, startsOn, tx);
+          // Sin pasajeros (o menos que la primera franja) paga la franja más baja (17/12).
+          const tier =
+            (await membership.findPriceTier(passengers, startsOn, tx)) ??
+            (await membership.findLowestPriceTier(startsOn, tx));
           if (!tier) {
-            // La empresa igual sale de la prueba; el período se puede cargar cuando haya una franja.
+            // No hay ninguna franja vigente: la empresa igual sale de la prueba; el período se carga cuando haya una.
             result.withoutPeriod++;
             logger.error(
               { companyId: company.id.toString(), passengers, startsOn },

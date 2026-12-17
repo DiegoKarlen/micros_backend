@@ -989,7 +989,7 @@ model Parameter {
 model ChangeLog {
   id          BigInt     @id @default(autoincrement())
   companyId   BigInt?    @map("company_id")
-  userId      BigInt     @map("user_id")
+  userId      BigInt?    @map("user_id")
   entity      String     @db.VarChar(40)
   entityId    BigInt     @map("entity_id")
   passengerId BigInt?    @map("passenger_id")
@@ -998,7 +998,7 @@ model ChangeLog {
   after       Json?
   createdAt   DateTime   @default(now()) @map("created_at") @db.DateTime(3)
   company     Company?   @relation("change_log_company_id", fields: [companyId], references: [id], onDelete: Restrict)
-  user        User       @relation("change_log_user_id", fields: [userId], references: [id], onDelete: Restrict)
+  user        User?      @relation("change_log_user_id", fields: [userId], references: [id], onDelete: Restrict)
   passenger   Passenger? @relation("change_log_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
 
   @@index([companyId, createdAt])

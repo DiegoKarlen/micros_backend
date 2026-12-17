@@ -121,6 +121,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     membership: createMembershipService({
       membership: repositories.membership,
       transactions: repositories.transactions,
+      changeLog,
       clock: deps.clock,
       logger: deps.logger,
     }),

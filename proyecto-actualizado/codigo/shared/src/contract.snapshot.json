@@ -93,29 +93,40 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "author": {
+            "type": "string",
+            "description": "Quién lo hizo, para mostrar: su nombre y apellido, o «Sistema» (17/12)"
+          },
           "user": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "type": "string"
+                  },
+                  "isSystemAdmin": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName",
+                  "isSystemAdmin"
+                ]
               },
-              "firstName": {
-                "type": "string"
-              },
-              "lastName": {
-                "type": "string"
-              },
-              "isSystemAdmin": {
-                "type": "boolean"
+              {
+                "type": "null"
               }
-            },
-            "required": [
-              "id",
-              "firstName",
-              "lastName",
-              "isSystemAdmin"
             ],
-            "description": "Quién lo hizo. isSystemAdmin: lo hizo el administrador del sistema (D-45)"
+            "description": "Quién lo hizo. isSystemAdmin: lo hizo el administrador del sistema (D-45). null: lo hizo el sistema solo, en una tarea programada (17/12)"
           },
           "entity": {
             "type": "string"
@@ -174,6 +185,7 @@
         "required": [
           "id",
           "createdAt",
+          "author",
           "user",
           "entity",
           "entityId",
@@ -220,29 +232,40 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "author": {
+            "type": "string",
+            "description": "Quién lo hizo, para mostrar: su nombre y apellido, o «Sistema» (17/12)"
+          },
           "user": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "type": "string"
+                  },
+                  "isSystemAdmin": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName",
+                  "isSystemAdmin"
+                ]
               },
-              "firstName": {
-                "type": "string"
-              },
-              "lastName": {
-                "type": "string"
-              },
-              "isSystemAdmin": {
-                "type": "boolean"
+              {
+                "type": "null"
               }
-            },
-            "required": [
-              "id",
-              "firstName",
-              "lastName",
-              "isSystemAdmin"
             ],
-            "description": "Quién lo hizo. isSystemAdmin: lo hizo el administrador del sistema (D-45)"
+            "description": "Quién lo hizo. isSystemAdmin: lo hizo el administrador del sistema (D-45). null: lo hizo el sistema solo, en una tarea programada (17/12)"
           },
           "entity": {
             "type": "string"
@@ -301,6 +324,7 @@
         "required": [
           "id",
           "createdAt",
+          "author",
           "user",
           "entity",
           "entityId",

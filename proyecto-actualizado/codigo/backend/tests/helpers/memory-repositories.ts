@@ -547,16 +547,13 @@ export function memoryRepositories() {
         return {
           total: rows.length,
           data: rows.slice((page - 1) * pageSize, page * pageSize).map((row) => {
-            const user = find(row.userId)!;
+            const user = row.userId === null ? undefined : find(row.userId)!;
             return {
               id: row.id,
               createdAt: row.createdAt,
-              user: {
-                id: user.id,
-                firstName: user.firstName,
-                lastName: user.lastName,
-                isSystemAdmin: user.isSystemAdmin,
-              },
+              user: user
+                ? { id: user.id, firstName: user.firstName, lastName: user.lastName, isSystemAdmin: user.isSystemAdmin }
+                : null,
               entity: row.entity,
               entityId: row.entityId,
               passengerId: row.passengerId ?? null,
@@ -600,6 +597,12 @@ export function memoryRepositories() {
             row.validFrom <= on &&
             (row.validTo === null || row.validTo >= on),
         );
+        return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
+      },
+      async findLowestPriceTier(on) {
+        const tier = priceTiers
+          .filter((row) => row.validFrom <= on && (row.validTo === null || row.validTo >= on))
+          .sort((a, b) => a.minPassengers - b.minPassengers || Number(a.id - b.id))[0];
         return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
       },
       async createPeriod(scope, period) {

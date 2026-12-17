@@ -26,19 +26,34 @@ function world() {
 
 describe('fin de la prueba (P-14, D-42)', () => {
   it('[P-14] the company whose trial ended becomes active; one still in trial or not in trial is left as is', async () => {
-    const { services, memory, trial } = world();
+    const context = world();
+    const { services, memory, trial } = context;
     const endsToday = trial({ trialEndsOn: '2026-12-16' });
     const endedBefore = trial({ trialEndsOn: '2026-12-01' });
     const endsTomorrow = trial({ trialEndsOn: '2026-12-17' });
     const suspended = memory.createCompany({ status: 'SUSPENDED', trialEndsOn: '2026-12-01' });
 
-    expect(await services.membership.endTrials()).toEqual({ activated: 2, withoutPeriod: 2 });
+    expect(await services.membership.endTrials()).toEqual({ activated: 2, withoutPeriod: 0 });
     expect([endsToday, endedBefore, endsTomorrow, suspended].map((company) => company.status)).toEqual([
       'ACTIVE',
       'ACTIVE',
       'TRIAL',
       'SUSPENDED',
     ]);
+    // Cada paso a activa queda en el registro de cambios, hecho por el sistema (E-09, 17/12).
+    expect(memory.changeLog).toEqual(
+      [endsToday, endedBefore].map((company) => ({
+        id: expect.any(BigInt),
+        companyId: company.id,
+        userId: null,
+        entity: 'company',
+        entityId: company.id,
+        action: 'UPDATE',
+        before: { status: 'TRIAL' },
+        after: { status: 'ACTIVE' },
+        createdAt: context.clock(),
+      })),
+    );
   });
 
   it('[P-14] [RNF-19] the trial ends when the day of the company starts, in its time zone', async () => {
@@ -122,9 +137,21 @@ describe('fin de la prueba (P-14, D-42)', () => {
     expect(periodsOf(after)[0]).toMatchObject({ startsOn: '2026-12-22', priceTierId: next.id, amountUsd: '35.00' });
   });
 
-  it('[P-14] without a tier for its passengers it still leaves the trial, and the error stays in the log', async () => {
-    const { services, trial, periodsOf, logLines } = world();
-    // Ninguna franja cubre cero pasajeros.
+  it('[P-14] a company without passengers pays the lowest tier in force (17/12)', async () => {
+    const { services, memory, trial, small, periodsOf } = world();
+    // Una franja más barata que ya no vale, y otra que todavía no empezó: no cuentan.
+    memory.addPriceTier({ minPassengers: 0, maxPassengers: 0, priceUsd: '10.00', validTo: '2026-12-15' });
+    memory.addPriceTier({ minPassengers: 0, maxPassengers: 0, priceUsd: '12.00', validFrom: '2026-12-17' });
+    const empty = trial({});
+    expect(await services.membership.endTrials()).toEqual({ activated: 1, withoutPeriod: 0 });
+    expect(periodsOf(empty)).toEqual([
+      expect.objectContaining({ priceTierId: small.id, peakPassengers: 0, amountUsd: '30.00' }),
+    ]);
+  });
+
+  it('[P-14] with no tier in force at all it still leaves the trial, and the error stays in the log', async () => {
+    const { services, memory, trial, periodsOf, logLines } = world();
+    memory.priceTiers.length = 0;
     const empty = trial({});
     expect(await services.membership.endTrials()).toEqual({ activated: 1, withoutPeriod: 1 });
     expect(empty.status).toBe('ACTIVE');
@@ -151,6 +178,7 @@ describe('fin de la prueba (P-14, D-42)', () => {
     memory.repositories.membership.findTrialsEndingBy = async () => stale;
     expect(await services.membership.endTrials()).toEqual({ activated: 0, withoutPeriod: 0 });
     expect(periodsOf(company)).toHaveLength(1);
+    expect(memory.changeLog).toHaveLength(1);
   });
 
   it('[P-14] an existing period starting that day is kept', async () => {
@@ -182,6 +210,7 @@ describe('fin de la prueba (P-14, D-42)', () => {
     };
     await expect(services.membership.endTrials()).rejects.toThrow('database down');
     expect(company.status).toBe('TRIAL');
+    expect(memory.changeLog).toEqual([]);
 
     memory.repositories.membership.createPeriod = createPeriod;
     await services.membership.endTrials();
@@ -196,7 +225,7 @@ describe('fin de la prueba (P-14, D-42)', () => {
     expect(job.nextRun(new Date('2026-12-16T12:59:59.999Z'))).toEqual(new Date('2026-12-16T13:00:00.000Z'));
     expect(job.nextRun(new Date('2026-12-16T23:30:00.000Z'))).toEqual(new Date('2026-12-17T00:00:00.000Z'));
     const company = trial({});
-    expect(await job.run()).toEqual({ activated: 1, withoutPeriod: 1 });
+    expect(await job.run()).toEqual({ activated: 1, withoutPeriod: 0 });
     expect(company.status).toBe('ACTIVE');
   });
 });

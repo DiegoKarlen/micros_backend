@@ -596,6 +596,23 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     ).toEqual([{ passengerId: null }]);
   });
 
+  it('[E-09] keeps a change made by the system, without user (17/12)', async () => {
+    const sur = await company();
+    await repositories.changeLog.record(
+      {
+        companyId: sur.id,
+        userId: null,
+        entity: 'company',
+        entityId: sur.id,
+        action: 'UPDATE',
+        after: { status: 'ACTIVE' },
+      },
+      now,
+    );
+    const { data } = await repositories.changeLog.list(sur.scope, { page: 1, pageSize: 50 });
+    expect(data).toEqual([expect.objectContaining({ user: null, entity: 'company', after: { status: 'ACTIVE' } })]);
+  });
+
   it('[RN-71] keeps the row, with ids as text inside the JSON', async () => {
     const sur = await company();
     const someone = await person();
@@ -914,6 +931,29 @@ describe('membership repository (P-14, D-42, RN-10, RN-11)', () => {
     expect(await find(5000, '2090-12-31')).toEqual({ id: large.id, priceUsd: '80.00' });
     expect(await find(0, '2090-07-01')).toBeNull();
     expect(await find(11, '2089-12-31')).toBeNull();
+  });
+
+  it('[P-14] finds the lowest tier in force that day (17/12)', async () => {
+    const tier = (minPassengers: number, validFrom: string, validTo: string | null) =>
+      client.priceTier.create({
+        data: {
+          minPassengers,
+          maxPassengers: null,
+          priceUsd: '1.00',
+          validFrom: day(validFrom),
+          validTo: validTo ? day(validTo) : null,
+        },
+      });
+    // Desde 0 pasajeros, para quedar por debajo de las franjas de otros tests.
+    const old = await tier(0, '2092-01-01', '2092-06-30');
+    const higher = await tier(5, '2092-01-01', null);
+    const lowest = await tier(0, '2092-07-01', null);
+    expect(await repositories.membership.findLowestPriceTier('2092-06-30')).toEqual({ id: old.id, priceUsd: '1.00' });
+    expect(await repositories.membership.findLowestPriceTier('2092-07-01')).toEqual({
+      id: lowest.id,
+      priceUsd: '1.00',
+    });
+    expect(higher.minPassengers).toBe(5);
   });
 
   it('[D-42] creates the period of the company, once per first day', async () => {

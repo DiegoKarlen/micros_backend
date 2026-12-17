@@ -53,7 +53,8 @@ describe('registro de cambios (E-09, RN-71)', () => {
         {
           id: '1001',
           createdAt: '2026-12-12T12:00:00.000Z',
-          user: { id: admin.userId.toString(), firstName: 'Ana', lastName: expect.any(String), isSystemAdmin: false },
+          author: 'Ana Pérez',
+          user: { id: admin.userId.toString(), firstName: 'Ana', lastName: 'Pérez', isSystemAdmin: false },
           entity: 'company_member',
           entityId: '9',
           passengerId: null,
@@ -65,6 +66,34 @@ describe('registro de cambios (E-09, RN-71)', () => {
         expect.objectContaining({ id: '1000', entity: 'company', before: { name: 'Sur' }, after: { name: 'Norte' } }),
       ],
     });
+  });
+
+  it('[E-09] a change made by the system alone shows «Sistema» as its author (17/12)', async () => {
+    const { add, list, services, memory, company, clock } = await world();
+    company.status = 'TRIAL';
+    company.trialEndsOn = '2026-12-16';
+    await services.membership.endTrials();
+    add('2026-12-01T12:00:00Z');
+    const response = await list();
+    expect(response.body.data).toEqual([
+      {
+        id: expect.any(String),
+        createdAt: clock().toISOString(),
+        author: 'Sistema',
+        user: null,
+        entity: 'company',
+        entityId: company.id.toString(),
+        passengerId: null,
+        action: 'UPDATE',
+        before: { status: 'TRIAL' },
+        after: { status: 'ACTIVE' },
+      },
+      expect.objectContaining({
+        author: expect.stringMatching(/^Ana /),
+        user: expect.objectContaining({ firstName: 'Ana' }),
+      }),
+    ]);
+    expect(memory.changeLog.at(0)).toMatchObject({ userId: null, companyId: company.id });
   });
 
   it('[RN-08] never shows the changes of another company, nor the ones without company', async () => {

@@ -474,6 +474,7 @@ describe('responses keep every field, with their types', () => {
           {
             id: '9',
             createdAt: at,
+            author: 'Ana Pérez',
             user: { id: '1', firstName: 'Ana', lastName: 'Pérez', isSystemAdmin: false },
             entity: 'company_member',
             entityId: '4',
@@ -485,6 +486,7 @@ describe('responses keep every field, with their types', () => {
           {
             id: '8',
             createdAt: at,
+            author: 'Admin MICROS',
             user: { id: '2', firstName: 'Admin', lastName: 'MICROS', isSystemAdmin: true },
             entity: 'company',
             entityId: '3',
@@ -493,8 +495,20 @@ describe('responses keep every field, with their types', () => {
             before: null,
             after: { asSystemAdmin: true },
           },
+          {
+            id: '7',
+            createdAt: at,
+            author: 'Sistema',
+            user: null,
+            entity: 'company',
+            entityId: '3',
+            passengerId: null,
+            action: 'UPDATE',
+            before: { status: 'TRIAL' },
+            after: { status: 'ACTIVE' },
+          },
         ],
-        total: 2,
+        total: 3,
       },
     ],
     [

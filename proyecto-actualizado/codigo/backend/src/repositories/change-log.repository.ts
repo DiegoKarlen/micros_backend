@@ -9,7 +9,8 @@ import { dbOf, type Tx } from './transaction';
  */
 export interface ChangeLogEntry {
   companyId: bigint | null;
-  userId: bigint;
+  /** Quién lo hizo. null: el sistema, en una tarea programada (17/12). */
+  userId: bigint | null;
   entity: string;
   entityId: bigint;
   /** El pasajero al que se refiere el cambio, para ver su historial completo (E-09). */
@@ -23,7 +24,8 @@ export interface ChangeLogEntry {
 export interface ChangeLogRecord {
   id: bigint;
   createdAt: Date;
-  user: { id: bigint; firstName: string; lastName: string; isSystemAdmin: boolean };
+  /** null: lo hizo el sistema (17/12). */
+  user: { id: bigint; firstName: string; lastName: string; isSystemAdmin: boolean } | null;
   entity: string;
   entityId: bigint;
   passengerId: bigint | null;

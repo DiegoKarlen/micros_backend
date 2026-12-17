@@ -6,6 +6,9 @@ import type { CompanyRepository } from '../repositories/company.repository';
 import type { Tx } from '../repositories/transaction';
 import { companyScopeOf, type Access } from './permission.service';
 
+/** Cómo se muestra el autor de un cambio que no hizo una persona (17/12). */
+export const SYSTEM_AUTHOR = 'Sistema';
+
 /** ChangeLogService (doc 8, transversal): guarda cada alta, baja y cambio importante (E-09, RN-71). */
 export interface ChangeLogService {
   /** Con `tx`, dentro de la misma transacción que el cambio: o quedan los dos o ninguno. */
@@ -45,7 +48,9 @@ export function createChangeLogService(deps: {
         data: data.map((row) => ({
           id: row.id.toString(),
           createdAt: row.createdAt.toISOString(),
-          user: { ...row.user, id: row.user.id.toString() },
+          // Sin usuario lo hizo el sistema solo, en una tarea programada (17/12).
+          author: row.user ? `${row.user.firstName} ${row.user.lastName}` : SYSTEM_AUTHOR,
+          user: row.user && { ...row.user, id: row.user.id.toString() },
           entity: row.entity,
           entityId: row.entityId.toString(),
           passengerId: row.passengerId?.toString() ?? null,
