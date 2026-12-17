@@ -247,12 +247,7 @@ export interface PlacesConfig {
 
 /** El proveedor de la configuración. `auto`: Google si hay clave, si no OpenStreetMap. */
 export function createPlaceFinder(config: PlacesConfig, deps: { fetch: Fetch; logger: Logger }): PlaceFinder {
-  const provider =
-    config.PLACES_PROVIDER === 'auto'
-      ? config.GOOGLE_MAPS_API_KEY
-        ? 'google'
-        : 'openstreetmap'
-      : config.PLACES_PROVIDER;
+  const provider = config.PLACES_PROVIDER === 'auto' && config.GOOGLE_MAPS_API_KEY ? 'google' : config.PLACES_PROVIDER;
   if (provider === 'none') return new MemoryPlaceFinder();
   if (provider === 'google') {
     // La configuración no deja elegir google sin clave.

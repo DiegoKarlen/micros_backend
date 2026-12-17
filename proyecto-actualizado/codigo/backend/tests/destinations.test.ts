@@ -218,7 +218,7 @@ describe('destinos (R-14)', () => {
   });
 });
 
-describe('lugares para elegir en el mapa (R-14, D-17)', () => {
+describe('lugares para elegir en el mapa: R-14 y D-17', () => {
   it('[D-17] [R-14] searches places by name or address in the country of the company, without a catalog', async () => {
     const world = await destinationWorld();
     world.places.places.push(
@@ -233,7 +233,7 @@ describe('lugares para elegir en el mapa (R-14, D-17)', () => {
       data: [{ name: 'Colegio Alemán', addressLine: 'Av. Ricaldoni 2421, Montevideo', lat: -34.884123, lng: -56.1635 }],
     });
     // Busca en el país de la empresa activa, sin punto cercano.
-    expect(world.places.queries).toEqual([{ text: 'ricaldoni', country: 'UY' }]);
+    expect(world.places.queries).toStrictEqual([{ text: 'ricaldoni', country: 'UY' }]);
     // Buscar no guarda nada: el destino se crea al elegirlo.
     expect(world.memory.destinations).toEqual([]);
   });
@@ -257,6 +257,8 @@ describe('lugares para elegir en el mapa (R-14, D-17)', () => {
     expect(await fields('?search=club&lat=0&lng=-181')).toEqual({ lng: expect.any(String) });
     expect((await world.destinations.places('?search=abc')).status).toBe(200);
     expect((await world.destinations.places(`?search=${'x'.repeat(120)}&lat=90&lng=180`)).status).toBe(200);
+    // Sin punto no va `near`, ni siquiera vacío.
+    expect(world.places.queries[0]).toStrictEqual({ text: 'abc', country: 'UY' });
     expect(world.places.queries).toHaveLength(2);
   });
 });

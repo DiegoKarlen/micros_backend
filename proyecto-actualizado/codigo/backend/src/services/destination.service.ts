@@ -141,7 +141,8 @@ export function createDestinationService(deps: {
       const found = await places.suggest({
         text: search,
         country,
-        ...(lat !== undefined && lng !== undefined && { near: { lat, lng } }),
+        // El esquema deja lat y lng juntos o ninguno.
+        ...(lat !== undefined && { near: { lat, lng: lng! } }),
       });
       return { data: found.map((place) => ({ ...place, lat: round6(place.lat), lng: round6(place.lng) })) };
     },

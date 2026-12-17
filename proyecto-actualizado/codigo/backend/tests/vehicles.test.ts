@@ -203,10 +203,14 @@ describe('vehículos (E-03)', () => {
       after: { licensePlate: 'AAA 2', seats: 12, regularDriverId: world.driver.userId.toString(), active: true },
     });
 
+    // Sin conductor en el cambio, el habitual sigue.
+    const keeps = await world.vehicles.update(stored.id, { seats: 14 });
+    expect(keeps.body).toMatchObject({ seats: 14, regularDriver: world.driverOf(world.driver.userId) });
     // null saca al conductor habitual; lo demás queda como estaba.
     const removed = await world.vehicles.update(stored.id, { regularDriverId: null });
-    expect(removed.body).toMatchObject({ licensePlate: 'AAA 2', seats: 12, regularDriver: null });
+    expect(removed.body).toMatchObject({ licensePlate: 'AAA 2', seats: 14, regularDriver: null });
     const seatsOnly = await world.vehicles.update(stored.id, { seats: 30 });
+    expect(world.memory.changeLog.at(-1)!.after).toMatchObject({ seats: 30, regularDriverId: null });
     expect(seatsOnly.body).toMatchObject({ licensePlate: 'AAA 2', seats: 30, regularDriver: null });
   });
 

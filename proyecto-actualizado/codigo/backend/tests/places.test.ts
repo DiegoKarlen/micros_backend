@@ -53,6 +53,11 @@ describe('lugares: distancias y mezcla (D-17)', () => {
     const near = place('A cerca', -34.9 + 0.0008);
     const far = place('B', -34.9 + 0.00091);
     expect(mergePlaces([[a], [near, far]])).toEqual([a, far]);
+    // A 100 m justos (el punto exacto en coma flotante) ya son dos lugares.
+    const origin = { name: 'O', addressLine: 'O', lat: 0, lng: 0 };
+    const at100 = { name: 'C', addressLine: 'C', lat: 0.0008993216059187306, lng: 0 };
+    expect(distanceMeters(origin, at100)).toBe(100);
+    expect(mergePlaces([[origin, at100]])).toEqual([origin, at100]);
     const many = Array.from({ length: 8 }, (_, i) => place(`P${i}`, -34 - i));
     expect(mergePlaces([many.slice(0, 3), many.slice(3)])).toEqual(many.slice(0, MAX_PLACES));
     expect(mergePlaces([])).toEqual([]);
@@ -289,6 +294,8 @@ describe('lugares: varios proveedores', () => {
 
   it('the memory finder answers the loaded places that contain the text, and keeps the queries', async () => {
     const memory = new MemoryPlaceFinder();
+    expect(memory.places).toEqual([]);
+    expect(memory.queries).toEqual([]);
     memory.places.push(place('Club Biguá', -34.9), {
       name: 'Plaza',
       addressLine: 'Av. Brasil 1',
