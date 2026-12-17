@@ -363,7 +363,7 @@ Lo que ve la empresa de su membresía con el sistema.
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/change-log` | Bajas y cambios de la empresa, con filtro por entidad, pasajero y fechas. | AE | E-09 |
+| GET | `/change-log` | Bajas y cambios de la empresa, con filtro por entidad, pasajero y fechas. Lo que hace el sistema solo figura con el autor «Sistema». | AE | E-09 |
 
 ### 19. Administración del sistema · `/admin`
 
@@ -427,7 +427,7 @@ No son endpoints: las corre el servidor solo.
 |---|---|---|---|
 | Viaje demorado (`delayedTripsJob`) | Cada minuto | Avisa los viajes que no empezaron X minutos después de su hora. | N-07, RN-52 |
 | Cierre de viajes viejos (`closeStaleTripsJob`) | Cada hora | Cierra los viajes que quedaron en curso de días anteriores. | RN-45 |
-| Fin de la prueba (`endTrialsJob`) | Cada hora | Pasa a activa la empresa cuya prueba terminó. | P-14 |
+| Fin de la prueba (`endTrialsJob`) | Cada hora | Pasa a activa la empresa cuya prueba terminó y le crea su primer período de membresía, que vence el primer día (D-42). Sin pasajeros, paga la franja más baja. Queda en el registro de cambios con el autor «Sistema». Desde ahí sigue el pago o la suspensión de cualquier empresa. | P-14, D-42 |
 | Cierre mensual (`monthlyCloseJob`) | Fin de mes de cada zona horaria | Cierra el mes de membresía de cada empresa con su franja más alta. | P-06, RN-10 |
 | Vencimiento y suspensión (`membershipDueJob`) | Cada hora | Recordatorios de membresía, aviso fijo y suspensión automática. | P-15, P-16, RN-13 |
 | Recordatorios de cuotas (`feeRemindersJob`) | Cada 15 minutos | Manda los recordatorios a la hora configurada de cada empresa. | C-06 |

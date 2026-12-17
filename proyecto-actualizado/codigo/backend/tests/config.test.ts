@@ -19,8 +19,21 @@ describe('loadConfig', () => {
       TRUST_PROXY: 0,
       SMTP_PORT: 587,
       SMTP_SECURE: false,
+      JOBS_ENABLED: true,
+      JOBS_TIME_ZONE: 'America/Montevideo',
       isProduction: false,
     });
+  });
+
+  it('turns the scheduled jobs off and changes their time zone', () => {
+    expect(loadConfig({ ...BASE, JOBS_ENABLED: 'false', JOBS_TIME_ZONE: 'Europe/Madrid' })).toMatchObject({
+      JOBS_ENABLED: false,
+      JOBS_TIME_ZONE: 'Europe/Madrid',
+    });
+    expect(() => loadConfig({ ...BASE, JOBS_TIME_ZONE: 'Mars/Olympus' })).toThrow(
+      'JOBS_TIME_ZONE: must be an IANA time zone, like America/Montevideo',
+    );
+    expect(() => loadConfig({ ...BASE, JOBS_ENABLED: 'yes' })).toThrow(/JOBS_ENABLED/);
   });
 
   it('is silent in tests unless a log level is given', () => {

@@ -49,6 +49,7 @@ const ENDPOINTS: {
   // Cada pedido usa una invitación nueva, mandada por el responsable: el responsable maneja solo las suyas.
   { method: 'post', path: '/invitations/:invitation/resend', action: 'invitation.resend', doc8: ['ADMIN', 'GUARDIAN'] },
   { method: 'delete', path: '/invitations/:invitation', action: 'invitation.cancel', doc8: ['ADMIN'] },
+  { method: 'get', path: '/change-log', action: 'changeLog.list', doc8: ['ADMIN'] },
 ];
 
 describe('matriz de permisos (A-11)', () => {

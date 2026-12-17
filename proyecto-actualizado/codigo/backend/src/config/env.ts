@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+const isTimeZone = (value: string) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** Valores de ejemplo de `.env.example`: en producción no se aceptan. */
 const EXAMPLE_SECRET = /change-me/i;
 
@@ -44,6 +53,19 @@ const envSchema = z
     PASSWORD_RESET_URL: z.url().optional(),
     /** Página que abre el link de una invitación; se le agrega ?token=... Por defecto, la web (A-16). */
     INVITATION_URL: z.url().optional(),
+    /**
+     * Zona horaria de las tareas programadas de toda la base (doc 8), por ejemplo la retención de
+     * cada noche. Las de cada empresa usan la zona de la empresa (RNF-19).
+     */
+    JOBS_TIME_ZONE: z
+      .string()
+      .refine(isTimeZone, 'must be an IANA time zone, like America/Montevideo')
+      .default('America/Montevideo'),
+    /** Si este servidor corre las tareas programadas. Con varios servidores, alcanza con que las corra uno. */
+    JOBS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;

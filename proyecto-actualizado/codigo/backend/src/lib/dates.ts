@@ -20,3 +20,54 @@ export const toDbDate = (date: string): Date => new Date(`${date}T00:00:00Z`);
 
 /** Lo que devuelve Prisma de una columna DATE, como `AAAA-MM-DD`. */
 export const fromDbDate = (value: Date): string => value.toISOString().slice(0, 10);
+
+/** Cuántos milisegundos está adelantada la hora local de `timeZone` respecto de UTC en ese instante. */
+function zoneOffsetMs(instant: Date, timeZone: string): number {
+  const parts: Record<string, number> = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+      .formatToParts(instant)
+      .map((part) => [part.type, Number(part.value)]),
+  );
+  const part = (type: string) => parts[type]!;
+  const local = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'));
+  return local - Math.floor(instant.getTime() / 1000) * 1000;
+}
+
+/**
+ * El instante en que el reloj de `timeZone` marca ese día y esa hora (`HH:MM`), por ejemplo el
+ * comienzo de un día de la empresa para filtrar por fecha (RNF-19).
+ */
+export function zonedDateTime(date: string, time: string, timeZone: string): Date {
+  const asUtc = new Date(`${date}T${time}:00Z`).getTime();
+  // Se corrige dos veces por si en el medio cambia el horario de verano.
+  const first = asUtc - zoneOffsetMs(new Date(asUtc), timeZone);
+  return new Date(asUtc - zoneOffsetMs(new Date(first), timeZone));
+}
+
+/** El día de vencimiento de ese mes (`month` desde 0; 12 es enero del año siguiente). En los meses sin ese día, el último (D-42). */
+function dueDateIn(year: number, month: number, billingDay: number): string {
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(billingDay, lastDay))).toISOString().slice(0, 10);
+}
+
+/** El primer vencimiento (`billingDay` de cada mes, D-42) en `date` o después. */
+export function firstDueDateFrom(date: string, billingDay: number): string {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7)) - 1;
+  const sameMonth = dueDateIn(year, month, billingDay);
+  return sameMonth >= date ? sameMonth : dueDateIn(year, month + 1, billingDay);
+}
+
+/** El vencimiento del mes siguiente al de `dueDate` (D-42): el 31/1 con día 31 da el 28/2. */
+export function nextDueDate(dueDate: string, billingDay: number): string {
+  return dueDateIn(Number(dueDate.slice(0, 4)), Number(dueDate.slice(5, 7)), billingDay);
+}

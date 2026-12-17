@@ -1,6 +1,7 @@
 import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
+import type { NewMembershipPeriod } from '../../src/repositories/membership.repository';
 import type { CompanyRecord } from '../../src/repositories/company.repository';
 import type { InvitationRecord } from '../../src/repositories/invitation.repository';
 import type { MemberRecord } from '../../src/repositories/member.repository';
@@ -52,6 +53,18 @@ interface StoredPassenger {
   firstName: string;
   lastName: string;
   status: 'WAITING_FOR_FAMILY' | 'READY' | 'INACTIVE';
+  /** Cuenta para la franja (RN-10). */
+  activatedAt?: Date | null;
+}
+
+/** Una franja de precio (P-05). Fechas AAAA-MM-DD; null: sin tope o sin fin. */
+interface StoredPriceTier {
+  id: bigint;
+  minPassengers: number;
+  maxPassengers: number | null;
+  priceUsd: string;
+  validFrom: string;
+  validTo: string | null;
 }
 
 interface StoredInvitation {
@@ -111,7 +124,14 @@ export function memoryRepositories() {
   const routes: StoredRoute[] = [];
   const vehicles: StoredVehicle[] = [];
   const trips: { companyId: bigint | null; driverId: bigint }[] = [];
-  const changeLog: (ChangeLogEntry & { createdAt: Date })[] = [];
+  /** El histórico que borra la retención (RN-70): viajes (con lo que cuelga de ellos) y avisos. */
+  const history: { trips: { id: bigint; startedAt: Date }[]; notifications: { id: bigint; createdAt: Date }[] } = {
+    trips: [],
+    notifications: [],
+  };
+  const changeLog: (ChangeLogEntry & { id: bigint; createdAt: Date })[] = [];
+  const priceTiers: StoredPriceTier[] = [];
+  const periods: (NewMembershipPeriod & { id: bigint; companyId: bigint })[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
   let databaseUp = true;
 
@@ -127,6 +147,12 @@ export function memoryRepositories() {
     status: user.status,
   });
   const find = (userId: bigint) => users.find((user) => user.id === userId);
+  /** Saca del array los que cumplen y dice cuántos (como deleteMany). */
+  const removeWhere = <T>(rows: T[], matches: (row: T) => boolean) => {
+    const before = rows.length;
+    rows.splice(0, rows.length, ...rows.filter((row) => !matches(row)));
+    return before - rows.length;
+  };
   const findCompany = (companyId: bigint) => companies.find((company) => company.id === companyId);
 
   const memberRecord = (member: StoredMember): MemberRecord => {
@@ -172,6 +198,7 @@ export function memoryRepositories() {
       routes,
       vehicles,
       changeLog,
+      periods,
     ];
     const saved = stores.map((store) => ({ length: store.length, items: store.map((item) => ({ ...item })) }));
     try {
@@ -496,13 +523,101 @@ export function memoryRepositories() {
 
     changeLog: {
       async record(entry, now) {
-        changeLog.push({ ...entry, createdAt: now });
+        changeLog.push({ ...entry, id: id(), createdAt: now });
+      },
+      async list(scope, { entity, entityId, passengerId, from, to, page, pageSize }) {
+        // Como MySQL: el JSON guarda los BigInt como texto.
+        const json = (value: Record<string, unknown> | null | undefined) =>
+          value
+            ? (JSON.parse(
+                JSON.stringify(value, (_key, item: unknown) => (typeof item === 'bigint' ? item.toString() : item)),
+              ) as Record<string, unknown>)
+            : null;
+        const rows = changeLog
+          .filter(
+            (row) =>
+              row.companyId === scope.companyId &&
+              (entity === undefined || row.entity === entity) &&
+              (entityId === undefined || row.entityId === entityId) &&
+              (passengerId === undefined || row.passengerId === passengerId) &&
+              (from === undefined || row.createdAt >= from) &&
+              (to === undefined || row.createdAt < to),
+          )
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || Number(b.id - a.id));
+        return {
+          total: rows.length,
+          data: rows.slice((page - 1) * pageSize, page * pageSize).map((row) => {
+            const user = row.userId === null ? undefined : find(row.userId)!;
+            return {
+              id: row.id,
+              createdAt: row.createdAt,
+              user: user
+                ? { id: user.id, firstName: user.firstName, lastName: user.lastName, isSystemAdmin: user.isSystemAdmin }
+                : null,
+              entity: row.entity,
+              entityId: row.entityId,
+              passengerId: row.passengerId ?? null,
+              action: row.action,
+              before: json(row.before),
+              after: json(row.after),
+            };
+          }),
+        };
       },
     },
 
     parameters: { getValue: async (key) => parameters.get(key) ?? null },
 
     transactions: { run: (work) => transaction(work) },
+
+    membership: {
+      findTrialsEndingBy: async (lastDay) =>
+        companies
+          .filter(
+            (company) => company.status === 'TRIAL' && company.trialEndsOn !== null && company.trialEndsOn <= lastDay,
+          )
+          .map((company) => ({
+            id: company.id,
+            timeZone: company.timeZone,
+            trialEndsOn: company.trialEndsOn!,
+            billingDay: company.billingDay,
+          })),
+      async endTrial(scope) {
+        const company = companies.find((row) => row.id === scope.companyId && row.status === 'TRIAL');
+        if (company) company.status = 'ACTIVE';
+        return company !== undefined;
+      },
+      countActivePassengers: async (scope) =>
+        passengers.filter((p) => p.companyId === scope.companyId && p.activatedAt && p.status !== 'INACTIVE').length,
+      async findPriceTier(count, on) {
+        const tier = priceTiers.find(
+          (row) =>
+            row.minPassengers <= count &&
+            (row.maxPassengers === null || row.maxPassengers >= count) &&
+            row.validFrom <= on &&
+            (row.validTo === null || row.validTo >= on),
+        );
+        return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
+      },
+      async findLowestPriceTier(on) {
+        const tier = priceTiers
+          .filter((row) => row.validFrom <= on && (row.validTo === null || row.validTo >= on))
+          .sort((a, b) => a.minPassengers - b.minPassengers || Number(a.id - b.id))[0];
+        return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
+      },
+      async createPeriod(scope, period) {
+        if (periods.some((row) => row.companyId === scope.companyId && row.startsOn === period.startsOn)) return;
+        periods.push({ ...period, id: id(), companyId: scope.companyId });
+      },
+    },
+    retention: {
+      deleteTripsStartedBefore: async (before) => removeWhere(history.trips, (trip) => trip.startedAt < before),
+      deleteNotificationsCreatedBefore: async (before) =>
+        removeWhere(history.notifications, (notification) => notification.createdAt < before),
+      deleteSessionsExpiredBefore: async (now) => removeWhere(sessions, (session) => session.expiresAt <= now),
+      deletePasswordResetsExpiredBefore: async (now) => removeWhere(resets, (reset) => reset.expiresAt <= now),
+      deleteLoginAttemptsBefore: async (before) => removeWhere(attempts, (attempt) => attempt.createdAt < before),
+    },
 
     invitations: {
       async create(scope, data, now) {
@@ -642,6 +757,7 @@ export function memoryRepositories() {
 
   return {
     repositories,
+    history,
     users,
     sessions,
     devices,
@@ -652,6 +768,22 @@ export function memoryRepositories() {
     routes,
     changeLog,
     parameters,
+    priceTiers,
+    periods,
+    /** Una franja de precio vigente desde 2026 (P-05). */
+    addPriceTier(data: Partial<Omit<StoredPriceTier, 'id'>> = {}) {
+      const tier: StoredPriceTier = {
+        id: id(),
+        minPassengers: 1,
+        maxPassengers: null,
+        priceUsd: '30.00',
+        validFrom: '2026-01-01',
+        validTo: null,
+        ...data,
+      };
+      priceTiers.push(tier);
+      return tier;
+    },
     setDatabaseUp: (up: boolean) => {
       databaseUp = up;
     },

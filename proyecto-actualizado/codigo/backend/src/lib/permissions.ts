@@ -39,6 +39,8 @@ export const PERMISSIONS = {
   'invitation.list': company('ADMIN'),
   'invitation.resend': company('ADMIN', 'GUARDIAN'),
   'invitation.cancel': company('ADMIN'),
+  // 18. Registro de cambios (E-09)
+  'changeLog.list': company('ADMIN'),
   // 19. Administración del sistema (P-12)
   'admin.company.enter': platform('SYSTEM_ADMIN'),
 } as const satisfies Record<string, Permission>;

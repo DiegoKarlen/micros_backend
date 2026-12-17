@@ -3,8 +3,10 @@ import { createApp } from './app';
 import { loadConfig } from './config/env';
 import { createPrismaClient } from './db/client';
 import { systemClock } from './lib/clock';
+import { createJobs } from './jobs';
 import { createLogger } from './lib/logger';
 import { createMailer } from './lib/mailer';
+import { createScheduler } from './lib/scheduler';
 import { createShutdown } from './lib/shutdown';
 import { createRepositories } from './repositories';
 import { createServices } from './services';
@@ -24,6 +26,17 @@ const server = createApp({ config, logger, services }).listen(config.PORT, () =>
   logger.info({ port: config.PORT, env: config.NODE_ENV }, 'MICROS API listening');
 });
 
-const shutdown = createShutdown({ server, disconnect: () => prisma.$disconnect(), logger });
+// Tareas programadas (doc 8): con JOBS_ENABLED=false este servidor no las corre.
+const scheduler = createScheduler({ jobs: createJobs(services, config), clock: systemClock, logger });
+if (config.JOBS_ENABLED) scheduler.start();
+
+const shutdown = createShutdown({
+  server,
+  disconnect: async () => {
+    scheduler.stop();
+    await prisma.$disconnect();
+  },
+  logger,
+});
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 process.on('SIGINT', () => void shutdown('SIGINT'));

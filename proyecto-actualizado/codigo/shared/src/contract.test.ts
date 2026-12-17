@@ -29,6 +29,8 @@ describe('API contract', () => {
         'AcceptInvitationRequest',
         'ActiveCompanyRequest',
         'AuthTokens',
+        'ChangeLogEntry',
+        'ChangeLogList',
         'ChangePasswordRequest',
         'Company',
         'CompanySessionResponse',
@@ -41,6 +43,7 @@ describe('API contract', () => {
         'InvitationLinkResponse',
         'InvitationList',
         'InvitationPreview',
+        'ListChangeLogQuery',
         'ListInvitationsQuery',
         'ListMembersQuery',
         'LoginRequest',
@@ -318,6 +321,54 @@ describe('[UX-09] error messages', () => {
     });
     expect(shared.acceptInvitationRequestSchema.parse({ token })).toEqual({ token });
   });
+
+  it('[E-09] change log filters', () => {
+    const query = shared.listChangeLogQuerySchema;
+    expect(query.parse({})).toEqual({ page: 1, pageSize: 50 });
+    expect(query.parse({ entity: ' company_member ', entityId: '7', from: '2026-12-01', to: '2026-12-01' })).toEqual({
+      entity: 'company_member',
+      entityId: '7',
+      from: '2026-12-01',
+      to: '2026-12-01',
+      page: 1,
+      pageSize: 50,
+    });
+    expect(query.safeParse({ entityId: '7' }).error!.issues).toEqual([
+      expect.objectContaining({
+        code: 'custom',
+        path: ['entity'],
+        message: 'Para ver un dato puntual, elegí también su tipo.',
+      }),
+    ]);
+    expect(query.safeParse({ from: '2026-12-02', to: '2026-12-01' }).error!.issues).toEqual([
+      expect.objectContaining({
+        code: 'custom',
+        path: ['to'],
+        message: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.',
+      }),
+    ]);
+    // Con una sola de las dos fechas no hay rango que revisar.
+    expect(messageOf(query, { from: '2026-12-02' })).toBe('accepted');
+    expect(messageOf(query, { to: '2026-12-01' })).toBe('accepted');
+    expect(messageOf(query, { entity: 'a'.repeat(41) })).toEqual({ entity: 'Elegí qué tipo de dato querés ver.' });
+    expect(messageOf(query, { entity: 'a'.repeat(40) })).toBe('accepted');
+    expect(messageOf(query, { entity: 'x', entityId: '1'.repeat(20) })).toEqual({ entityId: 'El id no es válido.' });
+    expect(query.parse({ passengerId: '1'.repeat(19) })).toMatchObject({ passengerId: '1'.repeat(19) });
+    for (const passengerId of ['1'.repeat(20), '-1', '1.5', '', 'a']) {
+      expect(messageOf(query, { passengerId }), passengerId).toEqual({ passengerId: 'El pasajero no es válido.' });
+    }
+    expect(messageOf(query, { from: '2026-12-02', to: '2026-12-01' })).toEqual({
+      to: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.',
+    });
+    for (const day of ['2026-02-29', '2026-13-01', '26-12-01', '2026-12-1', ' 2026-12-01']) {
+      expect(messageOf(query, { from: day }), day).toEqual({
+        from: 'Revisá la fecha desde: tiene que ser AAAA-MM-DD.',
+      });
+      expect(messageOf(query, { to: day }), day).toEqual({ to: 'Revisá la fecha hasta: tiene que ser AAAA-MM-DD.' });
+    }
+    expect(messageOf(query, { from: 5 })).toEqual({ from: 'Revisá la fecha desde: tiene que ser AAAA-MM-DD.' });
+    expect(messageOf(query, { from: '2028-02-29' })).toBe('accepted');
+  });
 });
 
 describe('responses keep every field, with their types', () => {
@@ -416,6 +467,51 @@ describe('responses keep every field, with their types', () => {
     ],
     ['HealthResponse', shared.healthResponseSchema, { status: 'degraded', database: 'down' }],
     [
+      'ChangeLogList',
+      shared.changeLogListSchema,
+      {
+        data: [
+          {
+            id: '9',
+            createdAt: at,
+            author: 'Ana Pérez',
+            user: { id: '1', firstName: 'Ana', lastName: 'Pérez', isSystemAdmin: false },
+            entity: 'company_member',
+            entityId: '4',
+            passengerId: '7',
+            action: 'DEACTIVATE',
+            before: { status: 'ACTIVE' },
+            after: { status: 'INACTIVE', unassignedRouteIds: ['5'] },
+          },
+          {
+            id: '8',
+            createdAt: at,
+            author: 'Admin MICROS',
+            user: { id: '2', firstName: 'Admin', lastName: 'MICROS', isSystemAdmin: true },
+            entity: 'company',
+            entityId: '3',
+            passengerId: null,
+            action: 'ENTER',
+            before: null,
+            after: { asSystemAdmin: true },
+          },
+          {
+            id: '7',
+            createdAt: at,
+            author: 'Sistema',
+            user: null,
+            entity: 'company',
+            entityId: '3',
+            passengerId: null,
+            action: 'UPDATE',
+            before: { status: 'TRIAL' },
+            after: { status: 'ACTIVE' },
+          },
+        ],
+        total: 3,
+      },
+    ],
+    [
       'ErrorResponse',
       shared.errorResponseSchema,
       { error: { code: 'VALIDATION_ERROR', message: 'Revisá', fields: { email: 'x' }, requestId: 'r' } },
@@ -432,6 +528,10 @@ describe('responses keep every field, with their types', () => {
       expect(shared.companySchema.parse({ ...companyDto, status }).status).toBe(status);
       expect(shared.meResponseSchema.parse({ ...me, companies: [{ ...me.companies[0], status }] })).toBeTruthy();
     }
+    for (const action of ['CREATE', 'UPDATE', 'DEACTIVATE', 'CORRECTION', 'PAYMENT', 'UNDO', 'ENTER']) {
+      expect(shared.changeLogActionSchema.parse(action)).toBe(action);
+    }
+    expect(() => shared.changeLogActionSchema.parse('DELETE')).toThrow();
     for (const status of ['PENDING', 'ACCEPTED', 'EXPIRED', 'CANCELED']) {
       expect(shared.invitationSchema.parse({ ...invitationDto, status }).status).toBe(status);
     }
