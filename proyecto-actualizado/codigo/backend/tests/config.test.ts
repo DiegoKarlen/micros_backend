@@ -36,6 +36,28 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...BASE, JOBS_ENABLED: 'yes' })).toThrow(/JOBS_ENABLED/);
   });
 
+  it('[R-14] searches places with Google when there is a key, or OpenStreetMap, by default', () => {
+    expect(loadConfig(BASE)).toMatchObject({
+      PLACES_PROVIDER: 'auto',
+      NOMINATIM_URL: 'https://nominatim.openstreetmap.org',
+      PHOTON_URL: 'https://photon.komoot.io',
+      PLACES_USER_AGENT: 'MICROS/2.0',
+    });
+    expect(loadConfig({ ...BASE, PLACES_PROVIDER: 'google', GOOGLE_MAPS_API_KEY: 'k' })).toMatchObject({
+      PLACES_PROVIDER: 'google',
+      GOOGLE_MAPS_API_KEY: 'k',
+    });
+    expect(() => loadConfig({ ...BASE, PLACES_PROVIDER: 'google' })).toThrow(
+      'GOOGLE_MAPS_API_KEY: required with PLACES_PROVIDER=google',
+    );
+    expect(() => loadConfig({ ...BASE, PLACES_PROVIDER: 'google', GOOGLE_MAPS_API_KEY: '' })).toThrow(
+      'GOOGLE_MAPS_API_KEY',
+    );
+    expect(() => loadConfig({ ...BASE, PLACES_PROVIDER: 'mapbox' })).toThrow('PLACES_PROVIDER');
+    expect(() => loadConfig({ ...BASE, NOMINATIM_URL: 'no-url' })).toThrow('NOMINATIM_URL');
+    expect(() => loadConfig({ ...BASE, PLACES_USER_AGENT: '' })).toThrow('PLACES_USER_AGENT');
+  });
+
   it('is silent in tests unless a log level is given', () => {
     expect(loadConfig({ ...BASE, NODE_ENV: 'test' }).LOG_LEVEL).toBe('silent');
     expect(loadConfig({ ...BASE, NODE_ENV: 'test', LOG_LEVEL: 'debug' }).LOG_LEVEL).toBe('debug');

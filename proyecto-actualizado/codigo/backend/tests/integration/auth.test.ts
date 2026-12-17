@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app';
 import type { PrismaClient } from '../../src/generated/prisma/client';
 import { MemoryMailer } from '../../src/lib/mailer';
+import { MemoryPlaceFinder } from '../../src/lib/places';
 import { createRepositories } from '../../src/repositories';
 import { createServices } from '../../src/services';
 import { REUSE_GRACE_MS } from '../../src/services/session.service';
@@ -21,7 +22,13 @@ describe('authentication against MySQL', () => {
     ({ client, url } = await freshMigratedDatabase());
     const { logger } = memoryLogger();
     const config = testConfig({ DATABASE_URL: url });
-    const services = createServices(createRepositories(client), { config, mailer, logger, clock });
+    const services = createServices(createRepositories(client), {
+      config,
+      mailer,
+      places: new MemoryPlaceFinder(),
+      logger,
+      clock,
+    });
     const app = createApp({ config, logger, services, rateLimiters: unlimited() });
     api = () => request.agent(app);
   });

@@ -39,6 +39,20 @@ export const PERMISSIONS = {
   'invitation.list': company('ADMIN'),
   'invitation.resend': company('ADMIN', 'GUARDIAN'),
   'invitation.cancel': company('ADMIN'),
+  // 7. Vehículos (E-03, RN-33)
+  'vehicle.list': company('ADMIN'),
+  'vehicle.read': company('ADMIN'),
+  'vehicle.create': company('ADMIN'),
+  'vehicle.update': company('ADMIN'),
+  'vehicle.deactivate': company('ADMIN'),
+  'vehicle.activate': company('ADMIN'),
+  // 8. Destinos (R-14, D-17, RN-33)
+  'destination.list': company('ADMIN'),
+  'destination.searchPlaces': company('ADMIN'),
+  'destination.create': company('ADMIN'),
+  'destination.update': company('ADMIN'),
+  'destination.deactivate': company('ADMIN'),
+  'destination.activate': company('ADMIN'),
   // 18. Registro de cambios (E-09)
   'changeLog.list': company('ADMIN'),
   // 19. Administración del sistema (P-12)

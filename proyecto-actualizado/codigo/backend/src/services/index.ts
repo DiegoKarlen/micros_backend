@@ -2,6 +2,7 @@ import type { Config } from '../config/env';
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
 import type { Mailer } from '../lib/mailer';
+import type { PlaceFinder } from '../lib/places';
 import { createAccessTokens } from '../lib/tokens';
 import type { Repositories } from '../repositories';
 import { createUserService, type UserService } from './user.service';
@@ -13,8 +14,10 @@ import { createInvitationService, type InvitationService } from './invitation.se
 import { createMemberService, type MemberService } from './member.service';
 import { createParameterService, type ParameterService } from './parameter.service';
 import { createPermissionService, type PermissionService } from './permission.service';
+import { createDestinationService, type DestinationService } from './destination.service';
 import { createMembershipService, type MembershipService } from './membership.service';
 import { createRetentionService, type RetentionService } from './retention.service';
+import { createVehicleService, type VehicleService } from './vehicle.service';
 import { createSessionService, type SessionService } from './session.service';
 
 /** Todos los services. Reciben los repositories; nunca el cliente de Prisma. */
@@ -31,11 +34,15 @@ export interface Services {
   invitations: InvitationService;
   retention: RetentionService;
   membership: MembershipService;
+  vehicles: VehicleService;
+  destinations: DestinationService;
 }
 
 export interface ServiceDeps {
   config: Pick<Config, 'JWT_SECRET' | 'PASSWORD_RESET_URL' | 'INVITATION_URL'>;
   mailer: Mailer;
+  /** Dónde se buscan los lugares del mapa (R-14). */
+  places: PlaceFinder;
   logger: Logger;
   clock: Clock;
 }
@@ -124,6 +131,20 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
       changeLog,
       clock: deps.clock,
       logger: deps.logger,
+    }),
+    vehicles: createVehicleService({
+      vehicles: repositories.vehicles,
+      transactions: repositories.transactions,
+      changeLog,
+      clock: deps.clock,
+    }),
+    destinations: createDestinationService({
+      destinations: repositories.destinations,
+      companies: repositories.companies,
+      transactions: repositories.transactions,
+      changeLog,
+      places: deps.places,
+      clock: deps.clock,
     }),
   };
 }
