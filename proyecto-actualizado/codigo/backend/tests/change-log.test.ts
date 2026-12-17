@@ -56,6 +56,7 @@ describe('registro de cambios (E-09, RN-71)', () => {
           user: { id: admin.userId.toString(), firstName: 'Ana', lastName: expect.any(String), isSystemAdmin: false },
           entity: 'company_member',
           entityId: '9',
+          passengerId: null,
           action: 'DEACTIVATE',
           before: { role: 'DRIVER', status: 'ACTIVE' },
           // Los ids guardados en el JSON salen como texto.
@@ -85,6 +86,19 @@ describe('registro de cambios (E-09, RN-71)', () => {
     expect(await ids('?entity=company_member')).toEqual(['1001', '1000']);
     expect(await ids('?entity=company_member&entityId=7')).toEqual(['1000']);
     expect(await ids('?entity=invitation')).toEqual(['1002']);
+  });
+
+  it('[E-09] filters by passenger: everything that touched that child, of any kind', async () => {
+    const { add, list } = await world();
+    add('2026-12-10T12:00:00Z', { entity: 'passenger', entityId: 5n, passengerId: 5n });
+    add('2026-12-11T12:00:00Z', { entity: 'family_member', entityId: 9n, passengerId: 5n });
+    add('2026-12-12T12:00:00Z', { entity: 'invitation', entityId: 3n, passengerId: 6n });
+    add('2026-12-13T12:00:00Z', { entity: 'passenger', entityId: 6n, passengerId: 6n });
+    const ids = async (query: string) => (await list(query)).body.data.map((row: { id: string }) => row.id);
+    expect(await ids('?passengerId=5')).toEqual(['1001', '1000']);
+    expect(await ids('?passengerId=6&entity=passenger')).toEqual(['1003']);
+    expect((await list('?passengerId=5')).body.data[0].passengerId).toBe('5');
+    expect(await ids('?passengerId=7')).toEqual([]);
   });
 
   it('[E-09] [RNF-19] filters by dates of the company time zone, both days included', async () => {
@@ -141,6 +155,7 @@ describe('registro de cambios (E-09, RN-71)', () => {
     });
     expect((await errorOf('?entity=Passenger')).fields).toEqual({ entity: 'Elegí qué tipo de dato querés ver.' });
     expect((await errorOf('?entity=invitation&entityId=abc')).fields).toEqual({ entityId: 'El id no es válido.' });
+    expect((await errorOf('?passengerId=-1')).fields).toEqual({ passengerId: 'El pasajero no es válido.' });
     expect((await list('?from=2026-12-16&to=2026-12-16')).status).toBe(200);
   });
 

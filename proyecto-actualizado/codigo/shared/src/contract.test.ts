@@ -353,6 +353,10 @@ describe('[UX-09] error messages', () => {
     expect(messageOf(query, { entity: 'a'.repeat(41) })).toEqual({ entity: 'Elegí qué tipo de dato querés ver.' });
     expect(messageOf(query, { entity: 'a'.repeat(40) })).toBe('accepted');
     expect(messageOf(query, { entity: 'x', entityId: '1'.repeat(20) })).toEqual({ entityId: 'El id no es válido.' });
+    expect(query.parse({ passengerId: '1'.repeat(19) })).toMatchObject({ passengerId: '1'.repeat(19) });
+    for (const passengerId of ['1'.repeat(20), '-1', '1.5', '', 'a']) {
+      expect(messageOf(query, { passengerId }), passengerId).toEqual({ passengerId: 'El pasajero no es válido.' });
+    }
     expect(messageOf(query, { from: '2026-12-02', to: '2026-12-01' })).toEqual({
       to: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.',
     });
@@ -473,6 +477,7 @@ describe('responses keep every field, with their types', () => {
             user: { id: '1', firstName: 'Ana', lastName: 'Pérez', isSystemAdmin: false },
             entity: 'company_member',
             entityId: '4',
+            passengerId: '7',
             action: 'DEACTIVATE',
             before: { status: 'ACTIVE' },
             after: { status: 'INACTIVE', unassignedRouteIds: ['5'] },
@@ -483,6 +488,7 @@ describe('responses keep every field, with their types', () => {
             user: { id: '2', firstName: 'Admin', lastName: 'MICROS', isSystemAdmin: true },
             entity: 'company',
             entityId: '3',
+            passengerId: null,
             action: 'ENTER',
             before: null,
             after: { asSystemAdmin: true },

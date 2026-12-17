@@ -323,6 +323,7 @@ erDiagram
     bigint id PK
     bigint company_id FK
     bigint user_id FK
+    bigint passenger_id FK
   }
   device ||--o{ session : "device_id"
   terms_version ||--o{ consent : "terms_version_id"
@@ -649,7 +650,7 @@ La cuenta de una empresa de transporte (o conductor independiente).
 | contact_phone | VARCHAR(30) | Obligatorio (16/12) |
 | contact_email | VARCHAR(190) | Obligatorio (16/12) |
 | status | ENUM | TRIAL, ACTIVE, SUSPENDED, INACTIVE (P-02) |
-| trial_ends_on | DATE | Fin del período de prueba, que es gratis (P-14). El primer período de membresía empieza el primer día de vencimiento después de esta fecha (D-42, 16/12) |
+| trial_ends_on | DATE | Fin del período de prueba, que es gratis (P-14): el primer día sin prueba, en la zona horaria de la empresa (fecha de alta más los días de prueba). Ese día la empresa pasa a activa y su primer período de membresía empieza el primer día de vencimiento desde esta fecha (ese mismo día, si es de vencimiento) (D-42, 16/12; 17/12) |
 | billing_day | TINYINT | Día del mes en que vence la membresía. Sale del día de alta y se puede cambiar (D-42) |
 | suspended_at | DATETIME |  |
 | fees_enabled | BOOLEAN | Módulo de mensualidades, apagado por defecto (C-01) |
@@ -1518,6 +1519,7 @@ erDiagram
     bigint user_id FK
     varchar entity
     bigint entity_id
+    bigint passenger_id FK
     varchar action
     json before
     json after
@@ -1596,12 +1598,13 @@ Bajas y cambios importantes con fecha y usuario (E-09, RN-71).
 | user_id | BIGINT | → user |
 | entity | VARCHAR(40) | Ej. passenger, mark, fee_payment |
 | entity_id | BIGINT |  |
+| passenger_id | BIGINT | → passenger, nulo. El pasajero al que se refiere el cambio, para ver su historial completo con el filtro por pasajero (E-09). Nulo si el cambio no toca a un pasajero (17/12) |
 | action | VARCHAR(30) | CREATE, UPDATE, DEACTIVATE, CORRECTION, PAYMENT, UNDO, ENTER (el administrador del sistema entra a la empresa, P-12; 16/12) |
 | before | JSON |  |
 | after | JSON |  |
 | created_at | DATETIME | Fecha de alta |
 
-**Índices:** (company_id, created_at); (entity, entity_id).
+**Índices:** (company_id, created_at); (entity, entity_id); (company_id, passenger_id, created_at).
 ## Qué se borra a los 90 días
 
 Según RN-70, el borrado automático (parámetro de retención) alcanza solo a estas tablas: `trip`, `trip_stop`, `trip_passenger`, `mark`, `location`, `notification` y `push_delivery`. Todo lo demás, incluidos los mensajes, no se borra por antigüedad. También se limpian solas las tablas técnicas: `session` y `password_reset_token` vencidos e `login_attempt` de más de un día.

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dateInZone, fromDbDate, toDbDate, zonedDateTime } from '../src/lib/dates';
+import {
+  addDays,
+  dateInZone,
+  firstDueDateFrom,
+  fromDbDate,
+  nextDueDate,
+  toDbDate,
+  zonedDateTime,
+} from '../src/lib/dates';
 
 describe('dates without time (RNF-19)', () => {
   it('[RNF-19] today depends on the time zone of the company', () => {
@@ -34,5 +42,25 @@ describe('local time of a time zone (RNF-19)', () => {
     expect(zonedDateTime('2026-03-29', '04:00', 'Europe/Madrid')).toEqual(new Date('2026-03-29T02:00:00Z'));
     // Justo antes del salto: a esa hora UTC ya es verano, pero la hora local todavía es de invierno.
     expect(zonedDateTime('2026-03-29', '01:30', 'Europe/Madrid')).toEqual(new Date('2026-03-29T00:30:00Z'));
+  });
+});
+
+describe('vencimientos de la membresía (D-42)', () => {
+  it('[D-42] the first due date on or after a day, with the last day of shorter months', () => {
+    expect(firstDueDateFrom('2026-12-16', 16)).toBe('2026-12-16');
+    expect(firstDueDateFrom('2026-12-17', 16)).toBe('2027-01-16');
+    expect(firstDueDateFrom('2026-12-15', 16)).toBe('2026-12-16');
+    expect(firstDueDateFrom('2027-02-01', 31)).toBe('2027-02-28');
+    expect(firstDueDateFrom('2028-02-29', 30)).toBe('2028-02-29');
+    expect(firstDueDateFrom('2026-11-30', 31)).toBe('2026-11-30');
+    expect(firstDueDateFrom('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('[D-42] the next due date keeps the day of the company, or the last day of the month', () => {
+    expect(nextDueDate('2026-12-16', 16)).toBe('2027-01-16');
+    expect(nextDueDate('2027-01-31', 31)).toBe('2027-02-28');
+    expect(nextDueDate('2027-02-28', 31)).toBe('2027-03-31');
+    expect(nextDueDate('2028-01-30', 30)).toBe('2028-02-29');
+    expect(nextDueDate('2026-11-30', 31)).toBe('2026-12-31');
   });
 });

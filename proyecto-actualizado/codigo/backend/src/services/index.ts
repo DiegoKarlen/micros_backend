@@ -13,6 +13,7 @@ import { createInvitationService, type InvitationService } from './invitation.se
 import { createMemberService, type MemberService } from './member.service';
 import { createParameterService, type ParameterService } from './parameter.service';
 import { createPermissionService, type PermissionService } from './permission.service';
+import { createMembershipService, type MembershipService } from './membership.service';
 import { createRetentionService, type RetentionService } from './retention.service';
 import { createSessionService, type SessionService } from './session.service';
 
@@ -29,6 +30,7 @@ export interface Services {
   parameters: ParameterService;
   invitations: InvitationService;
   retention: RetentionService;
+  membership: MembershipService;
 }
 
 export interface ServiceDeps {
@@ -113,6 +115,12 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     retention: createRetentionService({
       retention: repositories.retention,
       parameters,
+      clock: deps.clock,
+      logger: deps.logger,
+    }),
+    membership: createMembershipService({
+      membership: repositories.membership,
+      transactions: repositories.transactions,
       clock: deps.clock,
       logger: deps.logger,
     }),

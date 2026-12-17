@@ -23,7 +23,7 @@ const dayFilterSchema = (message: string) =>
       return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
     }, message);
 
-/** GET /change-log: filtros por entidad y por fechas (desde y hasta, inclusive), paginado (E-09). */
+/** GET /change-log: filtros por entidad, por pasajero y por fechas (desde y hasta, inclusive), paginado (E-09). */
 export const listChangeLogQuerySchema = z
   .object({
     entity: z
@@ -37,6 +37,11 @@ export const listChangeLogQuerySchema = z
       .regex(/^\d{1,19}$/, 'El id no es válido.')
       .optional()
       .describe('Un dato puntual: solo con entity'),
+    passengerId: z
+      .string()
+      .regex(/^\d{1,19}$/, 'El pasajero no es válido.')
+      .optional()
+      .describe('Todo lo que tocó a ese pasajero, de cualquier tipo de dato'),
     from: dayFilterSchema('Revisá la fecha desde: tiene que ser AAAA-MM-DD.').optional(),
     to: dayFilterSchema('Revisá la fecha hasta: tiene que ser AAAA-MM-DD.').optional(),
     page: pageSchema,
@@ -66,6 +71,7 @@ export const changeLogEntrySchema = z
       .describe('Quién lo hizo. isSystemAdmin: lo hizo el administrador del sistema (D-45)'),
     entity: z.string(),
     entityId: z.string(),
+    passengerId: z.string().nullable().describe('El pasajero al que se refiere el cambio; nulo si no toca a ninguno'),
     action: changeLogActionSchema,
     before: z.record(z.string(), z.unknown()).nullable(),
     after: z.record(z.string(), z.unknown()).nullable(),

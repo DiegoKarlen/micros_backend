@@ -12,6 +12,8 @@ export interface ChangeLogEntry {
   userId: bigint;
   entity: string;
   entityId: bigint;
+  /** El pasajero al que se refiere el cambio, para ver su historial completo (E-09). */
+  passengerId?: bigint | null;
   action: 'CREATE' | 'UPDATE' | 'DEACTIVATE' | 'ENTER';
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
@@ -24,6 +26,7 @@ export interface ChangeLogRecord {
   user: { id: bigint; firstName: string; lastName: string; isSystemAdmin: boolean };
   entity: string;
   entityId: bigint;
+  passengerId: bigint | null;
   action: string;
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
@@ -33,6 +36,7 @@ export interface ChangeLogRecord {
 export interface ChangeLogFilter {
   entity?: string;
   entityId?: bigint;
+  passengerId?: bigint;
   from?: Date;
   to?: Date;
   page: number;
@@ -62,10 +66,11 @@ export function createChangeLogRepository(prisma: PrismaClient): ChangeLogReposi
       });
     },
 
-    async list(scope, { entity, entityId, from, to, page, pageSize }) {
+    async list(scope, { entity, entityId, passengerId, from, to, page, pageSize }) {
       const where = companyWhere(scope, {
         ...(entity && { entity }),
         ...(entityId !== undefined && { entityId }),
+        ...(passengerId !== undefined && { passengerId }),
         ...((from || to) && { createdAt: { ...(from && { gte: from }), ...(to && { lt: to }) } }),
       });
       const [rows, total] = await Promise.all([
@@ -76,6 +81,7 @@ export function createChangeLogRepository(prisma: PrismaClient): ChangeLogReposi
             createdAt: true,
             entity: true,
             entityId: true,
+            passengerId: true,
             action: true,
             before: true,
             after: true,

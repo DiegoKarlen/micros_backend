@@ -52,3 +52,22 @@ export function zonedDateTime(date: string, time: string, timeZone: string): Dat
   const first = asUtc - zoneOffsetMs(new Date(asUtc), timeZone);
   return new Date(asUtc - zoneOffsetMs(new Date(first), timeZone));
 }
+
+/** El día de vencimiento de ese mes (`month` desde 0; 12 es enero del año siguiente). En los meses sin ese día, el último (D-42). */
+function dueDateIn(year: number, month: number, billingDay: number): string {
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month, Math.min(billingDay, lastDay))).toISOString().slice(0, 10);
+}
+
+/** El primer vencimiento (`billingDay` de cada mes, D-42) en `date` o después. */
+export function firstDueDateFrom(date: string, billingDay: number): string {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7)) - 1;
+  const sameMonth = dueDateIn(year, month, billingDay);
+  return sameMonth >= date ? sameMonth : dueDateIn(year, month + 1, billingDay);
+}
+
+/** El vencimiento del mes siguiente al de `dueDate` (D-42): el 31/1 con día 31 da el 28/2. */
+export function nextDueDate(dueDate: string, billingDay: number): string {
+  return dueDateIn(Number(dueDate.slice(0, 4)), Number(dueDate.slice(5, 7)), billingDay);
+}

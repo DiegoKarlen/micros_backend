@@ -727,3 +727,59 @@ describe('crear la cuenta con la invitación (A-05, F-01, POST /auth/register)',
     expect((await world.api().get(`/api/v1/invitations/by-token/${token}`)).body.status).toBe('PENDING');
   });
 });
+
+describe('historial del pasajero (E-09)', () => {
+  it('[E-09] every change of a family invitation names its passenger, and the company filters by it', async () => {
+    const world = await invitationWorld();
+    const other = world.memory.addPassenger(world.company.id, { firstName: 'Lucía', lastName: 'Gómez' });
+    const forTomas = {
+      role: 'GUARDIAN',
+      name: 'Marta',
+      mobilePhone: '099 000 003',
+      passengerId: world.passenger.id.toString(),
+    };
+    const accepted = await world.invited(forTomas);
+    const resent = await world.invited({ ...forTomas, role: 'AUTHORIZED', name: 'Abuela' });
+    const canceled = await world.invited({ ...forTomas, name: 'Tía' });
+    await world.invited({ ...forTomas, passengerId: other.id.toString(), name: 'Pedro' });
+    await world.invited({ role: 'DRIVER', name: 'Juan', mobilePhone: '099 111 222' });
+    await world.api().post(`/api/v1/invitations/${resent.id}/resend`).set(world.bearer(world.admin.token));
+    await world.api().delete(`/api/v1/invitations/${canceled.id}`).set(world.bearer(world.admin.token));
+    const marta = await world.userWith([]);
+    expect((await world.accept(accepted.token, marta.token)).status).toBe(200);
+    world.memory.changeLog.forEach((row, index) => (row.createdAt = new Date(Date.UTC(2026, 11, 1, 0, index))));
+
+    const history = await world
+      .api()
+      .get(`/api/v1/change-log?passengerId=${world.passenger.id}&pageSize=100`)
+      .set(world.bearer(world.admin.token));
+    expect(history.status).toBe(200);
+    const id = (value: string) => BigInt(value).toString();
+    expect(
+      history.body.data.map((row: { entity: string; entityId: string; action: string; passengerId: string }) => [
+        row.entity,
+        row.entityId,
+        row.action,
+        row.passengerId,
+      ]),
+    ).toEqual(
+      [
+        ['family_member', expect.any(String), 'CREATE'],
+        ['invitation', id(accepted.id), 'UPDATE'],
+        ['invitation', id(canceled.id), 'DEACTIVATE'],
+        ['invitation', id(resent.id), 'UPDATE'],
+        ['invitation', id(canceled.id), 'CREATE'],
+        ['invitation', id(resent.id), 'CREATE'],
+        ['invitation', id(accepted.id), 'CREATE'],
+      ].map((row) => [...row, world.passenger.id.toString()]),
+    );
+    // Lo que no toca a un pasajero queda sin pasajero.
+    const driver = await world
+      .api()
+      .get('/api/v1/change-log?entity=invitation&pageSize=100')
+      .set(world.bearer(world.admin.token));
+    expect(driver.body.data.filter((row: { passengerId: string | null }) => row.passengerId === null)).toEqual([
+      expect.objectContaining({ action: 'CREATE', after: { role: 'DRIVER', passengerId: null, name: 'Juan' } }),
+    ]);
+  });
+});

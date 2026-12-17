@@ -548,6 +548,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       user: { id: ana.id, firstName: 'Ana', lastName: 'Admin', isSystemAdmin: false },
       entity: 'invitation',
       entityId: 1n,
+      passengerId: null,
       action: 'UPDATE',
       before: { n: 1 },
       after: { n: '2' },
@@ -561,6 +562,38 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     const page = await list({ page: 2, pageSize: 2 });
     expect(page.total).toBe(3);
     expect(page.data.map((row) => row.entityId)).toEqual([1n]);
+  });
+
+  it('[E-09] keeps the passenger of a change and filters by it', async () => {
+    const sur = await company();
+    const ana = await person();
+    const tomas = await sur.passenger();
+    const sofia = await sur.passenger({ firstName: 'Sofía' });
+    const record = (entity: string, entityId: bigint, passengerId: bigint | null, minute: number) =>
+      repositories.changeLog.record(
+        { companyId: sur.id, userId: ana.id, entity, entityId, passengerId, action: 'UPDATE' },
+        new Date(Date.UTC(2026, 11, 1, 0, minute)),
+      );
+    await record('passenger', tomas.id, tomas.id, 1);
+    await record('family_member', 9n, tomas.id, 2);
+    await record('passenger', sofia.id, sofia.id, 3);
+    await record('company', sur.id, null, 4);
+    const of = async (passengerId: bigint) =>
+      (await repositories.changeLog.list(sur.scope, { passengerId, page: 1, pageSize: 50 })).data.map((row) => [
+        row.entity,
+        row.passengerId,
+      ]);
+    expect(await of(tomas.id)).toEqual([
+      ['family_member', tomas.id],
+      ['passenger', tomas.id],
+    ]);
+    expect(await of(sofia.id)).toEqual([['passenger', sofia.id]]);
+    expect(
+      await client.changeLog.findMany({
+        where: { companyId: sur.id, entity: 'company' },
+        select: { passengerId: true },
+      }),
+    ).toEqual([{ passengerId: null }]);
   });
 
   it('[RN-71] keeps the row, with ids as text inside the JSON', async () => {
@@ -805,5 +838,120 @@ describe('retention repository (H-05, RN-70)', () => {
     expect(
       await client.loginAttempt.findMany({ where: { email: 'retention@test.local' }, select: { createdAt: true } }),
     ).toEqual([{ createdAt: ago(DAY - 1) }]);
+  });
+});
+
+describe('membership repository (P-14, D-42, RN-10, RN-11)', () => {
+  const day = (date: string) => new Date(`${date}T00:00:00Z`);
+
+  it('[P-14] finds the trials ending by a day, and ends a trial only once', async () => {
+    const trialOn = async (trialEndsOn: string, status: 'TRIAL' | 'ACTIVE' = 'TRIAL') => {
+      const created = await company(status);
+      await client.company.update({
+        where: { id: created.id },
+        data: { trialEndsOn: day(trialEndsOn), billingDay: 22 },
+      });
+      return created;
+    };
+    const ended = await trialOn('2026-12-16');
+    const before = await trialOn('2026-12-01');
+    const tomorrow = await trialOn('2026-12-17');
+    const active = await trialOn('2026-12-01', 'ACTIVE');
+    const mine = new Set([ended.id, before.id, tomorrow.id, active.id]);
+
+    const found = (await repositories.membership.findTrialsEndingBy('2026-12-16')).filter((row) => mine.has(row.id));
+    expect(found).toEqual([
+      { id: ended.id, timeZone: 'America/Montevideo', trialEndsOn: '2026-12-16', billingDay: 22 },
+      { id: before.id, timeZone: 'America/Montevideo', trialEndsOn: '2026-12-01', billingDay: 22 },
+    ]);
+
+    expect(await repositories.membership.endTrial(ended.scope)).toBe(true);
+    expect(await repositories.membership.endTrial(ended.scope)).toBe(false);
+    expect(await repositories.membership.endTrial(active.scope)).toBe(false);
+    expect((await client.company.findUniqueOrThrow({ where: { id: ended.id } })).status).toBe('ACTIVE');
+    expect((await client.company.findUniqueOrThrow({ where: { id: before.id } })).status).toBe('TRIAL');
+  });
+
+  it('[RN-10] [RN-14] counts only the activated passengers that are not deactivated, of that company', async () => {
+    const sur = await company();
+    const other = await company();
+    const activate = async (passenger: { id: bigint }) =>
+      client.passenger.update({ where: { id: passenger.id }, data: { activatedAt: now } });
+    await activate(await sur.passenger());
+    await activate(await sur.passenger({ firstName: 'Sofía', status: 'WAITING_FOR_FAMILY' }));
+    await activate(await sur.passenger({ status: 'INACTIVE' }));
+    await sur.passenger({ firstName: 'Sin activar' });
+    await activate(await other.passenger());
+    expect(await repositories.membership.countActivePassengers(sur.scope)).toBe(2);
+  });
+
+  it('[RN-10] [RN-11] finds the tier in force that day for that many passengers', async () => {
+    // Franjas de 2090, para no cruzarse con las de otros tests.
+    const tier = (
+      minPassengers: number,
+      maxPassengers: number | null,
+      priceUsd: string,
+      validFrom: string,
+      validTo: string | null,
+    ) =>
+      client.priceTier.create({
+        data: {
+          minPassengers,
+          maxPassengers,
+          priceUsd,
+          validFrom: day(validFrom),
+          validTo: validTo ? day(validTo) : null,
+        },
+      });
+    const old = await tier(1, 10, '30.00', '2090-01-01', '2090-06-30');
+    const current = await tier(1, 10, '35.50', '2090-07-01', null);
+    const large = await tier(11, null, '80.00', '2090-01-01', null);
+    const find = (passengers: number, on: string) => repositories.membership.findPriceTier(passengers, on);
+
+    expect(await find(1, '2090-06-30')).toEqual({ id: old.id, priceUsd: '30.00' });
+    expect(await find(10, '2090-07-01')).toEqual({ id: current.id, priceUsd: '35.50' });
+    expect(await find(11, '2090-01-01')).toEqual({ id: large.id, priceUsd: '80.00' });
+    expect(await find(5000, '2090-12-31')).toEqual({ id: large.id, priceUsd: '80.00' });
+    expect(await find(0, '2090-07-01')).toBeNull();
+    expect(await find(11, '2089-12-31')).toBeNull();
+  });
+
+  it('[D-42] creates the period of the company, once per first day', async () => {
+    const sur = await company();
+    const tier = await client.priceTier.create({
+      data: { minPassengers: 1, maxPassengers: null, priceUsd: '30.00', validFrom: day('2091-01-01') },
+    });
+    const period = {
+      startsOn: '2091-01-22',
+      endsOn: '2091-02-21',
+      dueOn: '2091-01-22',
+      priceTierId: tier.id,
+      peakPassengers: 3,
+      amountUsd: '30.00',
+    };
+    await repositories.membership.createPeriod(sur.scope, period);
+    await repositories.membership.createPeriod(sur.scope, { ...period, peakPassengers: 9 });
+    const rows = await client.membershipPeriod.findMany({ where: { companyId: sur.id } });
+    expect(
+      rows.map((row) => ({
+        startsOn: row.startsOn,
+        endsOn: row.endsOn,
+        dueOn: row.dueOn,
+        priceTierId: row.priceTierId,
+        peakPassengers: row.peakPassengers,
+        amountUsd: row.amountUsd.toFixed(2),
+        status: row.status,
+      })),
+    ).toEqual([
+      {
+        startsOn: day('2091-01-22'),
+        endsOn: day('2091-02-21'),
+        dueOn: day('2091-01-22'),
+        priceTierId: tier.id,
+        peakPassengers: 3,
+        amountUsd: '30.00',
+        status: 'IN_PROGRESS',
+      },
+    ]);
   });
 });

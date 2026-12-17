@@ -27,13 +27,14 @@ export function createChangeLogService(deps: {
   return {
     record: (entry, tx) => changeLog.record(entry, clock(), tx),
 
-    async list(access, { entity, entityId, from, to, page, pageSize }) {
+    async list(access, { entity, entityId, passengerId, from, to, page, pageSize }) {
       const scope = companyScopeOf(access);
       // authorize ya comprobó que la empresa activa existe.
       const { timeZone } = (await companies.findCurrent(scope))!;
       const { data, total } = await changeLog.list(scope, {
         entity,
         entityId: entityId === undefined ? undefined : BigInt(entityId),
+        passengerId: passengerId === undefined ? undefined : BigInt(passengerId),
         from: from === undefined ? undefined : zonedDateTime(from, '00:00', timeZone),
         // Hasta el final de ese día: el comienzo del siguiente, sin incluirlo.
         to: to === undefined ? undefined : zonedDateTime(addDays(to, 1), '00:00', timeZone),
@@ -47,6 +48,7 @@ export function createChangeLogService(deps: {
           user: { ...row.user, id: row.user.id.toString() },
           entity: row.entity,
           entityId: row.entityId.toString(),
+          passengerId: row.passengerId?.toString() ?? null,
           action: row.action as ChangeLogList['data'][number]['action'],
           before: row.before,
           after: row.after,

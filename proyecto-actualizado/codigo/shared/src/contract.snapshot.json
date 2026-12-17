@@ -123,6 +123,13 @@
           "entityId": {
             "type": "string"
           },
+          "passengerId": {
+            "description": "El pasajero al que se refiere el cambio; nulo si no toca a ninguno",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -170,6 +177,7 @@
           "user",
           "entity",
           "entityId",
+          "passengerId",
           "action",
           "before",
           "after"
@@ -242,6 +250,13 @@
           "entityId": {
             "type": "string"
           },
+          "passengerId": {
+            "description": "El pasajero al que se refiere el cambio; nulo si no toca a ninguno",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -289,6 +304,7 @@
           "user",
           "entity",
           "entityId",
+          "passengerId",
           "action",
           "before",
           "after"
@@ -1396,6 +1412,11 @@
           },
           "entityId": {
             "description": "Un dato puntual: solo con entity",
+            "type": "string",
+            "pattern": "^\\d{1,19}$"
+          },
+          "passengerId": {
+            "description": "Todo lo que tocó a ese pasajero, de cualquier tipo de dato",
             "type": "string",
             "pattern": "^\\d{1,19}$"
           },

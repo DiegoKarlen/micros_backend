@@ -459,6 +459,7 @@ model Passenger {
   family           Family            @relation("passenger_family_id", fields: [familyId], references: [id], onDelete: Restrict)
   destination      Destination       @relation("passenger_destination_id", fields: [destinationId], references: [id], onDelete: Restrict)
   invitations      Invitation[]      @relation("invitation_passenger_id")
+  changeLogs       ChangeLog[]       @relation("change_log_passenger_id")
   familyMembers    FamilyMember[]    @relation("family_member_passenger_id")
   weeklyPlans      WeeklyPlan[]      @relation("weekly_plan_passenger_id")
   addressByDates   AddressByDate[]   @relation("address_by_date_passenger_id")
@@ -986,19 +987,22 @@ model Parameter {
 
 /// Bajas y cambios importantes con fecha y usuario (E-09, RN-71).
 model ChangeLog {
-  id        BigInt   @id @default(autoincrement())
-  companyId BigInt?  @map("company_id")
-  userId    BigInt   @map("user_id")
-  entity    String   @db.VarChar(40)
-  entityId  BigInt   @map("entity_id")
-  action    String   @db.VarChar(30)
-  before    Json?
-  after     Json?
-  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
-  company   Company? @relation("change_log_company_id", fields: [companyId], references: [id], onDelete: Restrict)
-  user      User     @relation("change_log_user_id", fields: [userId], references: [id], onDelete: Restrict)
+  id          BigInt     @id @default(autoincrement())
+  companyId   BigInt?    @map("company_id")
+  userId      BigInt     @map("user_id")
+  entity      String     @db.VarChar(40)
+  entityId    BigInt     @map("entity_id")
+  passengerId BigInt?    @map("passenger_id")
+  action      String     @db.VarChar(30)
+  before      Json?
+  after       Json?
+  createdAt   DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  company     Company?   @relation("change_log_company_id", fields: [companyId], references: [id], onDelete: Restrict)
+  user        User       @relation("change_log_user_id", fields: [userId], references: [id], onDelete: Restrict)
+  passenger   Passenger? @relation("change_log_passenger_id", fields: [passengerId], references: [id], onDelete: Restrict)
 
   @@index([companyId, createdAt])
   @@index([entity, entityId])
+  @@index([companyId, passengerId, createdAt])
   @@map("change_log")
 }

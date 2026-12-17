@@ -19,6 +19,12 @@ export function dailyAt(time: string, timeZone: string): (now: Date) => Date {
   };
 }
 
+/** Al empezar cada hora (minuto 0), en cualquier zona horaria. */
+export function hourly(): (now: Date) => Date {
+  const HOUR_MS = 60 * 60 * 1000;
+  return (now) => new Date((Math.floor(now.getTime() / HOUR_MS) + 1) * HOUR_MS);
+}
+
 /** Un timer que no deja vivo el proceso: al apagar no hay que esperar a la próxima corrida. */
 export interface Timers {
   set(callback: () => void, ms: number): { unref(): unknown };
