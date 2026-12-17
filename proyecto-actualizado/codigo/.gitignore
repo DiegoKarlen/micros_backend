@@ -19,3 +19,8 @@ traceability.md
 
 # Cliente de Prisma: lo genera pnpm install (postinstall) o pnpm --filter @micros/backend db:generate
 backend/src/generated/
+
+# Mutation testing (Stryker)
+reports/
+.stryker-tmp/
+.vitest-reports/

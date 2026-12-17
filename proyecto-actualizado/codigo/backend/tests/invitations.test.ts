@@ -86,7 +86,7 @@ describe('crear una invitación (A-01, E-06, F-15, RN-02, RN-03)', () => {
     for (const role of ['ADMIN', 'DRIVER']) {
       const response = await world.invite({ role, name: 'Juan', mobilePhone: '099 000 005' }, session);
       expect(response.status, role).toBe(403);
-      expect(response.body.error.message).toBe(invitationMessages.roleNotAllowed);
+      expect(response.body.error).toEqual({ code: 'FORBIDDEN', message: invitationMessages.roleNotAllowed });
     }
   });
 
@@ -141,6 +141,31 @@ describe('crear una invitación (A-01, E-06, F-15, RN-02, RN-03)', () => {
     expect(phone.status).toBe(400);
   });
 
+  it('[A-01] [F-15] the WhatsApp text says who invites, to which company, with which role, and how long it lasts', async () => {
+    const { invite, passenger, memory, services } = await invitationWorld();
+    const passengerId = passenger.id.toString();
+    const cases = [
+      [{ role: 'ADMIN', name: 'Laura', mobilePhone: '099 000 001' }, 'como administrador de la empresa.'],
+      [{ role: 'DRIVER', name: 'Juan', mobilePhone: '099 000 002' }, 'como conductor.'],
+      [{ role: 'GUARDIAN', name: 'Marta', mobilePhone: '099 000 003', passengerId }, 'como responsable de Tomás.'],
+      [{ role: 'AUTHORIZED', name: 'Abuela', mobilePhone: '099 000 004', passengerId }, 'como autorizado de Tomás.'],
+    ] as const;
+    for (const [body, role] of cases) {
+      const response = await invite(body);
+      expect(response.body.whatsappText, body.role).toBe(
+        [
+          `Hola, ${body.name}. Ana te invita a sumarte a Transportes Sur en MICROS ${role}`,
+          'Para aceptar, entrá a este link (sirve una vez y vence en 7 días):',
+          response.body.link,
+        ].join('\n'),
+      );
+    }
+    memory.parameters.set('invitation_valid_days', '1');
+    services.parameters.invalidate();
+    const oneDay = await invite({ role: 'DRIVER', name: 'Juan', mobilePhone: '099 000 002' });
+    expect(oneDay.body.whatsappText).toContain('vence en 1 día):');
+  });
+
   it('[E-06] with an email, the invitation also goes by mail; without one, it does not', async () => {
     const { invite, mailer } = await invitationWorld();
     await invite({ role: 'DRIVER', name: 'Juan', mobilePhone: '099 111 222' });
@@ -155,7 +180,7 @@ describe('crear una invitación (A-01, E-06, F-15, RN-02, RN-03)', () => {
     expect(mailer.outbox).toEqual([
       expect.objectContaining({ to: 'juan@test.local', subject: 'Te invitaron a Transportes Sur' }),
     ]);
-    expect(mailer.outbox[0]!.text).toContain(response.body.link);
+    expect(mailer.outbox[0]!.text).toBe(response.body.whatsappText);
   });
 
   it('[E-06] a mail that fails does not stop the invitation: the link still goes by WhatsApp', async () => {
@@ -170,7 +195,10 @@ describe('crear una invitación (A-01, E-06, F-15, RN-02, RN-03)', () => {
       email: 'juan@test.local',
     });
     expect(response.status).toBe(201);
-    expect(logLines.some((line) => line.msg === 'invitation mail failed')).toBe(true);
+    expect(logLines.find((line) => line.msg === 'invitation mail failed')).toMatchObject({
+      level: 50,
+      err: { message: 'smtp down' },
+    });
   });
 
   it('[RN-71] the invitation is logged', async () => {
@@ -256,7 +284,15 @@ describe('estado de las invitaciones (E-08)', () => {
     await world.accept(newToken, driver.token);
     const again = await world.api().post(`/api/v1/invitations/${first.id}/resend`).set(world.bearer(world.admin.token));
     expect(again.status).toBe(409);
-    expect(again.body.error.code).toBe('INVITATION_NOT_RENEWABLE');
+    expect(again.body.error).toEqual({ code: 'INVITATION_NOT_RENEWABLE', message: invitationMessages.notRenewable });
+
+    const canceled = await world.invited();
+    await world.api().delete(`/api/v1/invitations/${canceled.id}`).set(world.bearer(world.admin.token));
+    const resendCanceled = await world
+      .api()
+      .post(`/api/v1/invitations/${canceled.id}/resend`)
+      .set(world.bearer(world.admin.token));
+    expect(resendCanceled.body.error.code).toBe('INVITATION_NOT_RENEWABLE');
   });
 
   it('[RN-03] a guardian resends only the invitations they sent', async () => {
@@ -289,7 +325,15 @@ describe('estado de las invitaciones (E-08)', () => {
     const { id, token } = await world.invited();
     const canceled = await world.api().delete(`/api/v1/invitations/${id}`).set(world.bearer(world.admin.token));
     expect(canceled.status).toBe(204);
-    expect(world.memory.changeLog.at(-1)).toMatchObject({ entity: 'invitation', action: 'DEACTIVATE' });
+    expect(world.memory.changeLog.at(-1)).toMatchObject({
+      companyId: world.company.id,
+      userId: world.admin.userId,
+      entity: 'invitation',
+      entityId: BigInt(id),
+      action: 'DEACTIVATE',
+      before: { status: 'PENDING' },
+      after: { status: 'CANCELED' },
+    });
 
     const driver = await world.userWith([]);
     const accepted = await world.accept(token, driver.token);
@@ -421,7 +465,12 @@ describe('aceptar la invitación (F-01, A-01)', () => {
     const response = await world.accept(token, (await world.login(driver.email)).body.tokens.accessToken);
     expect(response.status).toBe(200);
     expect(member).toMatchObject({ status: 'ACTIVE', deactivatedAt: null });
-    expect(world.memory.changeLog.at(-1)).toMatchObject({ entity: 'company_member', action: 'UPDATE' });
+    expect(world.memory.changeLog.at(-1)).toMatchObject({
+      entity: 'company_member',
+      entityId: member.id,
+      action: 'UPDATE',
+      after: { role: 'DRIVER', status: 'ACTIVE' },
+    });
   });
 
   it('[F-01] [E-07] a family invitation links the person to the passenger, with the chosen role', async () => {
@@ -442,7 +491,27 @@ describe('aceptar la invitación (F-01, A-01)', () => {
       role: 'AUTHORIZED',
       invitedBy: world.admin.userId,
     });
-    expect(world.memory.changeLog.at(-1)).toMatchObject({ entity: 'family_member', action: 'CREATE' });
+    expect(world.memory.changeLog.slice(-2)).toEqual([
+      expect.objectContaining({
+        companyId: world.company.id,
+        userId: grandma.userId,
+        entity: 'invitation',
+        action: 'UPDATE',
+        before: { status: 'PENDING' },
+        after: { status: 'ACCEPTED', usedBy: grandma.userId },
+      }),
+      expect.objectContaining({
+        companyId: world.company.id,
+        entity: 'family_member',
+        action: 'CREATE',
+        after: {
+          type: 'AUTHORIZED',
+          passengerId: world.passenger.id,
+          active: true,
+          invitationId: world.memory.invitations.at(-1)!.id,
+        },
+      }),
+    ]);
   });
 
   it('[F-14] a guardian does not become authorized by accepting another invitation for the same child', async () => {
@@ -460,6 +529,70 @@ describe('aceptar la invitación (F-01, A-01)', () => {
     expect(world.memory.familyRoles.filter((f) => f.userId === guardian.userId)).toEqual([
       expect.objectContaining({ role: 'GUARDIAN', active: true }),
     ]);
+    expect(world.memory.changeLog.at(-1)).toMatchObject({
+      entity: 'family_member',
+      action: 'UPDATE',
+      after: { type: 'GUARDIAN', active: true },
+    });
+  });
+
+  it('[F-14] an authorized person invited again as authorized stays authorized', async () => {
+    const world = await invitationWorld();
+    const authorized = await world.userWith([]);
+    world.memory.addFamily(authorized.userId, world.passenger.id, 'AUTHORIZED');
+    const { token } = await world.invited({
+      role: 'AUTHORIZED',
+      name: 'Abuela',
+      mobilePhone: '099 000 004',
+      passengerId: world.passenger.id.toString(),
+    });
+    expect((await world.accept(token, authorized.token)).status).toBe(200);
+    expect(world.memory.familyRoles.filter((f) => f.userId === authorized.userId)).toEqual([
+      expect.objectContaining({ role: 'AUTHORIZED', active: true }),
+    ]);
+  });
+
+  it('[F-14] a former guardian whose link was deactivated comes back with the role of the new invitation', async () => {
+    const world = await invitationWorld();
+    const former = await world.userWith([]);
+    world.memory.addFamily(former.userId, world.passenger.id, 'GUARDIAN');
+    world.memory.familyRoles.at(-1)!.active = false;
+    const { token } = await world.invited({
+      role: 'AUTHORIZED',
+      name: 'Marta',
+      mobilePhone: '099 000 004',
+      passengerId: world.passenger.id.toString(),
+    });
+    expect((await world.accept(token, former.token)).status).toBe(200);
+    expect(world.memory.familyRoles.filter((f) => f.userId === former.userId)).toEqual([
+      expect.objectContaining({ role: 'AUTHORIZED', active: true }),
+    ]);
+  });
+
+  it('[RN-02] if another request used the link in between, nothing is linked', async () => {
+    const world = await invitationWorld();
+    const { token } = await world.invited();
+    const repository = world.memory.repositories.invitations;
+    const markUsed = repository.markUsed.bind(repository);
+    // Otro pedido la usa justo después de que este la revisó.
+    repository.markUsed = async (id, _userId, now, tx) => {
+      await markUsed(id, 999n, now, tx);
+      return markUsed(id, _userId, now, tx);
+    };
+    const driver = await world.userWith([]);
+    const response = await world.accept(token, driver.token);
+    expect(response.status).toBe(409);
+    expect(response.body.error).toEqual({ code: 'INVITATION_USED', message: invitationMessages.used });
+    expect(world.memory.members.some((m) => m.userId === driver.userId)).toBe(false);
+  });
+
+  it('[RN-02] a used link says it was used, even if the company is suspended later', async () => {
+    const world = await invitationWorld();
+    const { token } = await world.invited();
+    await world.accept(token, (await world.userWith([])).token);
+    Object.assign(world.company, { status: 'SUSPENDED' });
+    const response = await world.accept(token, (await world.userWith([])).token);
+    expect(response.body.error.code).toBe('INVITATION_USED');
   });
 
   it('[RN-02] a link works once', async () => {
@@ -502,6 +635,7 @@ describe('aceptar la invitación (F-01, A-01)', () => {
     const world = await invitationWorld();
     const unknown = await world.accept('x'.repeat(43), (await world.userWith([])).token);
     expect(unknown.status).toBe(404);
+    expect(unknown.body.error).toEqual({ code: 'INVITATION_NOT_FOUND', message: invitationMessages.notFound });
     const { token } = await world.invited();
     expect((await world.api().post('/api/v1/invitations/accept').send({ token })).status).toBe(401);
   });
@@ -527,9 +661,13 @@ describe('crear la cuenta con la invitación (A-05, F-01, POST /auth/register)',
       activeCompanyId: world.company.id.toString(),
       companies: [expect.objectContaining({ name: 'Transportes Sur', roles: ['GUARDIAN'] })],
     });
-    expect(world.memory.invitations.find((i) => i.id === BigInt(id))).toMatchObject({
-      usedBy: BigInt(response.body.me.id),
-    });
+    const userId = BigInt(response.body.me.id);
+    expect(world.memory.invitations.find((i) => i.id === BigInt(id))).toMatchObject({ usedBy: userId });
+    // La familia queda vinculada al pasajero, no como miembro de la empresa.
+    expect(world.memory.familyRoles.filter((f) => f.userId === userId)).toEqual([
+      expect.objectContaining({ passengerId: world.passenger.id, role: 'GUARDIAN', active: true }),
+    ]);
+    expect(world.memory.members.some((m) => m.userId === userId)).toBe(false);
   });
 
   it('[A-05] the account follows the usual rules: password of 8 or more and a phone', async () => {
@@ -562,6 +700,18 @@ describe('crear la cuenta con la invitación (A-05, F-01, POST /auth/register)',
     expect(expired.body.error.code).toBe('INVITATION_EXPIRED');
     // Sin la invitación, el mismo email se puede registrar: no quedó una cuenta a medias.
     expect((await world.api().post('/api/v1/auth/register').send(newUser(53))).status).toBe(201);
+  });
+
+  it('[F-01] a link that does not work is explained first, even if the email already has an account', async () => {
+    const world = await invitationWorld();
+    const { token } = await world.invited();
+    await world.register(55);
+    world.clock.advance(8 * DAY_MS);
+    const response = await world
+      .api()
+      .post('/api/v1/auth/register')
+      .send({ ...newUser(55), invitationToken: token });
+    expect(response.body.error.code).toBe('INVITATION_EXPIRED');
   });
 
   it('[A-05] an email that already has an account does not use the invitation', async () => {

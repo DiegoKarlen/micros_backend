@@ -292,6 +292,8 @@ export function memoryRepositories() {
           .map((company) => company.id);
       },
       async accessIn(userId, companyId) {
+        // Como Prisma: findUnique sin id falla.
+        if (companyId === null || companyId === undefined) throw new Error('accessIn needs a company id');
         const company = findCompany(companyId);
         return company ? { companyStatus: company.status, roles: rolesIn(userId, companyId) } : null;
       },

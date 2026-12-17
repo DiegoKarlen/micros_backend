@@ -51,9 +51,8 @@ export function createCompanyService(deps: {
   }
 
   async function current(access: Access): Promise<CompanyRecord> {
-    const company = await companies.findCurrent(companyScopeOf(access));
-    if (!company) throw notFound();
-    return company;
+    // authorize ya comprobó que la empresa activa existe y que tiene vínculo con ella.
+    return (await companies.findCurrent(companyScopeOf(access)))!;
   }
 
   return {
@@ -97,9 +96,8 @@ export function createCompanyService(deps: {
     async updateCurrent(access, input) {
       await current(access);
       const scope = companyScopeOf(access);
-      const changes: CompanyChanges = Object.fromEntries(
-        Object.entries(input).filter(([, value]) => value !== undefined),
-      );
+      // Zod deja solo los campos que vinieron en el body.
+      const changes: CompanyChanges = input;
       const keys = Object.keys(changes) as (keyof CompanyChanges)[];
       const pick = (company: CompanyRecord) => Object.fromEntries(keys.map((key) => [key, company[key]]));
       const updated = await transactions.run(async (tx) => {

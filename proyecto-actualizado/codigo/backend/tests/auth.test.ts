@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { errorResponseSchema, meResponseSchema, sessionResponseSchema } from '@micros/shared';
 import { createRateLimiter } from '../src/middleware/rate-limit';
-import { authMessages } from '../src/services/auth.service';
-import { REUSE_GRACE_MS } from '../src/services/session.service';
+import { hashPassword } from '../src/lib/password';
+import { authMessages, DUMMY_HASH } from '../src/services/auth.service';
 import { authApp, newUser, PASSWORD } from './helpers/auth';
 
 const MINUTE = 60_000;
@@ -35,7 +35,11 @@ describe('registro y login (A-05, RN-74)', () => {
       .send({ ...newUser(), email: '  ANA1@Test.Local ' });
 
     expect(again.status).toBe(409);
-    expect(again.body.error).toMatchObject({ code: 'EMAIL_TAKEN', message: authMessages.emailTaken });
+    expect(again.body.error).toEqual({
+      code: 'EMAIL_TAKEN',
+      message: authMessages.emailTaken,
+      fields: { email: authMessages.emailTaken },
+    });
     expect((await login('ANA1@test.local')).status).toBe(200);
   });
 
@@ -86,6 +90,8 @@ describe('bloqueo por intentos (A-07)', () => {
     expect((await login('ana1@test.local')).status).toBe(200);
   });
 
+  // Hace muchos pedidos (scrypt en cada login, o todos los roles contra todos los endpoints): con la
+  // máquina cargada (CI, mutation testing) pasa los 5 s por defecto.
   it('[A-07] blocks the IP after 30 failures in 15 minutes, whatever the email', async () => {
     const { register, login } = authApp();
     await register();
@@ -94,7 +100,7 @@ describe('bloqueo por intentos (A-07)', () => {
     const blocked = await login('ana1@test.local');
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.message).toBe(authMessages.loginBlocked(15));
-  });
+  }, 20_000);
 
   it('[A-07] counts again from zero after a successful login', async () => {
     const { register, login, clock } = authApp();
@@ -142,7 +148,7 @@ describe('sesión con renovación (A-06)', () => {
     const other = (await login('ana1@test.local')).body.tokens;
     const renewed = await api().post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken });
 
-    clock.advance(REUSE_GRACE_MS + 1000);
+    clock.advance(60_000 + 1);
     const reuse = await api().post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken });
     expect(reuse.status).toBe(401);
     expect(reuse.body.error.code).toBe('TOKEN_REUSED');
@@ -188,6 +194,61 @@ describe('sesión con renovación (A-06)', () => {
 
     const late = await api().post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken });
     expect(late.body.error.code).toBe('SESSION_INVALID');
+  });
+
+  it('[A-07] an unknown email is checked against a hash with the shape of a real one (same time)', async () => {
+    const shape = (hash: string) => hash.split('$').map((part, i) => (i === 0 ? part : part.length));
+    expect(shape(DUMMY_HASH)).toEqual(shape(await hashPassword('cualquiera')));
+  });
+
+  it('[A-10] a deleted account cannot use its open session, not even to log out', async () => {
+    const { api, register, memory, bearer } = authApp();
+    const { tokens, me } = await register();
+    memory.users.find((user) => user.id === BigInt(me.id))!.status = 'DELETED';
+    const response = await api().post('/api/v1/auth/logout').set(bearer(tokens.accessToken));
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('SESSION_INVALID');
+  });
+
+  it('[A-06] the grace window for simultaneous renewals is 60 seconds, inclusive', async () => {
+    const { api, register, clock } = authApp();
+    const { tokens } = await register();
+    await api().post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken });
+    clock.advance(60_000);
+    const late = await api().post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken });
+    expect(late.status).toBe(200);
+  });
+
+  it('[A-06] a token closed by logout is not taken as stolen, even after the grace window', async () => {
+    const { api, register, login, clock, bearer } = authApp();
+    const { tokens } = await register();
+    const other = (await login('ana1@test.local')).body.tokens;
+    await api().post('/api/v1/auth/logout').set(bearer(tokens.accessToken));
+    clock.advance(5 * MINUTE);
+
+    const reuse = await api().post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken });
+    expect(reuse.body.error.code).toBe('SESSION_INVALID');
+    // Las otras sesiones siguen abiertas.
+    expect((await api().post('/api/v1/auth/refresh').send({ refreshToken: other.refreshToken })).status).toBe(200);
+  });
+
+  it('[A-06] the refresh token lasts exactly 30 days', async () => {
+    const { api, register, login, clock } = authApp();
+    const { tokens } = await register();
+    const second = (await login('ana1@test.local')).body.tokens;
+    clock.advance(30 * 24 * 60 * MINUTE - 1);
+    expect((await api().post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken })).status).toBe(200);
+    clock.advance(1);
+    const expired = await api().post('/api/v1/auth/refresh').send({ refreshToken: second.refreshToken });
+    expect(expired.body.error.code).toBe('SESSION_EXPIRED');
+  });
+
+  it('[A-10] a deleted account cannot renew its session', async () => {
+    const { api, register, memory } = authApp();
+    const { tokens, me } = await register();
+    memory.users.find((user) => user.id === BigInt(me.id))!.status = 'DELETED';
+    const response = await api().post('/api/v1/auth/refresh').send({ refreshToken: tokens.refreshToken });
+    expect(response.body.error.code).toBe('SESSION_INVALID');
   });
 
   it('[A-04] the token carries the active company of the user', async () => {
@@ -250,9 +311,18 @@ describe('recuperar contraseña (A-08)', () => {
 
     const mail = mailer.lastTo('ana1@test.local')!;
     expect(mail.subject).toBe('Crear una contraseña nueva en MICROS');
-    expect(mail.text).toContain('http://localhost:5173/reset-password?token=');
-    expect(mail.text).toContain('vence en 1 hora');
     const token = linkToken(mail.text);
+    expect(mail.text).toBe(
+      [
+        'Hola, Ana:',
+        '',
+        'Pediste crear una contraseña nueva. Entrá a este link y elegila:',
+        `http://localhost:5173/reset-password?token=${token}`,
+        '',
+        'El link sirve una sola vez y vence en 1 hora.',
+        'Si no lo pediste vos, ignorá este mail: tu contraseña sigue igual.',
+      ].join('\n'),
+    );
 
     const reset = await api().post('/api/v1/auth/reset-password').send({ token, password: 'nueva-clave-1' });
     expect(reset.status).toBe(204);
@@ -267,13 +337,36 @@ describe('recuperar contraseña (A-08)', () => {
 
   it('[A-08] the link expires in 1 hour', async () => {
     const { api, register, mailer, clock } = authApp();
-    await register();
-    await api().post('/api/v1/auth/forgot-password').send({ email: 'ana1@test.local' });
-    clock.advance(60 * MINUTE + 1000);
+    await register(1);
+    await register(2);
+    const linkFor = async (email: string) => {
+      await api().post('/api/v1/auth/forgot-password').send({ email });
+      return linkToken(mailer.lastTo(email)!.text);
+    };
+    const reset = (token: string) =>
+      api().post('/api/v1/auth/reset-password').send({ token, password: 'nueva-clave-1' });
+    const first = await linkFor('ana1@test.local');
+    const second = await linkFor('ana2@test.local');
 
+    clock.advance(60 * MINUTE - 1);
+    expect((await reset(first)).status).toBe(204);
+    clock.advance(1);
+    expect((await reset(second)).body.error.code).toBe('RESET_LINK_INVALID');
+  });
+
+  it('[A-08] an unknown link, or one of a deleted account, does not work', async () => {
+    const { api, register, mailer, memory } = authApp();
+    const { me } = await register();
+    const unknown = await api()
+      .post('/api/v1/auth/reset-password')
+      .send({ token: 'x'.repeat(43), password: 'nueva-clave-1' });
+    expect(unknown.body.error).toEqual({ code: 'RESET_LINK_INVALID', message: authMessages.resetLinkInvalid });
+
+    await api().post('/api/v1/auth/forgot-password').send({ email: 'ana1@test.local' });
     const token = linkToken(mailer.lastTo('ana1@test.local')!.text);
-    const response = await api().post('/api/v1/auth/reset-password').send({ token, password: 'nueva-clave-1' });
-    expect(response.body.error.code).toBe('RESET_LINK_INVALID');
+    memory.users.find((user) => user.id === BigInt(me.id))!.status = 'DELETED';
+    const deleted = await api().post('/api/v1/auth/reset-password').send({ token, password: 'nueva-clave-1' });
+    expect(deleted.body.error.code).toBe('RESET_LINK_INVALID');
   });
 
   it('[A-08] answers the same whether the email exists or not, and sends nothing to an unknown one', async () => {
@@ -319,6 +412,9 @@ describe('recuperar contraseña (A-08)', () => {
     };
 
     expect((await api().post('/api/v1/auth/forgot-password').send({ email: 'ana1@test.local' })).status).toBe(204);
-    expect(logLines.some((line) => line.msg === 'password reset mail failed')).toBe(true);
+    expect(logLines.find((line) => line.msg === 'password reset mail failed')).toMatchObject({
+      level: 50,
+      err: { message: 'smtp down' },
+    });
   });
 });

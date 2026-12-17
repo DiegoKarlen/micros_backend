@@ -22,7 +22,7 @@ prisma/
 ├── migrations/      migraciones SQL, en orden
 └── seed.ts          datos de ejemplo para desarrollo
 tests/               tests unitarios con Vitest + Supertest (sin base)
-tests/integration/   tests contra MySQL real
+tests/integration/   tests contra MySQL real (api y repositories)
 ```
 
 ## Capas
@@ -96,7 +96,7 @@ Con `GET /api/v1/health` de ejemplo (RNF-16):
 3. **Service.** `src/services/health.service.ts`: `createHealthService(repository)` con la regla (base caída → `degraded`). Se suma en `src/services/index.ts`.
 4. **Controller.** `src/controllers/health.controller.ts`: llama al service, valida la respuesta con el esquema compartido y elige el estado HTTP (200 o 503). Para un body: `const input = schema.parse(req.body)`; si no es válido, el manejador responde 400.
 5. **Ruta y documentación.** `src/routes/health.routes.ts` exporta `createHealthRouter(service)` y `healthDocs` (método, ruta, resumen y respuestas). En `src/routes/index.ts` se monta con `router.use('/health', …)` y se suma `healthDocs` a `routeDocs`.
-6. **Tests.** Unitarios del service con un repository falso (`tests/health.service.test.ts`) y del endpoint con `testApp()` y services falsos (`tests/app.test.ts`). De integración contra MySQL (`tests/integration/api.test.ts`). El nombre de cada test lleva el código del requerimiento (`[RNF-16] …`).
+6. **Tests.** Unitarios del service con un repository falso (`tests/health.service.test.ts`) y del endpoint con `testApp()` y services falsos (`tests/app.test.ts`). De integración contra MySQL: el endpoint en `tests/integration/api.test.ts` y cada método del repository, con lo que devuelve la base, en `tests/integration/repositories.test.ts`. El nombre de cada test lleva el código del requerimiento (`[RNF-16] …`). Antes de subirlo, `node ../scripts/mutation-changed.mjs origin/main` (desde `backend/`) tiene que dar 80 % o más: cada mutante que sobrevive es un test que falta o un assert flojo (ver «Qué es un test válido» en `../AGENTS.md`).
 
 ## Base de datos
 
@@ -117,6 +117,8 @@ pnpm dev                  # servidor con recarga (tsx watch), en http://localhos
                           # documentación: http://localhost:3000/api/v1/docs
 pnpm test                 # tests unitarios (Vitest)
 pnpm test:integration     # tests contra MySQL (DATABASE_URL_TEST)
+pnpm test:coverage:all    # unitarios + integración con la cobertura combinada (mínimo 90 % de líneas y ramas)
+pnpm test:mutation        # mutation testing completo de services y lib (Stryker; reporte en reports/mutation/)
 pnpm typecheck
 pnpm db:generate          # genera el cliente de Prisma (también lo hace pnpm install)
 pnpm db:migrate:dev       # crea una migración a partir de los cambios de schema.prisma y la aplica

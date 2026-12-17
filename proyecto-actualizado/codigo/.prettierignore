@@ -5,3 +5,8 @@ coverage
 pnpm-lock.yaml
 backend/src/generated
 backend/prisma/migrations
+# Generado por el test de contrato (JSON.stringify)
+shared/src/contract.snapshot.json
+# Mutation testing
+**/.stryker-tmp
+**/reports

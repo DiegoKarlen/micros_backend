@@ -71,20 +71,31 @@ describe('mi cuenta (A-09)', () => {
       .set(bearer(tokens.accessToken))
       .send({ newPassword: 'nueva-clave-1' });
     expect(missing.status).toBe(400);
-    expect(missing.body.error.fields).toEqual({ currentPassword: userMessages.currentPasswordRequired });
+    expect(missing.body.error).toEqual({
+      code: 'VALIDATION_ERROR',
+      message: userMessages.currentPasswordRequired,
+      fields: { currentPassword: userMessages.currentPasswordRequired },
+    });
 
     const wrong = await api()
       .put('/api/v1/me/password')
       .set(bearer(tokens.accessToken))
       .send({ currentPassword: 'mal', newPassword: 'nueva-clave-1' });
     expect(wrong.status).toBe(400);
-    expect(wrong.body.error).toMatchObject({ code: 'WRONG_PASSWORD', message: userMessages.wrongPassword });
+    expect(wrong.body.error).toEqual({
+      code: 'WRONG_PASSWORD',
+      message: userMessages.wrongPassword,
+      fields: { currentPassword: userMessages.wrongPassword },
+    });
   });
 
   it('[A-09] lets an account without a password (Google) set one without the current one', async () => {
     const { api, register, memory, bearer } = authApp();
     const { tokens, me } = await register();
     memory.users.find((user) => user.id === BigInt(me.id))!.passwordHash = null;
+    // La app sabe que no tiene contraseña: no le pide la actual.
+    const mine = await api().get('/api/v1/me').set(bearer(tokens.accessToken));
+    expect(mine.body.hasPassword).toBe(false);
 
     const response = await api()
       .put('/api/v1/me/password')

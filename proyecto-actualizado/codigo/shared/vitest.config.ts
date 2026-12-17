@@ -6,8 +6,8 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts'],
-      reporter: ['text', 'lcov'],
-      thresholds: { lines: 80, branches: 80 },
+      reporter: ['text', 'lcov', 'json-summary'],
+      thresholds: { lines: 90, branches: 90 },
     },
   },
 });

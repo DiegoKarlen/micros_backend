@@ -14,6 +14,8 @@ export default tseslint.config(
       'app/android',
       'app/ios',
       'backend/src/generated',
+      '**/.stryker-tmp',
+      '**/reports',
     ],
   },
   js.configs.recommended,

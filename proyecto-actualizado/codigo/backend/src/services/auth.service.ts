@@ -6,7 +6,7 @@ import type {
   ResetPasswordRequest,
   SessionResponse,
 } from '@micros/shared';
-import { AppError, notFound } from '../lib/errors';
+import { AppError } from '../lib/errors';
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
 import type { Mailer } from '../lib/mailer';
@@ -42,7 +42,7 @@ export const authMessages = {
 } as const;
 
 // Hash de una contraseña que nadie tiene, para tardar lo mismo exista o no el email.
-const DUMMY_HASH =
+export const DUMMY_HASH =
   'scrypt$00000000000000000000000000000000$' +
   '0000000000000000000000000000000000000000000000000000000000000000' +
   '0000000000000000000000000000000000000000000000000000000000000000';
@@ -193,10 +193,11 @@ export function createAuthService(deps: {
       const now = clock();
       const record = await passwordResets.findByTokenHash(hashToken(input.token));
       const invalid = () => new AppError(400, 'RESET_LINK_INVALID', authMessages.resetLinkInvalid);
-      if (!record || record.usedAt || record.expiresAt <= now) throw invalid();
-      const user = await users.findById(record.userId);
-      if (!user || user.status !== 'ACTIVE') throw invalid();
-      // Al restablecer se cierran todas las sesiones (A-08).
+      if (!record || record.expiresAt <= now) throw invalid();
+      // Una cuenta borrada queda en la base como DELETED (A-10): el usuario del link existe.
+      const user = (await users.findById(record.userId))!;
+      if (user.status !== 'ACTIVE') throw invalid();
+      // Usado o no se decide al consumirlo, de forma atómica. Al restablecer se cierran todas las sesiones (A-08).
       if (!(await passwordResets.consume(record, await hashPassword(input.password), now))) throw invalid();
     },
 
@@ -204,10 +205,10 @@ export function createAuthService(deps: {
       // Solo entre las suyas, vigentes. Una ajena o cerrada responde 404, nunca 403 (RN-08).
       if (!(await companyAccess.accessibleCompanyIds(auth.userId)).includes(companyId)) {
         const access = await companyAccess.accessIn(auth.userId, companyId);
-        throw noCompanyAccessError(access && access.roles.length > 0 ? 'UNAVAILABLE' : 'NO_LINK');
+        throw noCompanyAccessError((access?.roles.length ?? 0) > 0);
       }
-      const company = await companies.findById(companyId);
-      if (!company) throw notFound();
+      // Está entre las suyas vigentes: la empresa existe.
+      const company = (await companies.findById(companyId))!;
       // La app recuerda la última elegida (A-04).
       await users.setActiveCompany(auth.userId, companyId);
       const tokens = await sessions.switchCompany(auth, companyId);

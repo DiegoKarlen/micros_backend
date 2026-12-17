@@ -90,7 +90,16 @@ describe('miembros de la empresa (E-02)', () => {
     expect(removed.status).toBe(204);
     const stored = world.memory.members.find((m) => m.id === id)!;
     expect(stored).toMatchObject({ status: 'INACTIVE', deactivatedAt: expect.any(Date) });
-    expect(world.memory.changeLog.at(-1)).toMatchObject({ action: 'DEACTIVATE', entityId: id });
+    expect(world.memory.changeLog.at(-1)).toMatchObject({
+      companyId: world.company.id,
+      userId: admin.userId,
+      entity: 'company_member',
+      action: 'DEACTIVATE',
+      entityId: id,
+      before: { role: 'DRIVER', status: 'ACTIVE' },
+    });
+    // Sin recorridos ni vehículos, no hay nada más que anotar.
+    expect(world.memory.changeLog.at(-1)!.after).toEqual({ role: 'DRIVER', status: 'INACTIVE' });
     expect(
       world.memory.members.find((m) => m.userId === driver.userId && m.companyId === world.other.id),
     ).toMatchObject({ status: 'ACTIVE' });
@@ -133,7 +142,60 @@ describe('miembros de la empresa (E-02)', () => {
     await world.api().delete(`/api/v1/members/${id}`).set(world.bearer(admin.token));
     const again = await world.api().post('/api/v1/members/drive-myself').set(world.bearer(admin.token));
     expect(again.body).toMatchObject({ id: id.toString(), status: 'ACTIVE' });
-    expect(world.memory.changeLog.at(-1)).toMatchObject({ action: 'UPDATE', entityId: id });
+    expect(world.memory.changeLog.at(-1)).toMatchObject({
+      companyId: world.company.id,
+      userId: admin.userId,
+      entity: 'company_member',
+      action: 'UPDATE',
+      entityId: id,
+      before: { role: 'DRIVER', status: 'INACTIVE' },
+      after: { role: 'DRIVER', status: 'ACTIVE' },
+    });
+  });
+
+  it('[E-02] Yo manejo the first time creates the role, and that is logged', async () => {
+    const world = companyWorld();
+    const admin = await world.userWith(['ADMIN']);
+    const response = await world.api().post('/api/v1/members/drive-myself').set(world.bearer(admin.token));
+    expect(world.memory.changeLog.at(-1)).toEqual(
+      expect.objectContaining({
+        companyId: world.company.id,
+        userId: admin.userId,
+        entity: 'company_member',
+        entityId: BigInt(response.body.id),
+        action: 'CREATE',
+        before: null,
+        after: { role: 'DRIVER', status: 'ACTIVE' },
+      }),
+    );
+  });
+
+  it('[E-02] deactivating a member that is already inactive keeps the date of the first deactivation', async () => {
+    const world = companyWorld();
+    const admin = await world.userWith(['ADMIN']);
+    const driver = await world.userWith(['DRIVER']);
+    const id = world.memberId(driver.userId, 'DRIVER');
+    const stored = world.memory.members.find((m) => m.id === id)!;
+    const first = new Date('2026-12-01T00:00:00Z');
+    Object.assign(stored, { status: 'INACTIVE', deactivatedAt: first });
+
+    const response = await world.api().delete(`/api/v1/members/${id}`).set(world.bearer(admin.token));
+    expect(response.status).toBe(204);
+    expect(stored.deactivatedAt).toEqual(first);
+    expect(world.memory.changeLog.at(-1)).toMatchObject({ action: 'UPDATE' });
+  });
+
+  it('[E-02] the member of a deleted account can still be deactivated or changed while inactive', async () => {
+    const world = companyWorld();
+    const admin = await world.userWith(['ADMIN']);
+    const driver = await world.userWith(['DRIVER']);
+    world.memory.users.find((u) => u.id === driver.userId)!.status = 'DELETED';
+    const id = world.memberId(driver.userId, 'DRIVER');
+    const send = (method: 'patch' | 'delete', body?: object) =>
+      world.api()[method](`/api/v1/members/${id}`).set(world.bearer(admin.token)).send(body);
+
+    expect((await send('delete')).status).toBe(204);
+    expect((await send('patch', { role: 'ADMIN' })).status).toBe(200);
   });
 });
 
@@ -184,7 +246,38 @@ describe('ninguna empresa sin administrador (RN-07, D-44)', () => {
   });
 });
 
+describe('ninguna empresa sin administrador, con el administrador del sistema (RN-07, P-12)', () => {
+  it('[RN-07] an administrator whose account was deleted can be deactivated: it no longer counts', async () => {
+    const world = companyWorld();
+    const gone = await world.userWith(['ADMIN']);
+    const driver = await world.userWith(['DRIVER']);
+    world.memory.users.find((u) => u.id === gone.userId)!.status = 'DELETED';
+    // Solo queda el administrador del sistema, que entra a la empresa (P-12).
+    const systemAdmin = await world.systemAdmin();
+    const send = (id: bigint) => world.api().delete(`/api/v1/members/${id}`).set(world.bearer(systemAdmin.token));
+
+    expect((await send(world.memberId(driver.userId, 'DRIVER'))).status).toBe(204);
+    expect((await send(world.memberId(gone.userId, 'ADMIN'))).status).toBe(204);
+  });
+});
+
 describe('baja de un conductor (RN-09)', () => {
+  it('[RN-09] a trip in progress does not block removing another role of the same person', async () => {
+    const world = companyWorld();
+    const admin = await world.userWith(['ADMIN']);
+    const both = await world.userWith(['ADMIN', 'DRIVER']);
+    world.memory.setTripInProgress(both.userId, world.company.id);
+    const route = world.memory.addRoute(world.company.id, both.userId);
+
+    const response = await world
+      .api()
+      .delete(`/api/v1/members/${world.memberId(both.userId, 'ADMIN')}`)
+      .set(world.bearer(admin.token));
+    expect(response.status).toBe(204);
+    // Sigue manejando: su recorrido no cambia.
+    expect(route.driverId).toBe(both.userId);
+  });
+
   it('[RN-09] a driver with a trip of this company in progress is not deactivated', async () => {
     const world = companyWorld();
     const admin = await world.userWith(['ADMIN']);

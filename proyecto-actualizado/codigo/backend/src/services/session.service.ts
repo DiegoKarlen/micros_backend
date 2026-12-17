@@ -89,10 +89,12 @@ export function createSessionService(deps: {
 
       if (stored.expiresAt <= now) throw new AppError(401, 'SESSION_EXPIRED', sessionMessages.expired);
 
-      const user = await users.findById(stored.userId);
-      if (!user || user.status !== 'ACTIVE') throw invalidSession();
+      // La sesión es de un usuario de la base; si borró la cuenta, queda como DELETED (A-10).
+      const user = (await users.findById(stored.userId))!;
+      if (user.status !== 'ACTIVE') throw invalidSession();
 
-      if (!stored.revokedAt) await sessions.closeRotated(stored.id, now);
+      // Cierra esta fila; si ya estaba cerrada (renovación simultánea), no cambia nada.
+      await sessions.closeRotated(stored.id, now);
       return issue(user.id, await activeCompany(user), stored.tokenFamily, now);
     },
 
@@ -109,8 +111,9 @@ export function createSessionService(deps: {
         throw invalidSession();
       }
       if (!(await sessions.isActive(claims.userId, claims.sessionId, now))) throw invalidSession();
-      const user = await users.findById(claims.userId);
-      if (!user || user.status !== 'ACTIVE') throw invalidSession();
+      // La sesión está abierta: es de un usuario de la base. Si borró la cuenta, queda como DELETED (A-10).
+      const user = (await users.findById(claims.userId))!;
+      if (user.status !== 'ACTIVE') throw invalidSession();
       return claims;
     },
 
