@@ -73,7 +73,9 @@ describe('alta de pasajero (E-04, E-06)', () => {
 
 describe('cambios, filtros y documento (E-12, E-15, RN-20)', () => {
   it('[E-15] a change brings at least one field', () => {
-    expect(errorsOf(updatePassengerRequestSchema, {})).toEqual({ '': 'Mandá algún dato del pasajero para cambiar.' });
+    const empty = { '': 'Mandá algún dato del pasajero para cambiar.' };
+    expect(errorsOf(updatePassengerRequestSchema, {})).toEqual(empty);
+    expect(errorsOf(updatePassengerRequestSchema, { firstName: undefined })).toEqual(empty);
     for (const one of [
       { firstName: 'Ana' },
       { lastName: 'Sosa' },

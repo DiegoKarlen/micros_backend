@@ -273,6 +273,16 @@ describe('matriz de permisos (A-11)', () => {
     expect(results).toEqual([]);
   }, 20_000);
 
+  it('[A-11] the matrix is checked with every role', () => {
+    expect(ROLES).toEqual(['SYSTEM_ADMIN', 'ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED']);
+  });
+
+  it('[A-11] [RN-08] everything but the system administration happens inside the active company', () => {
+    for (const action of ACTIONS) {
+      expect(PERMISSIONS[action].scope, action).toBe(action.startsWith('admin.') ? 'platform' : 'company');
+    }
+  });
+
   it('every endpoint of the matrix is in the API documentation, with the lock', () => {
     for (const endpoint of ENDPOINTS) {
       const path = endpoint.path

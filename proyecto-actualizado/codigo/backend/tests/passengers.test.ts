@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { messages } from '../src/lib/errors';
-import { PASSENGER_INACTIVE_MESSAGE } from '../src/services/family-access';
 import { passengerMessages } from '../src/services/passenger.service';
 import { weeklyPlanMessages } from '../src/services/weekly-plan.service';
 import { familyWorld, type FamilyWorld } from './helpers/families';
@@ -140,6 +139,14 @@ describe('alta de pasajero (E-04, E-06)', () => {
     // La mamá también es responsable de otro hermano: igual queda vinculada una sola vez.
     const ana = memory.addPassenger(world.company.id, { familyId: world.family.id });
     memory.addFamily(world.mother.userId, ana.id, 'GUARDIAN');
+    // El papá tiene una invitación sin aceptar: como ya hay una responsable, no se lo invita de nuevo.
+    await world.as(world.admin).post('/invitations', {
+      role: 'GUARDIAN',
+      name: 'Papá',
+      mobilePhone: '099 111 222',
+      passengerId: ana.id.toString(),
+    });
+    world.newLog();
     const body = { ...newChild(world, { guardian: undefined }), familyId: world.family.id.toString() };
     const response = await world.as(world.admin).post('/passengers', body);
 
@@ -473,7 +480,10 @@ describe('baja y reactivación (E-16, E-19)', () => {
       await admin.put(`${path}/weekly-plan`, { entries }),
     ]) {
       expect(response.status).toBe(409);
-      expect(response.body.error).toEqual({ code: 'PASSENGER_INACTIVE', message: PASSENGER_INACTIVE_MESSAGE });
+      expect(response.body.error).toEqual({
+        code: 'PASSENGER_INACTIVE',
+        message: 'Ese pasajero está dado de baja. Reactivalo para poder cambiarlo.',
+      });
     }
     expect(world.tomas).toMatchObject({ firstName: 'Tomás', documentNumber: null });
     expect(world.memory.weeklyPlans).toEqual([]);

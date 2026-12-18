@@ -58,7 +58,7 @@ export interface PassengerService {
   removeFamilyMember(access: Access, id: bigint, userId: bigint): Promise<void>;
 }
 
-export function toPassengerDto(passenger: PassengerRecord, options: { document: boolean }): Passenger {
+export function toPassengerDto(passenger: PassengerRecord, withDocument: boolean): Passenger {
   return {
     id: passenger.id.toString(),
     familyId: passenger.familyId.toString(),
@@ -68,7 +68,7 @@ export function toPassengerDto(passenger: PassengerRecord, options: { document: 
     destination: { id: passenger.destination.id.toString(), name: passenger.destination.name },
     ridesOutbound: passenger.ridesOutbound,
     ridesReturn: passenger.ridesReturn,
-    ...(options.document && { documentNumber: passenger.documentNumber }),
+    ...(withDocument && { documentNumber: passenger.documentNumber }),
     deactivatedAt: passenger.deactivatedAt?.toISOString() ?? null,
     createdAt: passenger.createdAt.toISOString(),
   };
@@ -210,7 +210,7 @@ export function createPassengerService(deps: {
       });
       const guarded = new Set(links.filter((link) => link.type === 'GUARDIAN').map((link) => link.passengerId));
       return {
-        data: data.map((passenger) => toPassengerDto(passenger, { document: admin || guarded.has(passenger.id) })),
+        data: data.map((passenger) => toPassengerDto(passenger, admin || guarded.has(passenger.id))),
         total,
       };
     },
@@ -218,9 +218,9 @@ export function createPassengerService(deps: {
     async get(access, id) {
       const scope = companyScopeOf(access);
       const { passenger, as } = await familyAccess.passenger(access, id);
-      if (as === 'AUTHORIZED') return toPassengerDto(passenger, { document: false });
+      if (as === 'AUTHORIZED') return toPassengerDto(passenger, false);
       const detail = {
-        ...toPassengerDto(passenger, { document: true }),
+        ...toPassengerDto(passenger, true),
         addresses: (await addresses.listByFamily(scope, passenger.familyId)).map(toAddressDto),
         familyMembers: (await familyMembers.listActive(scope, [id])).map(toFamilyMemberDto),
       };
@@ -255,7 +255,7 @@ export function createPassengerService(deps: {
         return { passenger: created, deliver: invitation && (await invitationService.issue(access, invitation, tx)) };
       });
       return {
-        passenger: toPassengerDto(passenger, { document: true }),
+        passenger: toPassengerDto(passenger, true),
         invitation: deliver && (await deliver()),
       };
     },
@@ -269,7 +269,7 @@ export function createPassengerService(deps: {
         if (destinationId === undefined || BigInt(destinationId) === before.destination.id) return rest;
         return { ...rest, destinationId: await destinationOf(companyScopeOf(access), destinationId, tx) };
       });
-      return toPassengerDto(passenger, { document: true });
+      return toPassengerDto(passenger, true);
     },
 
     async setDocument(access, id, { documentNumber }) {
@@ -277,7 +277,7 @@ export function createPassengerService(deps: {
         if (before.status === 'INACTIVE') throw passengerInactive();
         return before.documentNumber === documentNumber ? {} : { documentNumber };
       });
-      return toPassengerDto(passenger, { document: true });
+      return toPassengerDto(passenger, true);
     },
 
     async deactivate(access, id) {
@@ -303,7 +303,7 @@ export function createPassengerService(deps: {
           activatedAt: ready ? clock() : null,
         };
       });
-      return toPassengerDto(passenger, { document: true });
+      return toPassengerDto(passenger, true);
     },
 
     async listFamilyMembers(access, id) {

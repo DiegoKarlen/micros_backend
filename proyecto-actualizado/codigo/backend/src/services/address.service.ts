@@ -227,7 +227,7 @@ export function createAddressService(deps: {
         const familyAddresses = await addresses.listByFamily(scope, address.familyId, tx);
         const another = familyAddresses.some((one) => one.id !== id && one.status === 'ACCEPTED');
         const siblings = await passengers.listByFamily(scope, address.familyId, tx);
-        if (!another && address.status === 'ACCEPTED' && siblings.some((sibling) => sibling.status === 'READY')) {
+        if (!another && siblings.some((sibling) => sibling.status === 'READY')) {
           throw new AppError(409, 'LAST_ADDRESS', addressMessages.last);
         }
         await closePending(access, address, 'REJECTED', tx);

@@ -44,7 +44,7 @@ export function createFamilyService(deps: {
       id: family.id.toString(),
       name: family.name,
       passengers: visible.map((passenger) => ({
-        ...toPassengerDto(passenger, { document: true }),
+        ...toPassengerDto(passenger, true),
         familyMembers: members.filter((member) => member.passengerId === passenger.id).map(toFamilyMemberDto),
       })),
       addresses: (await addresses.listByFamily(scope, id)).map(toAddressDto),

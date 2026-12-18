@@ -4,9 +4,8 @@ import type { FamilyRecord, FamilyRepository } from '../repositories/family.repo
 import type { PassengerRecord, PassengerRepository } from '../repositories/passenger.repository';
 import { companyScopeOf, type Access } from './permission.service';
 
-export const PASSENGER_INACTIVE_MESSAGE = 'Ese pasajero está dado de baja. Reactivalo para poder cambiarlo.';
-
-export const passengerInactive = () => new AppError(409, 'PASSENGER_INACTIVE', PASSENGER_INACTIVE_MESSAGE);
+export const passengerInactive = () =>
+  new AppError(409, 'PASSENGER_INACTIVE', 'Ese pasajero está dado de baja. Reactivalo para poder cambiarlo.');
 
 /** Si quien pide es administrador (o el del sistema que entró, P-12), ve a toda la empresa. */
 export const isAdmin = (access: Access) => access.roles.has('ADMIN');
