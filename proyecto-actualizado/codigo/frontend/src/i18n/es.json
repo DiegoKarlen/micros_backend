@@ -1,0 +1,143 @@
+{
+  "app": {
+    "name": "MICROS",
+    "tagline": "Transporte escolar en vivo",
+    "menu": "Menú",
+    "openMenu": "Abrir el menú",
+    "closeMenu": "Cerrar el menú",
+    "collapseMenu": "Achicar el menú",
+    "expandMenu": "Agrandar el menú",
+    "welcome": "Bienvenido/a",
+    "company": "Empresa",
+    "changeCompany": "Cambiar de empresa",
+    "logout": "Salir",
+    "logoutQuestion": "¿Querés salir?",
+    "logoutHelp": "Para volver a entrar vas a necesitar tu email y tu contraseña.",
+    "loading": "Cargando…",
+    "copyright": "© 2026 MICROS"
+  },
+  "menu": { "vehicles": "Camionetas", "destinations": "Destinos" },
+  "brand": {
+    "live": "Seguí cada viaje en el mapa",
+    "notices": "Las familias se enteran solas de cómo va",
+    "safe": "Los datos de tu empresa, solo para tu empresa"
+  },
+  "common": {
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "edit": "Editar",
+    "activate": "Activar",
+    "deactivate": "Desactivar",
+    "actions": "Acciones",
+    "retry": "Probar de nuevo",
+    "back": "Atrás",
+    "previous": "Anteriores",
+    "next": "Siguientes",
+    "pages": "Páginas",
+    "page": "Página {{page}} de {{pages}}",
+    "show": "Mostrar",
+    "inUse": "En uso"
+  },
+  "errors": {
+    "network": "No pudimos conectarnos. Revisá tu conexión a internet y probá de nuevo.",
+    "server": "Algo falló de nuestro lado. Probá de nuevo en unos minutos.",
+    "companyChanged": "Cambiaste de empresa en otro dispositivo, así que no guardamos esto. Fijate en qué empresa estás y probá de nuevo."
+  },
+  "login": {
+    "title": "Ingresar",
+    "subtitle": "Administrá tu empresa desde la web",
+    "email": "Email",
+    "password": "Contraseña",
+    "showPassword": "Mostrar la contraseña",
+    "submit": "Ingresar",
+    "submitting": "Ingresando…",
+    "forgot": "Me olvidé la contraseña"
+  },
+  "forgot": {
+    "title": "¿Te olvidaste la contraseña?",
+    "help": "Escribí tu email y te mandamos un link para crear una nueva. El link vale 1 hora.",
+    "submit": "Mandame el link",
+    "submitting": "Mandando…",
+    "sentTitle": "Revisá tu email",
+    "sent": "Si {{email}} tiene una cuenta, te llega un link para crear una contraseña nueva. Vale 1 hora. Si no lo ves, buscalo en correo no deseado."
+  },
+  "reset": {
+    "title": "Creá tu contraseña nueva",
+    "help": "Tiene que tener al menos 8 caracteres. Se van a cerrar tus sesiones en todos los dispositivos.",
+    "password": "Contraseña nueva",
+    "submit": "Guardar la contraseña",
+    "doneTitle": "Listo, ya la cambiaste",
+    "done": "Ingresá con tu contraseña nueva.",
+    "noToken": "A este link le falta una parte. Abrilo de nuevo desde el mail, o pedí otro.",
+    "askAgain": "Pedir otro link"
+  },
+  "company": {
+    "title": "¿Con cuál seguís?",
+    "help": "Tenés más de una empresa. Podés cambiar cuando quieras desde arriba.",
+    "unavailable": "No disponible por ahora",
+    "roles": { "ADMIN": "Administrador", "DRIVER": "Conductor", "GUARDIAN": "Responsable", "AUTHORIZED": "Autorizado" }
+  },
+  "noAccess": {
+    "title": "Esta web es para administrar empresas",
+    "app": "Los conductores y las familias usan la app del celular. Si tendrías que administrar {{company}}, pedile a otro administrador que te sume.",
+    "noCompany": "Tu cuenta todavía no está en ninguna empresa. Si te invitaron, abrí el link que te mandaron.",
+    "systemAdmin": "Las pantallas para administrar el sistema todavía no están listas."
+  },
+  "notFound": {
+    "title": "No encontramos esta página",
+    "help": "Puede que el link esté mal o que ya no exista.",
+    "home": "Ir al inicio"
+  },
+  "vehicles": {
+    "title": "Camionetas",
+    "inactive": "Desactivadas",
+    "add": "Agregar camioneta",
+    "edit": "Editar la camioneta",
+    "plate": "Matrícula",
+    "plateExample": "SBA 1234",
+    "seats": "Lugares para pasajeros",
+    "seatsShort": "Lugares",
+    "driver": "Conductor habitual",
+    "noDriver": "Sin conductor habitual",
+    "driverHelp": "Es el que aparece elegido cuando armás un recorrido. Lo podés cambiar.",
+    "driversFailed": "No pudimos traer los conductores. Cerrá y probá de nuevo.",
+    "emptyTitle": "Todavía no cargaste ninguna camioneta",
+    "empty": "Agregá la primera para poder armar un recorrido.",
+    "emptyInactive": "No hay camionetas desactivadas",
+    "created": "Agregaste la camioneta {{plate}}",
+    "updated": "Guardaste los cambios de {{plate}}",
+    "deactivateQuestion": "¿Desactivar {{plate}}?",
+    "deactivateHelp": "No la vas a poder elegir en recorridos nuevos. Lo que ya hizo queda guardado y la podés activar cuando quieras.",
+    "deactivated": "Desactivaste {{plate}}",
+    "activated": "Activaste {{plate}}"
+  },
+  "destinations": {
+    "title": "Destinos",
+    "inactive": "Desactivados",
+    "add": "Agregar destino",
+    "edit": "Editar el destino",
+    "name": "Nombre",
+    "address": "Dirección",
+    "map": "Lugar en el mapa",
+    "mapHelp": "Si el punto no quedó bien, tocá el mapa en el lugar correcto.",
+    "search": "Buscar un destino por nombre",
+    "emptyTitle": "Todavía no cargaste ningún destino",
+    "empty": "Un destino es la escuela o el club al que llevás a los pasajeros. Agregá el primero.",
+    "emptyInactive": "No hay destinos desactivados",
+    "noResults": "Ningún destino se llama así",
+    "created": "Agregaste {{name}}",
+    "updated": "Guardaste los cambios de {{name}}",
+    "deactivateQuestion": "¿Desactivar {{name}}?",
+    "deactivateHelp": "No lo vas a poder elegir en recorridos nuevos. Lo que ya está armado no cambia y lo podés activar cuando quieras.",
+    "deactivated": "Desactivaste {{name}}",
+    "activated": "Activaste {{name}}"
+  },
+  "places": {
+    "label": "Buscá la escuela o el club",
+    "example": "Nombre o dirección",
+    "searching": "Buscando…",
+    "none": "No encontramos ese lugar. Probá con la dirección, o marcalo en el mapa."
+  }
+}
