@@ -206,6 +206,7 @@ Para la familia, `GET /passengers` devuelve solo sus hijos ("Mis hijos"). No hay
 | PATCH | `/passengers/:id` | Cambia nombre, destino por defecto, ida y vuelta. | AE | E-15 |
 | PUT | `/passengers/:id/document` | Carga o cambia el documento. Si ya existe en la empresa, 409 y aviso de posible duplicado. | AE, RE | F-16, E-13, RN-20 |
 | DELETE | `/passengers/:id` | Baja lógica. Sale de sus recorridos. | AE | E-16, RN-14 |
+| POST | `/passengers/:id/activate` | Reactiva al mismo pasajero, con su documento, familia e historial (D-46, 16/12). | AE | E-19, RN-10 |
 | GET | `/passengers/:id/family-members` | Responsables y autorizados del pasajero. | AE, RE | F-14, E-07 |
 | DELETE | `/passengers/:id/family-members/:userId` | Quita a un autorizado (o a un responsable, si lo hace la empresa). | AE, RE | F-14 |
 | GET | `/passengers/:id/weekly-plan` | Plan semanal. | AE, RE | R-09 |
@@ -219,6 +220,8 @@ Para la familia, `GET /passengers` devuelve solo sus hijos ("Mis hijos"). No hay
 | DELETE | `/passengers/:id/absences/:absenceId` | La cancela ("Sí viaja"), hasta la parada anterior a la suya. | AE, RE | F-11, RN-46 |
 | GET | `/passengers/:id/attendance?from=&to=` | Viajes, "no está" y ausencias del período. | AE | H-03 |
 
+Alta (18/12): se manda el contacto de un responsable (familia nueva: crea la familia y su invitación) o `familyId` (un hermano). En un hermano, los responsables activos de la familia quedan vinculados sin otra invitación; si todavía ninguno aceptó, se crea una invitación con el mismo contacto de la que está pendiente. Los autorizados no se suman solos. El documento se guarda sin puntos, guiones ni espacios; si ya lo tiene otro pasajero de la empresa, también uno dado de baja, responde 409 `DOCUMENT_TAKEN`. El autorizado no recibe documento, domicilios ni familia. Un pasajero dado de baja no se cambia (409 `PASSENGER_INACTIVE`): primero se reactiva. Al reactivarlo queda Listo para asignar si ya lo estaba y tiene documento y domicilio; si no, Esperando a la familia; no vuelve solo a sus recorridos. El responsable quita autorizados; a otro responsable, solo la empresa.
+
 ### 10. Familias y domicilios · `/families`, `/addresses`
 
 **FamilyController** → FamilyService.
@@ -228,17 +231,21 @@ Para la familia, `GET /passengers` devuelve solo sus hijos ("Mis hijos"). No hay
 | GET | `/families/:id` | Familia con sus pasajeros, responsables y domicilios. | AE, RE | F-16 |
 | POST | `/families/:id/confirm-details` | Último paso del asistente: confirma los datos. Pasa los pasajeros a "Listo para asignar" y avisa a la empresa. | RE, AE | F-16, N-18 |
 
+La familia ve solo a sus pasajeros (RN-26). El pasajero pasa a "Listo para asignar" al confirmar, no antes; si falta el documento de alguno o un domicilio aceptado, 409 `DETAILS_INCOMPLETE` con lo que falta (18/12).
+
 **AddressController** → AddressService.
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
 | GET | `/families/:id/addresses` | Domicilios de la familia. | AE, RE | E-05 |
 | POST | `/families/:id/addresses` | Agrega un domicilio. | AE, RE | F-16, E-13 |
-| PATCH | `/addresses/:id` | Cambia un domicilio. Si un pasajero asignado lo usa, crea un cambio pendiente y no lo aplica. | AE, RE | E-14, RN-23 |
+| PATCH | `/addresses/:id` | Cambia un domicilio. Si lo cambia la familia con un pasajero ya asignado, crea un cambio pendiente y no lo aplica. | AE, RE | E-14, RN-23 |
 | DELETE | `/addresses/:id` | Lo desactiva, si ningún plan lo usa. | AE, RE | E-05 |
 | GET | `/addresses/pending-changes` | Cambios esperando que la empresa los acepte. | AE | E-14 |
 | POST | `/addresses/pending-changes/:id/accept` | Lo acepta y recalcula la parada desde el próximo viaje. | AE | E-14 |
 | POST | `/addresses/pending-changes/:id/reject` | Lo rechaza y avisa a la familia. | AE | E-14 |
+
+Aprobación (RN-23, 18/12): si la familia tiene un pasajero en un recorrido, el domicilio que agrega o la ubicación que cambia quedan pendientes hasta que la empresa los acepta; mientras tanto vale el anterior. El nombre corto cambia enseguida. Lo que carga la empresa se aplica directo. Si la familia vuelve a cambiar el mismo domicilio, reemplaza el cambio pendiente. No se puede quitar un domicilio en uso (409 `ADDRESS_IN_USE`) ni el último de una familia con un pasajero Listo para asignar (409 `LAST_ADDRESS`).
 
 ### 11. Recorridos · `/routes`
 
