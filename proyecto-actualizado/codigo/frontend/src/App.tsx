@@ -6,7 +6,9 @@ import { Loading, LoadError } from './components/Feedback';
 import { Layout } from './components/Layout';
 import { ChooseCompany } from './pages/ChooseCompany';
 import { NoAccess, NotFound } from './pages/NoAccess';
+import { AddressChanges } from './pages/company/AddressChanges';
 import { Destinations } from './pages/company/Destinations';
+import { LoadDetails } from './pages/company/LoadDetails';
 import { PassengerDetail } from './pages/company/PassengerDetail';
 import { Passengers } from './pages/company/Passengers';
 import { Vehicles } from './pages/company/Vehicles';
@@ -46,6 +48,8 @@ export function App() {
               <Route index element={<Navigate to="/vehicles" replace />} />
               <Route path="/passengers" element={<Passengers />} />
               <Route path="/passengers/:id" element={<PassengerDetail />} />
+              <Route path="/passengers/:id/details" element={<LoadDetails />} />
+              <Route path="/passengers/address-changes" element={<AddressChanges />} />
               <Route path="/vehicles" element={<Vehicles />} />
               <Route path="/destinations" element={<Destinations />} />
             </Route>

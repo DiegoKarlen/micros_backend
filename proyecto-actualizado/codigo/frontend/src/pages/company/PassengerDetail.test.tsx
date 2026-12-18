@@ -76,6 +76,12 @@ describe('passenger record', () => {
     expect(items(family)).toEqual(['Laura GómezResponsable · 099 123 456', 'Marta RuizAutorizado · 099 654 321']);
     expect(within(family).getByRole('link', { name: '099 123 456' })).toHaveAttribute('href', 'tel:099 123 456');
 
+    expect(screen.getByRole('link', { name: 'Cambiar documento, domicilios o plan' })).toHaveAttribute(
+      'href',
+      '/passengers/5/details',
+    );
+    expect(within(addresses).queryByRole('link', { name: /^Revisar/ })).not.toBeInTheDocument();
+
     const invitations = await section('Invitaciones');
     expect(items(invitations)).toEqual([
       'Laura GómezResponsable · +598 99 123 456Aceptada',
@@ -135,6 +141,9 @@ describe('passenger record', () => {
     expect(await section('Familia')).toHaveTextContent('Nadie aceptó la invitación todavía.');
     expect(await within(await section('Plan semanal')).findByText('Todavía no está cargado.')).toBeInTheDocument();
 
+    // [E-13] O los carga la empresa.
+    expect(screen.getByRole('link', { name: 'Cargar los datos yo' })).toHaveAttribute('href', '/passengers/5/details');
+
     await user.click(screen.getByRole('button', { name: 'Reenviar el link' }));
     await user.click(await screen.findByRole('button', { name: 'Crear el link' }));
     expect(await screen.findByRole('link', { name: 'Mandar por WhatsApp a Laura Gómez' })).toBeInTheDocument();
@@ -151,6 +160,12 @@ describe('passenger record', () => {
       'Casa de mamáAv. Brasil 3000La familia pidió cambiarlo a Av. Brasil 3150. Espera que lo aceptes.',
       'Casa de papáRivera 2200Nuevo: espera que lo aceptes.',
     ]);
+    for (const name of ['Casa de mamá', 'Casa de papá']) {
+      expect(screen.getByRole('link', { name: `Revisar el cambio de ${name}` })).toHaveAttribute(
+        'href',
+        '/passengers/address-changes',
+      );
+    }
   });
 
   it('[E-15] edits name, destination and rides', async () => {

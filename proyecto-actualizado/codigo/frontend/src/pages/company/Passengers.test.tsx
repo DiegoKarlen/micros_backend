@@ -19,6 +19,7 @@ const club = destination('9', 'Club Este');
 const session = {
   'GET /me': { body: me([company('1', 'Transporte Sol')]) },
   'GET /destinations': list([school, club]),
+  'GET /addresses/pending-changes': list([]),
 };
 const open = (handlers: Parameters<typeof fakeApi>[0]) => {
   const api = fakeApi({ ...session, ...handlers });
@@ -37,6 +38,17 @@ const sofia = passenger('6', 'Sofía', 'Pérez', {
 const old = passenger('7', 'Mateo', 'Silva', { status: 'INACTIVE', ridesOutbound: false });
 
 describe('passengers', () => {
+  it('[E-14] says how many address changes wait for the company, only if there are any', async () => {
+    const { api, user } = open({ 'GET /passengers': list([tomas]), 'GET /addresses/pending-changes': list([], 2) });
+    expect(await screen.findByText('Hay 2 cambios de domicilio que esperan que los aceptes.')).toBeInTheDocument();
+    api.handlers['GET /addresses/pending-changes'] = list([]);
+    await user.click(screen.getByRole('link', { name: 'Revisar' }));
+    expect(await screen.findByText('No hay cambios para revisar')).toBeInTheDocument();
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Pasajeros' }));
+    expect(await screen.findByText('Tomás López')).toBeInTheDocument();
+    expect(screen.queryByText(/cambios? de domicilio/)).not.toBeInTheDocument();
+  });
+
   it('[E-12] lists each passenger with destination, status and rides, and how many there are', async () => {
     const all = [tomas, sofia, old];
     const { api } = open({

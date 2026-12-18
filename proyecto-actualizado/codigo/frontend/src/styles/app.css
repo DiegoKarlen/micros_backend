@@ -786,6 +786,88 @@ tbody tr:hover {
   margin-top: 20px;
 }
 
+/* ── Pasos ── */
+.steps {
+  max-width: 760px;
+}
+
+.steps-bar {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.steps-bar span {
+  flex: 1;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+}
+
+.steps-bar .done {
+  background: var(--primary);
+}
+
+.steps-count {
+  margin: 10px 0 14px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.steps-card {
+  padding: 22px;
+}
+
+.steps-title {
+  margin-bottom: 14px;
+  font-size: 24px;
+  color: var(--text-heading);
+  outline: none;
+}
+
+.steps-add {
+  margin-top: 14px;
+}
+
+.steps-review {
+  display: grid;
+  gap: 16px;
+}
+
+.steps-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.plan-day {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.plan-day legend {
+  padding-right: 10px;
+  font-weight: 800;
+  color: var(--text-heading);
+}
+
+.plan-day legend::first-letter {
+  text-transform: uppercase;
+}
+
+.changes-data {
+  margin-top: 14px;
+}
+
+.steps-review .plan {
+  margin-top: 14px;
+}
+
+.notice .row-actions {
+  flex-wrap: wrap;
+}
+
 /* ── Diálogos ── */
 .modal-overlay {
   position: fixed;

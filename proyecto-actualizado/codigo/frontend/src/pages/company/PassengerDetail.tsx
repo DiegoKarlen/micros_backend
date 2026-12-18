@@ -1,8 +1,8 @@
 import type { FamilyMember, Invitation, PassengerDetail as Detail } from '@micros/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiArrowLeft, FiCheckCircle, FiEdit2, FiSend, FiUserPlus, FiUserX } from 'react-icons/fi';
+import { FiArrowLeft, FiCheckCircle, FiEdit2, FiHome, FiSend, FiUserPlus, FiUserX } from 'react-icons/fi';
 import { Link, useParams } from 'react-router';
 import { toast } from 'react-toastify';
 import { invitationsApi, passengersApi } from '../../api/passengers';
@@ -11,9 +11,10 @@ import { InviteDialog, isOpen, ResendDialog } from '../../components/Invitation'
 import { Map } from '../../components/map/Map';
 import { ConfirmDialog } from '../../components/Modal';
 import { PassengerStatusBadge, Rides } from '../../components/Passenger';
+import { Section } from '../../components/Section';
+import { WeeklyPlan } from '../../components/WeeklyPlan';
 import { fullName, shortDate } from '../../lib/format';
 import { messageOf } from '../../lib/use-form';
-import { describePlan } from '../../lib/weekly-plan';
 import { useCompany } from '../../session/session';
 import { EditPassenger, NewPassenger } from './PassengerForm';
 
@@ -39,18 +40,6 @@ export function PassengerDetail() {
       </Link>
       {content()}
     </>
-  );
-}
-
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="card detail-section" aria-label={title}>
-      <header>
-        <h2>{title}</h2>
-        {action}
-      </header>
-      {children}
-    </section>
   );
 }
 
@@ -112,10 +101,15 @@ function Record({ passenger }: { passenger: Detail }) {
       {passenger.status === 'WAITING_FOR_FAMILY' && (
         <div className="alert alert-warning notice">
           <p>{t('passengers.waitingHelp')}</p>
-          <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'resend' })}>
-            <FiSend aria-hidden />
-            {t('invitations.resend')}
-          </button>
+          <div className="row-actions">
+            <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'resend' })}>
+              <FiSend aria-hidden />
+              {t('invitations.resend')}
+            </button>
+            <Link className="btn btn-secondary" to={`/passengers/${passenger.id}/details`}>
+              {t('load.open')}
+            </Link>
+          </div>
         </div>
       )}
       {passenger.deactivatedAt && (
@@ -128,7 +122,9 @@ function Record({ passenger }: { passenger: Detail }) {
         <Section title={t('passengers.document')}>
           <p>{passenger.documentNumber ?? t('passengers.noDocument')}</p>
         </Section>
-        <Plan passenger={passenger} />
+        <Section title={t('plan.title')}>
+          <WeeklyPlan passenger={passenger} />
+        </Section>
         <Addresses addresses={passenger.addresses ?? []} />
         <Section
           title={t('passengers.family')}
@@ -195,6 +191,12 @@ function Record({ passenger }: { passenger: Detail }) {
             <FiUserPlus aria-hidden />
             {t('passengers.addSibling')}
           </button>
+          {passenger.status === 'READY' && (
+            <Link className="btn btn-secondary" to={`/passengers/${passenger.id}/details`}>
+              <FiHome aria-hidden />
+              {t('load.change')}
+            </Link>
+          )}
           <button type="button" className="btn btn-outline-danger" onClick={() => setDialog({ kind: 'deactivate' })}>
             <FiUserX aria-hidden />
             {t('passengers.deactivate')}
@@ -273,6 +275,15 @@ function Addresses({ addresses }: { addresses: NonNullable<Detail['addresses']> 
                     <small>{t('passengers.addressChange', { address: pendingChange.addressLine })}</small>
                   )}
                 </div>
+                {(status === 'PENDING' || pendingChange) && (
+                  <Link
+                    className="btn btn-secondary btn-sm"
+                    to="/passengers/address-changes"
+                    aria-label={t('changes.reviewOf', { name: shortName })}
+                  >
+                    {t('changes.review')}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -310,32 +321,4 @@ function Family({ members, onRemove }: { members: FamilyMember[]; onRemove?: (me
       ))}
     </ul>
   );
-}
-
-/** Qué domicilio usa cada día y sentido (R-09). */
-function Plan({ passenger }: { passenger: Detail }) {
-  const { t } = useTranslation();
-  const plan = useQuery({
-    queryKey: [useCompany().id, 'passengers', 'plan', passenger.id],
-    queryFn: () => passengersApi.weeklyPlan(passenger.id),
-  });
-  const content = () => {
-    if (plan.isPending) return <Loading />;
-    if (plan.isError) return <LoadError error={plan.error} onRetry={() => void plan.refetch()} />;
-    if (plan.data.entries.length === 0) return <p>{t('plan.empty')}</p>;
-    return (
-      <dl className="plan">
-        {(['OUTBOUND', 'RETURN'] as const).map((direction) => {
-          const lines = describePlan(plan.data.entries, direction, passenger.destination.id);
-          return (
-            <div key={direction}>
-              <dt>{t(`plan.${direction}`)}</dt>
-              {lines.length === 0 ? <dd>{t('plan.none')}</dd> : lines.map((line) => <dd key={line}>{line}</dd>)}
-            </div>
-          );
-        })}
-      </dl>
-    );
-  };
-  return <Section title={t('plan.title')}>{content()}</Section>;
 }
