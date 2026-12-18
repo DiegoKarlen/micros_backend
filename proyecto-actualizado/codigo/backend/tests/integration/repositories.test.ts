@@ -519,6 +519,171 @@ describe('invitation, passenger and family repositories (A-01, E-08, F-14, RN-02
   });
 });
 
+describe('vehicle and destination repositories (E-03, R-14, RN-08, RN-33)', () => {
+  it('[E-03] [RN-08] creates and lists vehicles of the active company, by plate, with their regular driver', async () => {
+    const sur = await company();
+    const other = await company();
+    const driver = await person({ firstName: 'Juan', lastName: 'Gómez' });
+    const vehicles = repositories.vehicles;
+
+    const created = await vehicles.create(
+      sur.scope,
+      { licensePlate: 'SBB 2', seats: 15, regularDriverId: driver.id },
+      now,
+    );
+    expect(created).toEqual({
+      id: expect.any(BigInt),
+      licensePlate: 'SBB 2',
+      seats: 15,
+      regularDriver: { id: driver.id, firstName: 'Juan', lastName: 'Gómez' },
+      active: true,
+      createdAt: now,
+    });
+    await vehicles.create(sur.scope, { licensePlate: 'SAA 1', seats: 10, regularDriverId: null }, now);
+    const off = await vehicles.create(sur.scope, { licensePlate: 'SCC 3', seats: 12, regularDriverId: null }, now);
+    await vehicles.update(sur.scope, (off as { id: bigint }).id, { active: false });
+    await vehicles.create(other.scope, { licensePlate: 'SAA 0', seats: 9, regularDriverId: null }, now);
+
+    const plates = async (filter: { active?: boolean; page?: number; pageSize?: number }) => {
+      const { data, total } = await vehicles.list(sur.scope, { page: 1, pageSize: 50, ...filter });
+      return { plates: data.map((v) => v.licensePlate), total };
+    };
+    expect(await plates({})).toEqual({ plates: ['SAA 1', 'SBB 2', 'SCC 3'], total: 3 });
+    expect(await plates({ active: true })).toEqual({ plates: ['SAA 1', 'SBB 2'], total: 2 });
+    expect(await plates({ active: false })).toEqual({ plates: ['SCC 3'], total: 1 });
+    expect(await plates({ page: 2, pageSize: 2 })).toEqual({ plates: ['SCC 3'], total: 3 });
+
+    expect(await vehicles.findById(sur.scope, (created as { id: bigint }).id)).toEqual(created);
+    expect(await vehicles.findById(other.scope, (created as { id: bigint }).id)).toBeNull();
+  });
+
+  it('[E-03] a plate repeated in the company is PLATE_TAKEN, in another company it is fine', async () => {
+    const sur = await company();
+    const other = await company();
+    const vehicles = repositories.vehicles;
+    await vehicles.create(sur.scope, { licensePlate: 'SAA 1', seats: 10, regularDriverId: null }, now);
+    const second = await vehicles.create(sur.scope, { licensePlate: 'SAA 2', seats: 10, regularDriverId: null }, now);
+
+    expect(await vehicles.create(sur.scope, { licensePlate: 'SAA 1', seats: 5, regularDriverId: null }, now)).toBe(
+      'PLATE_TAKEN',
+    );
+    expect(await vehicles.update(sur.scope, (second as { id: bigint }).id, { licensePlate: 'SAA 1' })).toBe(
+      'PLATE_TAKEN',
+    );
+    expect(
+      await vehicles.create(other.scope, { licensePlate: 'SAA 1', seats: 5, regularDriverId: null }, now),
+    ).toMatchObject({
+      licensePlate: 'SAA 1',
+    });
+    // Otro error de la base no se confunde con una matrícula repetida.
+    await expect(
+      vehicles.create(sur.scope, { licensePlate: 'SAA 9', seats: 5, regularDriverId: 999_999_999n }, now),
+    ).rejects.toThrow();
+  });
+
+  it('[E-03] [RN-08] updates a vehicle only in the active company', async () => {
+    const sur = await company();
+    const other = await company();
+    const driver = await person();
+    const vehicle = (await repositories.vehicles.create(
+      sur.scope,
+      { licensePlate: 'SAA 1', seats: 10, regularDriverId: driver.id },
+      now,
+    )) as { id: bigint };
+
+    expect(
+      await repositories.vehicles.update(sur.scope, vehicle.id, { seats: 20, regularDriverId: null }),
+    ).toMatchObject({
+      licensePlate: 'SAA 1',
+      seats: 20,
+      regularDriver: null,
+    });
+    await expect(repositories.vehicles.update(other.scope, vehicle.id, { seats: 30 })).rejects.toThrow();
+    expect(await client.vehicle.findUnique({ where: { id: vehicle.id } })).toMatchObject({ seats: 20 });
+  });
+
+  it('[E-03] the regular driver is an active driver of the company, with an active account', async () => {
+    const sur = await company();
+    const other = await company();
+    const [driver, admin, inactive, deleted, foreign] = await Promise.all([
+      person(),
+      person(),
+      person(),
+      person({ status: 'DELETED' }),
+      person(),
+    ]);
+    await sur.member(driver.id, 'DRIVER');
+    await sur.member(admin.id, 'ADMIN');
+    await sur.member(inactive.id, 'DRIVER', 'INACTIVE');
+    await sur.member(deleted.id, 'DRIVER');
+    await other.member(foreign.id, 'DRIVER');
+
+    const isDriver = (userId: bigint) => repositories.vehicles.isActiveDriver(sur.scope, userId);
+    expect(await isDriver(driver.id)).toBe(true);
+    expect(await isDriver(admin.id)).toBe(false);
+    expect(await isDriver(inactive.id)).toBe(false);
+    expect(await isDriver(deleted.id)).toBe(false);
+    expect(await isDriver(foreign.id)).toBe(false);
+  });
+
+  it('[R-14] [RN-08] creates destinations and searches them by name, ignoring case and accents', async () => {
+    const sur = await company();
+    const other = await company();
+    const destinations = repositories.destinations;
+    // company() ya trae un destino «Colegio».
+    const nautico = await destinations.create(
+      sur.scope,
+      { name: 'Club Náutico', addressLine: 'Rambla 1', lat: -34.912345, lng: -56.123456 },
+      now,
+    );
+    expect(nautico).toEqual({
+      id: expect.any(BigInt),
+      name: 'Club Náutico',
+      addressLine: 'Rambla 1',
+      lat: -34.912345,
+      lng: -56.123456,
+      active: true,
+      createdAt: now,
+    });
+    const ingles = await destinations.create(
+      sur.scope,
+      { name: 'Colegio Inglés', addressLine: 'Calle 2', lat: 0, lng: 0 },
+      now,
+    );
+    await destinations.update(sur.scope, ingles.id, { active: false });
+    await destinations.create(other.scope, { name: 'Colegio Otro', addressLine: 'Calle 3', lat: 0, lng: 0 }, now);
+
+    const names = async (filter: { search?: string; active?: boolean; page?: number; pageSize?: number }) => {
+      const { data, total } = await destinations.list(sur.scope, { page: 1, pageSize: 50, ...filter });
+      return { names: data.map((d) => d.name), total };
+    };
+    expect(await names({})).toEqual({ names: ['Club Náutico', 'Colegio', 'Colegio Inglés'], total: 3 });
+    expect(await names({ search: 'COLEGIO' })).toEqual({ names: ['Colegio', 'Colegio Inglés'], total: 2 });
+    expect(await names({ search: 'nautico' })).toEqual({ names: ['Club Náutico'], total: 1 });
+    expect(await names({ search: 'colegio', active: true })).toEqual({ names: ['Colegio'], total: 1 });
+    expect(await names({ active: false })).toEqual({ names: ['Colegio Inglés'], total: 1 });
+    expect(await names({ page: 2, pageSize: 2 })).toEqual({ names: ['Colegio Inglés'], total: 3 });
+
+    expect(await destinations.findById(sur.scope, nautico.id)).toEqual(nautico);
+    expect(await destinations.findById(other.scope, nautico.id)).toBeNull();
+  });
+
+  it('[R-14] [RN-08] updates a destination only in the active company', async () => {
+    const sur = await company();
+    const other = await company();
+    const created = await repositories.destinations.create(
+      sur.scope,
+      { name: 'Club', addressLine: 'Calle 1', lat: -34.9, lng: -56.1 },
+      now,
+    );
+    expect(
+      await repositories.destinations.update(sur.scope, created.id, { addressLine: 'Calle 2', lat: -34.8, lng: -56.2 }),
+    ).toMatchObject({ name: 'Club', addressLine: 'Calle 2', lat: -34.8, lng: -56.2 });
+    await expect(repositories.destinations.update(other.scope, created.id, { name: 'Ajeno' })).rejects.toThrow();
+    expect(await client.destination.findUnique({ where: { id: created.id } })).toMatchObject({ name: 'Club' });
+  });
+});
+
 describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', () => {
   it('[E-09] [RN-08] lists the rows of the company, newest first, with filters, dates and pages', async () => {
     const sur = await company();

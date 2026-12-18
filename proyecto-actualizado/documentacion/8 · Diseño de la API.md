@@ -175,6 +175,8 @@ Al aceptar (D-46, 16/12): la invitación de familia vincula solo al pasajero que
 | POST | `/vehicles/:id/deactivate` | Lo desactiva (no se borra). | AE | RN-33 |
 | POST | `/vehicles/:id/activate` | Lo vuelve a activar. | AE | E-03 |
 
+La matrícula se guarda en mayúsculas y no se repite en la empresa (409 `LICENSE_PLATE_TAKEN`); los lugares van de 1 a 99. El conductor habitual tiene que ser un conductor activo de la empresa (si no, 400 con el campo `regularDriverId`); `null` lo saca. Desactivar o activar algo que ya está así no cambia nada. Cada alta, cambio y baja queda en el registro de cambios (RN-71, 17/12).
+
 ### 8. Destinos · `/destinations`
 
 **DestinationController** → DestinationService.
@@ -182,10 +184,13 @@ Al aceptar (D-46, 16/12): la invitación de familia vincula solo al pasajero que
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
 | GET | `/destinations?search=` | Destinos de la empresa, por nombre. | AE | R-14 |
+| GET | `/destinations/places?search=&lat=&lng=` | Lugares por nombre o dirección para elegir en el mapa (17/12). | AE | R-14, D-17 |
 | POST | `/destinations` | Crea un destino elegido en el mapa. | AE | R-14 |
 | PATCH | `/destinations/:id` | Cambia nombre o ubicación. | AE | R-14 |
 | POST | `/destinations/:id/deactivate` | Lo desactiva (no se borra). | AE | RN-33 |
 | POST | `/destinations/:id/activate` | Lo vuelve a activar. | AE | R-14 |
+
+No hay catálogo de escuelas (D-17): `GET /destinations/places` busca en un proveedor de mapas, en el país de la empresa y, con `lat` y `lng`, cerca de ese punto. Devuelve hasta 6 lugares `{ name, addressLine, lat, lng }`, sin repetir lugares a menos de 100 m; buscar no guarda nada, el destino se crea con `POST /destinations` cuando se elige. El proveedor se elige por configuración (`PLACES_PROVIDER`): Google Places si hay clave, si no OpenStreetMap (Nominatim y Photon, gratis). Si el proveedor falla, la lista sale vacía. Para cambiar la ubicación se mandan juntos dirección, `lat` y `lng`; los puntos se guardan con 6 decimales. Cada alta, cambio y baja queda en el registro de cambios (RN-71, 17/12).
 
 ### 9. Pasajeros · `/passengers`
 

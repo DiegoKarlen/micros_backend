@@ -4,6 +4,7 @@ import { createApp } from '../../src/app';
 import type { PrismaClient } from '../../src/generated/prisma/client';
 import { hashToken } from '../../src/lib/tokens';
 import { MemoryMailer } from '../../src/lib/mailer';
+import { MemoryPlaceFinder } from '../../src/lib/places';
 import { createRepositories } from '../../src/repositories';
 import { createServices } from '../../src/services';
 import { memoryLogger, testClock, testConfig, unlimited } from '../helpers/app';
@@ -28,6 +29,7 @@ describe('invitations against MySQL (A-01, F-01, RN-02)', () => {
     const services = createServices(createRepositories(client), {
       config,
       mailer: new MemoryMailer(),
+      places: new MemoryPlaceFinder(),
       logger,
       clock,
     });

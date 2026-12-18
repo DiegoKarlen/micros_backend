@@ -87,7 +87,22 @@ interface StoredInvitation {
 interface StoredVehicle {
   id: bigint;
   companyId: bigint;
+  licensePlate: string;
+  seats: number;
   regularDriverId: bigint | null;
+  active: boolean;
+  createdAt: Date;
+}
+
+interface StoredDestination {
+  id: bigint;
+  companyId: bigint;
+  name: string;
+  addressLine: string;
+  lat: number;
+  lng: number;
+  active: boolean;
+  createdAt: Date;
 }
 
 interface StoredRoute {
@@ -123,6 +138,7 @@ export function memoryRepositories() {
   const invitations: StoredInvitation[] = [];
   const routes: StoredRoute[] = [];
   const vehicles: StoredVehicle[] = [];
+  const destinations: StoredDestination[] = [];
   const trips: { companyId: bigint | null; driverId: bigint }[] = [];
   /** El histórico que borra la retención (RN-70): viajes (con lo que cuelga de ellos) y avisos. */
   const history: { trips: { id: bigint; startedAt: Date }[]; notifications: { id: bigint; createdAt: Date }[] } = {
@@ -147,6 +163,16 @@ export function memoryRepositories() {
     status: user.status,
   });
   const find = (userId: bigint) => users.find((user) => user.id === userId);
+  const vehicleRecord = ({ companyId: _companyId, regularDriverId, ...row }: StoredVehicle) => {
+    const driver = regularDriverId === null ? undefined : find(regularDriverId);
+    return {
+      ...row,
+      regularDriver: driver ? { id: driver.id, firstName: driver.firstName, lastName: driver.lastName } : null,
+    };
+  };
+  const plateTaken = (companyId: bigint, licensePlate: string, exceptId?: bigint) =>
+    vehicles.some((row) => row.companyId === companyId && row.licensePlate === licensePlate && row.id !== exceptId);
+  const destinationRecord = ({ companyId: _companyId, ...row }: StoredDestination) => ({ ...row });
   /** Saca del array los que cumplen y dice cuántos (como deleteMany). */
   const removeWhere = <T>(rows: T[], matches: (row: T) => boolean) => {
     const before = rows.length;
@@ -197,6 +223,7 @@ export function memoryRepositories() {
       invitations,
       routes,
       vehicles,
+      destinations,
       changeLog,
       periods,
     ];
@@ -570,6 +597,74 @@ export function memoryRepositories() {
 
     transactions: { run: (work) => transaction(work) },
 
+    vehicles: {
+      async list(scope, { active, page, pageSize }) {
+        const rows = vehicles
+          .filter((row) => row.companyId === scope.companyId && (active === undefined || row.active === active))
+          .sort((a, b) => a.licensePlate.localeCompare(b.licensePlate) || Number(a.id - b.id));
+        return { data: rows.slice((page - 1) * pageSize, page * pageSize).map(vehicleRecord), total: rows.length };
+      },
+      async findById(scope, vehicleId) {
+        const row = vehicles.find((item) => item.id === vehicleId && item.companyId === scope.companyId);
+        return row ? vehicleRecord(row) : null;
+      },
+      async create(scope, data, now) {
+        if (plateTaken(scope.companyId, data.licensePlate)) return 'PLATE_TAKEN';
+        const row: StoredVehicle = { id: id(), companyId: scope.companyId, ...data, active: true, createdAt: now };
+        vehicles.push(row);
+        return vehicleRecord(row);
+      },
+      async update(scope, vehicleId, changes) {
+        const row = vehicles.find((item) => item.id === vehicleId && item.companyId === scope.companyId)!;
+        if (changes.licensePlate !== undefined && plateTaken(scope.companyId, changes.licensePlate, vehicleId)) {
+          return 'PLATE_TAKEN';
+        }
+        Object.assign(row, changes);
+        return vehicleRecord(row);
+      },
+      isActiveDriver: async (scope, userId) =>
+        members.some(
+          (member) =>
+            member.companyId === scope.companyId &&
+            member.userId === userId &&
+            member.role === 'DRIVER' &&
+            member.status === 'ACTIVE' &&
+            find(userId)?.status === 'ACTIVE',
+        ),
+    },
+    destinations: {
+      async list(scope, { search, active, page, pageSize }) {
+        // Como la colación de MySQL: sin mayúsculas ni tildes.
+        const plain = (text: string) =>
+          text
+            .normalize('NFD')
+            .replace(/\p{Diacritic}/gu, '')
+            .toLowerCase();
+        const rows = destinations
+          .filter(
+            (row) =>
+              row.companyId === scope.companyId &&
+              (active === undefined || row.active === active) &&
+              (!search || plain(row.name).includes(plain(search))),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id));
+        return { data: rows.slice((page - 1) * pageSize, page * pageSize).map(destinationRecord), total: rows.length };
+      },
+      async findById(scope, destinationId) {
+        const row = destinations.find((item) => item.id === destinationId && item.companyId === scope.companyId);
+        return row ? destinationRecord(row) : null;
+      },
+      async create(scope, data, now) {
+        const row: StoredDestination = { id: id(), companyId: scope.companyId, ...data, active: true, createdAt: now };
+        destinations.push(row);
+        return destinationRecord(row);
+      },
+      async update(scope, destinationId, changes) {
+        const row = destinations.find((item) => item.id === destinationId && item.companyId === scope.companyId)!;
+        Object.assign(row, changes);
+        return destinationRecord(row);
+      },
+    },
     membership: {
       findTrialsEndingBy: async (lastDay) =>
         companies
@@ -766,6 +861,8 @@ export function memoryRepositories() {
     companies,
     members,
     routes,
+    vehicles,
+    destinations,
     changeLog,
     parameters,
     priceTiers,
@@ -850,8 +947,18 @@ export function memoryRepositories() {
       routes.push(route);
       return route;
     },
-    addVehicle(companyId: bigint, regularDriverId: bigint | null) {
-      const vehicle: StoredVehicle = { id: id(), companyId, regularDriverId };
+    addVehicle(companyId: bigint, regularDriverId: bigint | null, data: Partial<StoredVehicle> = {}) {
+      const vehicleId = id();
+      const vehicle: StoredVehicle = {
+        id: vehicleId,
+        companyId,
+        licensePlate: `SAA ${1000n + vehicleId}`,
+        seats: 15,
+        regularDriverId,
+        active: true,
+        createdAt: new Date('2026-12-01T12:00:00Z'),
+        ...data,
+      };
       vehicles.push(vehicle);
       return vehicle;
     },

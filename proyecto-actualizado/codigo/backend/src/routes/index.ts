@@ -9,7 +9,9 @@ import { companyDocs, createCompanyRouter } from './company.routes';
 import { createDocsRouter } from './docs.routes';
 import { createHealthRouter, healthDocs } from './health.routes';
 import { createInvitationRouter, invitationDocs } from './invitation.routes';
+import { createDestinationRouter, destinationDocs } from './destination.routes';
 import { createMemberRouter, memberDocs } from './member.routes';
+import { createVehicleRouter, vehicleDocs } from './vehicle.routes';
 
 /** Documentación de todas las rutas. Cada módulo nuevo suma la suya acá. */
 export const routeDocs: RouteDoc[] = [
@@ -18,6 +20,8 @@ export const routeDocs: RouteDoc[] = [
   ...companyDocs,
   ...memberDocs,
   ...invitationDocs,
+  ...vehicleDocs,
+  ...destinationDocs,
   ...changeLogDocs,
   ...adminDocs,
   ...healthDocs,
@@ -31,6 +35,8 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   router.use('/companies', createCompanyRouter(services));
   router.use('/members', createMemberRouter(services));
   router.use('/invitations', createInvitationRouter(services, options.strictLimiter));
+  router.use('/vehicles', createVehicleRouter(services));
+  router.use('/destinations', createDestinationRouter(services));
   router.use('/change-log', createChangeLogRouter(services));
   router.use('/admin', createAdminRouter(services));
   router.use('/health', createHealthRouter(services.health));

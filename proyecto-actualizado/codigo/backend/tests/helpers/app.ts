@@ -3,6 +3,7 @@ import { createApp, type AppDeps } from '../../src/app';
 import { loadConfig, type Config } from '../../src/config/env';
 import { createLogger } from '../../src/lib/logger';
 import { MemoryMailer } from '../../src/lib/mailer';
+import { MemoryPlaceFinder } from '../../src/lib/places';
 import { createRateLimiter } from '../../src/middleware/rate-limit';
 import { createServices, type Services } from '../../src/services';
 import { memoryRepositories } from './memory-repositories';
@@ -42,8 +43,10 @@ export function testServices(config: Config = testConfig()) {
   const mailer = new MemoryMailer();
   const clock = testClock();
   const { logger, lines } = memoryLogger();
-  const services = createServices(memory.repositories, { config, mailer, logger, clock });
-  return { services, memory, mailer, clock, logLines: lines };
+  // Nunca sale a internet: los lugares se cargan en `places.places`.
+  const places = new MemoryPlaceFinder();
+  const services = createServices(memory.repositories, { config, mailer, places, logger, clock });
+  return { services, memory, mailer, places, clock, logLines: lines };
 }
 
 export function fakeServices(overrides: Partial<Services> = {}): Services {

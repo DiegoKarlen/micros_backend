@@ -59,6 +59,19 @@ describe('API contract', () => {
         'UpdateCompanyRequest',
         'UpdateMeRequest',
         'UpdateMemberRequest',
+        'CreateVehicleRequest',
+        'UpdateVehicleRequest',
+        'ListVehiclesQuery',
+        'Vehicle',
+        'VehicleList',
+        'CreateDestinationRequest',
+        'UpdateDestinationRequest',
+        'ListDestinationsQuery',
+        'Destination',
+        'DestinationList',
+        'SearchPlacesQuery',
+        'Place',
+        'PlaceList',
       ].sort(),
     );
   });
@@ -464,6 +477,47 @@ describe('responses keep every field, with their types', () => {
         status: 'EXPIRED',
         expiresAt: at,
       },
+    ],
+    [
+      'VehicleList',
+      shared.vehicleListSchema,
+      {
+        data: [
+          {
+            id: '3',
+            licensePlate: 'SAA 1234',
+            seats: 15,
+            regularDriver: { id: '1', firstName: 'Juan', lastName: 'Gómez' },
+            active: true,
+            createdAt: at,
+          },
+          { id: '4', licensePlate: 'SBB 1', seats: 9, regularDriver: null, active: false, createdAt: at },
+        ],
+        total: 2,
+      },
+    ],
+    [
+      'DestinationList',
+      shared.destinationListSchema,
+      {
+        data: [
+          {
+            id: '5',
+            name: 'Colegio Alemán',
+            addressLine: 'Av. Ricaldoni 2421',
+            lat: -34.884123,
+            lng: -56.1635,
+            active: true,
+            createdAt: at,
+          },
+        ],
+        total: 1,
+      },
+    ],
+    [
+      'PlaceList',
+      shared.placeListSchema,
+      { data: [{ name: 'Club Biguá', addressLine: 'Av. Brasil 2800, Montevideo', lat: -34.9, lng: -56.15 }] },
     ],
     ['HealthResponse', shared.healthResponseSchema, { status: 'degraded', database: 'down' }],
     [

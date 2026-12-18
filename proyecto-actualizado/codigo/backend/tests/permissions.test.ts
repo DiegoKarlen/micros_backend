@@ -49,6 +49,37 @@ const ENDPOINTS: {
   // Cada pedido usa una invitación nueva, mandada por el responsable: el responsable maneja solo las suyas.
   { method: 'post', path: '/invitations/:invitation/resend', action: 'invitation.resend', doc8: ['ADMIN', 'GUARDIAN'] },
   { method: 'delete', path: '/invitations/:invitation', action: 'invitation.cancel', doc8: ['ADMIN'] },
+  { method: 'get', path: '/vehicles', action: 'vehicle.list', doc8: ['ADMIN'] },
+  {
+    method: 'post',
+    path: '/vehicles',
+    action: 'vehicle.create',
+    doc8: ['ADMIN'],
+    body: { licensePlate: ':plate', seats: 15 },
+  },
+  { method: 'get', path: '/vehicles/:vehicle', action: 'vehicle.read', doc8: ['ADMIN'] },
+  { method: 'patch', path: '/vehicles/:vehicle', action: 'vehicle.update', doc8: ['ADMIN'], body: { seats: 12 } },
+  { method: 'post', path: '/vehicles/:vehicle/deactivate', action: 'vehicle.deactivate', doc8: ['ADMIN'] },
+  { method: 'post', path: '/vehicles/:vehicle/activate', action: 'vehicle.activate', doc8: ['ADMIN'] },
+  { method: 'get', path: '/destinations', action: 'destination.list', doc8: ['ADMIN'] },
+  // No está en el doc 8: se propone en este cambio, para buscar el lugar en el mapa (R-14, D-17).
+  { method: 'get', path: '/destinations/places?search=colegio', action: 'destination.searchPlaces', doc8: ['ADMIN'] },
+  {
+    method: 'post',
+    path: '/destinations',
+    action: 'destination.create',
+    doc8: ['ADMIN'],
+    body: { name: 'Colegio', addressLine: 'Calle 1', lat: -34.9, lng: -56.16 },
+  },
+  {
+    method: 'patch',
+    path: '/destinations/:destination',
+    action: 'destination.update',
+    doc8: ['ADMIN'],
+    body: { name: 'Club' },
+  },
+  { method: 'post', path: '/destinations/:destination/deactivate', action: 'destination.deactivate', doc8: ['ADMIN'] },
+  { method: 'post', path: '/destinations/:destination/activate', action: 'destination.activate', doc8: ['ADMIN'] },
   { method: 'get', path: '/change-log', action: 'changeLog.list', doc8: ['ADMIN'] },
 ];
 
@@ -88,14 +119,29 @@ describe('matriz de permisos (A-11)', () => {
       return created.body.invitation.id as string;
     };
 
+    const vehicle = world.memory.addVehicle(world.company.id, null);
+    const destination = await world.memory.repositories.destinations.create(
+      { companyId: world.company.id },
+      { name: 'Colegio', addressLine: 'Calle 1', lat: -34.9, lng: -56.16 },
+      new Date(),
+    );
+    let plates = 0;
+
     const results: string[] = [];
     for (const endpoint of ENDPOINTS) {
       for (const role of ROLES) {
         const path = endpoint.path
           .replace(':member', memberId(target.userId, 'DRIVER').toString())
           .replace(':company', world.company.id.toString())
+          .replace(':vehicle', vehicle.id.toString())
+          .replace(':destination', destination.id.toString())
           .replace(':invitation', endpoint.path.includes(':invitation') ? await freshInvitation() : '');
-        const body = JSON.parse(JSON.stringify(endpoint.body ?? {}).replace(':passenger', passengerId));
+        const body = JSON.parse(
+          JSON.stringify(endpoint.body ?? {})
+            .replace(':passenger', passengerId)
+            // Una matrícula nueva en cada alta.
+            .replace(':plate', `SBA ${1000 + plates++}`),
+        );
         const client = api();
         const response = await client[endpoint.method](`/api/v1${path}`).set(bearer(tokens[role])).send(body);
         // El administrador del sistema que entró a la empresa cuenta como su administrador.
@@ -112,7 +158,7 @@ describe('matriz de permisos (A-11)', () => {
 
   it('every endpoint of the matrix is in the API documentation, with the lock', () => {
     for (const endpoint of ENDPOINTS) {
-      const path = endpoint.path.replace(':member', '{id}').replace(':company', '{id}').replace(':invitation', '{id}');
+      const path = endpoint.path.split('?')[0]!.replace(/:(member|company|invitation|vehicle|destination)/, '{id}');
       expect(
         routeDocs.find((doc) => doc.path === path && doc.method === endpoint.method),
         path,
@@ -125,7 +171,7 @@ describe('matriz de permisos (A-11)', () => {
   it('[A-11] without a session, every endpoint asks to log in', async () => {
     const { api } = companyWorld();
     for (const endpoint of ENDPOINTS) {
-      const path = endpoint.path.replace(':member', '1').replace(':company', '1').replace(':invitation', '1');
+      const path = endpoint.path.replace(/:(member|company|invitation|vehicle|destination)/, '1');
       const client = api();
       const response = await client[endpoint.method](`/api/v1${path}`).send(endpoint.body ?? {});
       expect(response.status, path).toBe(401);

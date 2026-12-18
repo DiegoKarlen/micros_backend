@@ -61,6 +61,16 @@ const envSchema = z
       .string()
       .refine(isTimeZone, 'must be an IANA time zone, like America/Montevideo')
       .default('America/Montevideo'),
+    /**
+     * Dónde se buscan los lugares para elegir un destino en el mapa (R-14, D-17). auto: Google si
+     * hay GOOGLE_MAPS_API_KEY, si no OpenStreetMap (gratis). none: no busca (lista vacía).
+     */
+    PLACES_PROVIDER: z.enum(['auto', 'google', 'openstreetmap', 'none']).default('auto'),
+    GOOGLE_MAPS_API_KEY: z.string().optional(),
+    NOMINATIM_URL: z.url().default('https://nominatim.openstreetmap.org'),
+    PHOTON_URL: z.url().default('https://photon.komoot.io'),
+    /** Nominatim pide que cada aplicación se identifique; mejor con un contacto, por ejemplo una URL. */
+    PLACES_USER_AGENT: z.string().min(1).default('MICROS/2.0'),
     /** Si este servidor corre las tareas programadas. Con varios servidores, alcanza con que las corra uno. */
     JOBS_ENABLED: z
       .enum(['true', 'false'])
@@ -68,6 +78,9 @@ const envSchema = z
       .transform((value) => value === 'true'),
   })
   .superRefine((env, ctx) => {
+    if (env.PLACES_PROVIDER === 'google' && !env.GOOGLE_MAPS_API_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_API_KEY'], message: 'required with PLACES_PROVIDER=google' });
+    }
     if (env.NODE_ENV !== 'production') return;
     if (!env.FRONTEND_URL) {
       ctx.addIssue({ code: 'custom', path: ['FRONTEND_URL'], message: 'required in production' });

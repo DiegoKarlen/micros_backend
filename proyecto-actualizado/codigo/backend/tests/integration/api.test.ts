@@ -6,6 +6,7 @@ import { createPrismaClient } from '../../src/db/client';
 import type { PrismaClient } from '../../src/generated/prisma/client';
 import { messages } from '../../src/lib/errors';
 import { MemoryMailer } from '../../src/lib/mailer';
+import { MemoryPlaceFinder } from '../../src/lib/places';
 import { companyWhere } from '../../src/repositories/company-scope';
 import { createRepositories } from '../../src/repositories';
 import { createServices } from '../../src/services';
@@ -20,6 +21,7 @@ function appFor(client: PrismaClient, url: string) {
     services: createServices(createRepositories(client), {
       config: testConfig(),
       mailer: new MemoryMailer(),
+      places: new MemoryPlaceFinder(),
       logger,
       clock: () => new Date(),
     }),
@@ -60,7 +62,7 @@ describe('API against MySQL', () => {
   });
 
   it('[UX-09] an unknown route answers 404 in the doc 8 format', async () => {
-    const response = await request(appFor(client, url)).get('/api/v1/vehicles/999');
+    const response = await request(appFor(client, url)).get('/api/v1/no-such-resource/999');
 
     expect(response.status).toBe(404);
     expect(errorResponseSchema.parse(response.body)).toEqual({

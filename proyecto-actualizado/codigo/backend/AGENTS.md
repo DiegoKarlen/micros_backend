@@ -104,6 +104,13 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 `GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
 
+## Vehículos y destinos (E-03, R-14)
+
+- **Bajas lógicas (RN-33):** un vehículo o un destino nunca se borra: `POST /:id/deactivate` y `/activate` cambian `active`. Si ya estaba así, no hace nada ni deja fila en el registro de cambios. Cada alta, cambio y baja queda en `change_log` (`entity` `vehicle` o `destination`; activar es `UPDATE`).
+- **Matrícula:** se normaliza en `licensePlateSchema` (mayúsculas, un espacio entre partes). La repetida en la empresa la rechaza el índice único y el repository devuelve `'PLATE_TAKEN'` (409 `LICENSE_PLATE_TAKEN`).
+- **Conductor habitual:** tiene que ser un conductor activo de la empresa con la cuenta activa (`vehicles.isActiveDriver`).
+- **Lugares (D-17):** no hay catálogo. `lib/places.ts` define `PlaceFinder` y sus proveedores: Google Places (New) o OpenStreetMap (Nominatim, de a un pedido por segundo, más Photon), elegidos con `PLACES_PROVIDER` (`auto`: Google si hay `GOOGLE_MAPS_API_KEY`). Las respuestas se juntan sin repetir lugares a menos de 100 m, hasta 6; un proveedor que falla queda en el log y no corta la búsqueda. `index.ts` arma el proveedor con el `fetch` real; los tests usan `MemoryPlaceFinder` (`testServices().places`) y nunca salen a internet.
+
 ## Cómo crear un endpoint nuevo
 
 Con `GET /api/v1/health` de ejemplo (RNF-16):

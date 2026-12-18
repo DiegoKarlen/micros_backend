@@ -10,8 +10,10 @@ import { createCompanyAccessRepository, type CompanyAccessRepository } from './c
 import { createParameterRepository, type ParameterRepository } from './parameter.repository';
 import { createPassengerRepository, type PassengerRepository } from './passenger.repository';
 import { createPasswordResetRepository, type PasswordResetRepository } from './password-reset.repository';
+import { createDestinationRepository, type DestinationRepository } from './destination.repository';
 import { createMembershipRepository, type MembershipRepository } from './membership.repository';
 import { createRetentionRepository, type RetentionRepository } from './retention.repository';
+import { createVehicleRepository, type VehicleRepository } from './vehicle.repository';
 import { createSessionRepository, type SessionRepository } from './session.repository';
 import { createTransactions, type Transactions } from './transaction';
 import { createUserRepository, type UserRepository } from './user.repository';
@@ -35,6 +37,8 @@ export interface Repositories {
   retention: RetentionRepository;
   /** Membresía: fin de la prueba y períodos (P-14, D-42). */
   membership: MembershipRepository;
+  vehicles: VehicleRepository;
+  destinations: DestinationRepository;
   /** Para que un service junte varias escrituras en una transacción. */
   transactions: Transactions;
 }
@@ -56,6 +60,8 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     familyMembers: createFamilyMemberRepository(prisma),
     retention: createRetentionRepository(prisma),
     membership: createMembershipRepository(prisma),
+    vehicles: createVehicleRepository(prisma),
+    destinations: createDestinationRepository(prisma),
     transactions: createTransactions(prisma),
   };
 }
