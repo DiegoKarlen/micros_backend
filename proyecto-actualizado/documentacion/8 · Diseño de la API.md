@@ -220,7 +220,7 @@ Para la familia, `GET /passengers` devuelve solo sus hijos ("Mis hijos"). No hay
 | DELETE | `/passengers/:id/absences/:absenceId` | La cancela ("Sí viaja"), hasta la parada anterior a la suya. | AE, RE | F-11, RN-46 |
 | GET | `/passengers/:id/attendance?from=&to=` | Viajes, "no está" y ausencias del período. | AE | H-03 |
 
-Alta (18/12): se manda el contacto de un responsable (familia nueva: crea la familia y su invitación) o `familyId` (un hermano). En un hermano, los responsables activos de la familia quedan vinculados sin otra invitación; si todavía ninguno aceptó, se crea una invitación con el contacto de la última sin aceptar ni cancelar, aunque haya vencido. Los autorizados no se suman solos. El documento se guarda sin puntos, guiones ni espacios; si ya lo tiene otro pasajero de la empresa, también uno dado de baja, responde 409 `DOCUMENT_TAKEN`. El autorizado no recibe documento, domicilios ni familia. Un pasajero dado de baja no se cambia (409 `PASSENGER_INACTIVE`): primero se reactiva. Al reactivarlo queda Listo para asignar si ya lo estaba y tiene documento y domicilio; si no, Esperando a la familia; no vuelve solo a sus recorridos. El responsable quita autorizados; a otro responsable, solo la empresa. El plan semanal usa domicilios ya aceptados de la familia; sin `destinationId` vale el destino del pasajero. «Igual todos los días» se manda como las mismas filas en cada día.
+Alta (D-47, 18/12): se manda el contacto de un responsable (familia nueva: crea la familia y su invitación) o `familyId` (un hermano). En un hermano, los responsables activos de la familia quedan vinculados sin otra invitación; si todavía ninguno aceptó, se crea una invitación con el contacto de la última sin aceptar ni cancelar, aunque haya vencido. Los autorizados no se suman solos. El documento se guarda sin puntos, guiones ni espacios; si ya lo tiene otro pasajero de la empresa, también uno dado de baja, responde 409 `DOCUMENT_TAKEN`. El autorizado no recibe documento, domicilios ni familia. Un pasajero dado de baja no se cambia (409 `PASSENGER_INACTIVE`): primero se reactiva. Al reactivarlo queda Listo para asignar si ya lo estaba y tiene documento y domicilio; si no, Esperando a la familia; no vuelve solo a sus recorridos. El responsable quita autorizados; a otro responsable, solo la empresa. El plan semanal usa domicilios ya aceptados de la familia; sin `destinationId` vale el destino del pasajero. «Igual todos los días» se manda como las mismas filas en cada día.
 
 ### 10. Familias y domicilios · `/families`, `/addresses`
 
@@ -231,7 +231,7 @@ Alta (18/12): se manda el contacto de un responsable (familia nueva: crea la fam
 | GET | `/families/:id` | Familia con sus pasajeros, responsables y domicilios. | AE, RE | F-16 |
 | POST | `/families/:id/confirm-details` | Último paso del asistente: confirma los datos. Pasa los pasajeros a "Listo para asignar" y avisa a la empresa. | RE, AE | F-16, N-18 |
 
-La familia ve solo a sus pasajeros (RN-26). El pasajero pasa a "Listo para asignar" al confirmar, no antes; si falta el documento de alguno o un domicilio aceptado, 409 `DETAILS_INCOMPLETE` con lo que falta (18/12).
+La familia ve solo a sus pasajeros (RN-26). El pasajero pasa a "Listo para asignar" al confirmar, no antes; si falta el documento de alguno o un domicilio aceptado, 409 `DETAILS_INCOMPLETE` con lo que falta (D-47, 18/12).
 
 **AddressController** → AddressService.
 
@@ -245,7 +245,7 @@ La familia ve solo a sus pasajeros (RN-26). El pasajero pasa a "Listo para asign
 | POST | `/addresses/pending-changes/:id/accept` | Lo acepta y recalcula la parada desde el próximo viaje. | AE | E-14 |
 | POST | `/addresses/pending-changes/:id/reject` | Lo rechaza y avisa a la familia. | AE | E-14 |
 
-Aprobación (RN-23, 18/12): si la familia tiene un pasajero en un recorrido, el domicilio que agrega o la ubicación que cambia quedan pendientes hasta que la empresa los acepta; mientras tanto vale el anterior. El nombre corto cambia enseguida. Lo que carga la empresa se aplica directo. Si la familia vuelve a cambiar el mismo domicilio, reemplaza el cambio pendiente. No se puede quitar un domicilio en uso (409 `ADDRESS_IN_USE`) ni el último de una familia con un pasajero Listo para asignar (409 `LAST_ADDRESS`).
+Aprobación (RN-23, D-47, 18/12): si la familia tiene un pasajero en un recorrido, el domicilio que agrega o la ubicación que cambia quedan pendientes hasta que la empresa los acepta; mientras tanto vale el anterior. El nombre corto cambia enseguida. Lo que carga la empresa se aplica directo y cierra el cambio que la familia tenía pendiente. Si la familia vuelve a cambiar el mismo domicilio, reemplaza el cambio pendiente. No se puede quitar un domicilio en uso (409 `ADDRESS_IN_USE`) ni el último de una familia con un pasajero Listo para asignar (409 `LAST_ADDRESS`).
 
 ### 11. Recorridos · `/routes`
 
