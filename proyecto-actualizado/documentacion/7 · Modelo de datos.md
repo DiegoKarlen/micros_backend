@@ -986,6 +986,7 @@ erDiagram
     smallint sort_order
     time entry_time
     time departure_time
+    smallint minutes_from_departure
   }
   stop {
     bigint id PK
@@ -1054,6 +1055,7 @@ Destinos del recorrido, en orden (R-12).
 | sort_order | SMALLINT |  |
 | entry_time | TIME |  |
 | departure_time | TIME |  |
+| minutes_from_departure | SMALLINT | Para la hora estimada (R-06) |
 
 **Índices:** Único (route_id, destination_id).
 

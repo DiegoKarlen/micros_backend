@@ -202,7 +202,7 @@ Para la familia, `GET /passengers` devuelve solo sus hijos ("Mis hijos"). No hay
 |---|---|---|---|---|
 | GET | `/passengers` | Lista con filtros (estado, destino, recorrido). La familia ve solo los suyos, con su estado del día. | AE, RE, AU | E-12, F-03 |
 | POST | `/passengers` | Alta: nombre, destino, ida y vuelta, y responsable. Crea o reutiliza la familia y la invitación. | AE | E-04, E-06 |
-| GET | `/passengers/:id` | Ficha del pasajero. El autorizado no recibe domicilios ni cuotas. | AE, RE, AU | E-15, RN-25 |
+| GET | `/passengers/:id` | Ficha del pasajero. A la empresa le trae sus recorridos, con su lugar y sus fechas. El autorizado no recibe domicilios ni cuotas. | AE, RE, AU | E-15, RN-25 |
 | PATCH | `/passengers/:id` | Cambia nombre, destino por defecto, ida y vuelta. | AE | E-15 |
 | PUT | `/passengers/:id/document` | Carga o cambia el documento. Si ya existe en la empresa, 409 y aviso de posible duplicado. | AE, RE | F-16, E-13, RN-20 |
 | DELETE | `/passengers/:id` | Baja lógica. Sale de sus recorridos. | AE | E-16, RN-14 |
@@ -273,6 +273,14 @@ El asistente (R-04) no tiene endpoints propios: crea un recorrido en borrador y 
 | POST | `/routes/:id/activate` | Vuelve a activar. | AE | R-17 |
 | POST | `/routes/:id/deactivate` | Lo desactiva. | AE | R-17 |
 | DELETE | `/routes/:id` | Borra un borrador o un recorrido sin viajes. Con viajes, 409. | AE | RN-32 |
+
+Borrador (18/12): `POST /routes` crea el borrador con nombre opcional; arranca de lunes a viernes, a las 7:00 la ida y a las 12:00 la vuelta. Con `roundTrip`, mientras los dos sentidos son borrador, lo que se cambia en la ida (destinos, días, vehículo, conductor, pasajeros y orden) se copia en la vuelta, que queda en orden inverso y solo con quienes viajan en ella. Lo que se cambia en la vuelta no toca la ida. Confirmar o borrar la ida en borrador vale para los dos; después cada uno se edita por separado. Para confirmar hacen falta destinos, pasajeros, vehículo y conductor; si falta algo, 409 `ROUTE_INCOMPLETE` con lo que falta.
+
+Paradas (RN-31, 18/12): en la ida van primero las casas y al final los destinos; en la vuelta, al revés. Un pasajero viaja en el recorrido los días en que su plan va a uno de sus destinos; sin plan para un día, valen su primer domicilio aceptado y su destino. Tiene una parada por cada domicilio que usa en esos días. Las paradas se acomodan solas al cambiar el plan, el destino, los días o un domicilio, al aceptar un cambio (E-14) y al dar de baja al pasajero. El lugar con menos desvío se elige con la distancia en línea recta. Una parada que la empresa mueve o crea a mano queda fija. Si no se puede asignar a alguno, 409 `PASSENGER_NOT_ASSIGNABLE` con el motivo de cada uno y no se asigna ninguno.
+
+Horas (R-01, R-06, 18/12): la hora de cada parada y destino sale del tiempo por las calles, en el orden del recorrido; si el servicio de mapas falla o no está configurado, se estima en línea recta a 20 km/h. Al cambiar el orden o una parada se recalculan todas, también las ajustadas a mano. El proveedor se elige por configuración: Google Routes u OSRM.
+
+Ocupación (R-10): `GET /routes/:id` trae la del día con más pasajeros; `GET /routes/:id/day` la de cada tramo de esa fecha, sin contar a los que tienen una ausencia. El conductor ve solo sus recorridos. Un recorrido con viajes o mensajes no se borra (409 `ROUTE_IN_USE`).
 
 ### 12. Viajes · `/trips`
 
