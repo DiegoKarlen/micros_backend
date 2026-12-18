@@ -4,7 +4,13 @@ import { loadConfig } from '../src/config/env';
 const DATABASE_URL = 'mysql://user:secret@127.0.0.1:3306/micros';
 const JWT_SECRET = 'a-real-secret-with-more-than-32-characters';
 const BASE = { DATABASE_URL, JWT_SECRET };
-const PRODUCTION = { ...BASE, NODE_ENV: 'production', FRONTEND_URL: 'https://micros.test', SMTP_HOST: 'smtp.test' };
+const PRODUCTION = {
+  ...BASE,
+  NODE_ENV: 'production',
+  FRONTEND_URL: 'https://micros.test',
+  SMTP_HOST: 'smtp.test',
+  OSRM_URL: 'https://osrm.test',
+};
 
 describe('loadConfig', () => {
   it('uses development defaults when only the secrets are set', () => {
@@ -116,6 +122,16 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...PRODUCTION, JWT_SECRET: 'change-me-to-a-long-random-secret-please' })).toThrow(
       /JWT_SECRET: uses the example value/,
     );
+  });
+
+  it('[R-06] [D-48] refuses to start in production with straight-line times only', () => {
+    const straight = { ...PRODUCTION, OSRM_URL: undefined };
+    const error = /ROUTES_PROVIDER: google or osrm required in production/;
+    expect(() => loadConfig(straight)).toThrow(error);
+    expect(() => loadConfig({ ...PRODUCTION, ROUTES_PROVIDER: 'none' })).toThrow(error);
+    expect(loadConfig({ ...straight, GOOGLE_MAPS_API_KEY: 'key' }).ROUTES_PROVIDER).toBe('auto');
+    // En desarrollo alcanza con la línea recta.
+    expect(loadConfig({ ...BASE, ROUTES_PROVIDER: 'none' }).ROUTES_PROVIDER).toBe('none');
   });
 
   it('starts in production with real values', () => {

@@ -70,6 +70,7 @@ const envSchema = z
     /**
      * Con qué se calculan las horas de un recorrido por las calles (R-06). auto: Google si hay
      * GOOGLE_MAPS_API_KEY; si no, OSRM si hay OSRM_URL; si no, línea recta. none: línea recta.
+     * La línea recta sola es para desarrollo y pruebas: en producción hace falta un proveedor (D-48).
      */
     ROUTES_PROVIDER: z.enum(['auto', 'google', 'osrm', 'none']).default('auto'),
     /** Servidor OSRM propio o contratado. Recibe las coordenadas de las paradas, sin nombres. */
@@ -106,6 +107,14 @@ const envSchema = z
     }
     if (!env.SMTP_HOST) {
       ctx.addIssue({ code: 'custom', path: ['SMTP_HOST'], message: 'required in production (A-08)' });
+    }
+    const streets = env.ROUTES_PROVIDER !== 'none' && (env.GOOGLE_MAPS_API_KEY || env.OSRM_URL);
+    if (!streets) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ROUTES_PROVIDER'],
+        message: 'google or osrm required in production (D-48)',
+      });
     }
   });
 
