@@ -20,7 +20,7 @@ src/
 ├── api/           cliente (client.ts), tokens guardados y un archivo por recurso
 ├── session/       quién entró y con qué empresa (useSession, useCompany)
 ├── i18n/          los textos
-├── lib/           useForm
+├── lib/           useForm, nombres y fechas (format.ts), el plan semanal en palabras
 ├── components/    layout, campos, tabla, diálogos, buscador de lugares y map/
 ├── pages/         public/ (sin sesión) y company/ (el panel de la empresa)
 ├── styles/        app.css
@@ -44,6 +44,13 @@ Decidido por Diego (18/12/2026):
 - **La empresa activa es la del token** (A-04), no la de `GET /me`. Si al renovar cambió, el pedido no se repite: sería en otra empresa.
 - **Las claves de React Query de una empresa empiezan con su id** (`[company.id, 'vehicles']`): al cambiar de empresa no se ve nada de la otra.
 
+## Pasajeros e invitaciones
+
+- **El link de una invitación solo lo da la API al crearla o reenviarla** (RN-02): `components/Invitation.tsx` lo muestra en ese momento para mandarlo por WhatsApp o copiarlo, y no se guarda. Reenviar hace otro link y el anterior deja de servir, por eso primero se avisa.
+- **WhatsApp** se abre directo en la persona si el celular tiene el código del país (`+598…`); si no, pregunta a quién mandarlo. No se adivina el país.
+- **Un hermano** se suma desde la ficha: va a la misma familia, sin buscarla por el celular (D-47).
+- Las claves de React Query de los pasajeros empiezan con `[company.id, 'passengers']`: un cambio refresca la lista, los totales y la ficha.
+
 ## Cómo sumar una pantalla
 
 1. Su archivo en `api/`, con los esquemas de `@micros/shared`.
@@ -51,7 +58,9 @@ Decidido por Diego (18/12/2026):
 3. Los textos en `es.json`, la ruta en `App.tsx` y el ítem en `Layout.tsx`.
 4. Los tests abren la web entera con `openApp('/ruta', tokensFor('1'))` y preparan la API con `fakeApi({ 'GET /vehicles': … })`. Se reemplaza solo la red; un pedido que el test no preparó falla.
 
-**Mapas (RNF-20):** las pantallas usan `components/map/Map.tsx`, que no depende del proveedor. Hoy es OpenStreetMap con Leaflet; otro proveedor es otro componente con las mismas propiedades.
+**Dos diálogos a la vez** (por ejemplo, agregar un destino mientras se suma un pasajero): van uno al lado del otro, nunca uno adentro del formulario del otro, porque Enter y Escape pasarían al de afuera.
+
+**Mapas (RNF-20):** `point` es el lugar elegido, `pins` son varios puntos con su nombre, y sin `onPick` es solo para mirar. Las pantallas usan `components/map/Map.tsx`, que no depende del proveedor. Hoy es OpenStreetMap con Leaflet; otro proveedor es otro componente con las mismas propiedades.
 
 ## Comandos
 

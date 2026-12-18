@@ -10,10 +10,9 @@ import { EmptyState, ErrorAlert } from '../../components/Feedback';
 import { SelectField, TextField } from '../../components/Field';
 import { ActiveFilter, DataTable, RowActions } from '../../components/List';
 import { FormFooter, Modal } from '../../components/Modal';
+import { fullName } from '../../lib/format';
 import { useForm } from '../../lib/use-form';
 import { useCompany } from '../../session/session';
-
-const fullName = (person: { firstName: string; lastName: string }) => `${person.firstName} ${person.lastName}`;
 
 /** Las camionetas de la empresa (E-03). */
 export function Vehicles() {

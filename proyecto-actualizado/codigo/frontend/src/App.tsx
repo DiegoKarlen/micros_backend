@@ -7,6 +7,8 @@ import { Layout } from './components/Layout';
 import { ChooseCompany } from './pages/ChooseCompany';
 import { NoAccess, NotFound } from './pages/NoAccess';
 import { Destinations } from './pages/company/Destinations';
+import { PassengerDetail } from './pages/company/PassengerDetail';
+import { Passengers } from './pages/company/Passengers';
 import { Vehicles } from './pages/company/Vehicles';
 import { Login } from './pages/public/Login';
 import { ForgotPassword, ResetPassword } from './pages/public/Recovery';
@@ -42,6 +44,8 @@ export function App() {
             <Route path="/choose-company" element={<ChooseCompany />} />
             <Route element={<CompanyAdmin />}>
               <Route index element={<Navigate to="/vehicles" replace />} />
+              <Route path="/passengers" element={<Passengers />} />
+              <Route path="/passengers/:id" element={<PassengerDetail />} />
               <Route path="/vehicles" element={<Vehicles />} />
               <Route path="/destinations" element={<Destinations />} />
             </Route>

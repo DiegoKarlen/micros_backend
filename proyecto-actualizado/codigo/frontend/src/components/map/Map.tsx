@@ -8,7 +8,10 @@ export type MapProps = {
   point?: Point;
   /** Qué mostrar mientras no hay un punto. */
   near?: Point;
-  onPick(point: Point): void;
+  /** Puntos con su nombre, para mostrar varios juntos. */
+  pins?: (Point & { id: string; label: string })[];
+  /** Sin esto, el mapa es solo para mirar. */
+  onPick?(point: Point): void;
 };
 
 /**
