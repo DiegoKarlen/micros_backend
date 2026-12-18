@@ -896,7 +896,7 @@ Domicilio de la familia, con nombre corto (E-05).
 
 #### address_change
 
-Cambio de un domicilio en uso, esperando que la empresa lo acepte (E-14, RN-23).
+Domicilio nuevo o cambiado por una familia con un pasajero ya asignado, esperando que la empresa lo acepte (E-14, RN-23). Si es nuevo, el domicilio queda PENDING; si es un cambio, el domicilio sigue con la dirección anterior (18/12).
 
 | Campo | Tipo | Nota |
 |---|---|---|
@@ -907,7 +907,7 @@ Cambio de un domicilio en uso, esperando que la empresa lo acepte (E-14, RN-23).
 | lng | DECIMAL(9,6) |  |
 | requested_by | BIGINT | → user |
 | status | ENUM | PENDING, ACCEPTED, REJECTED |
-| resolved_by | BIGINT | → user |
+| resolved_by | BIGINT | → user, nulo. Nulo hasta que se acepta o se rechaza (18/12) |
 | resolved_at | DATETIME |  |
 | created_at | DATETIME | Fecha de alta |
 

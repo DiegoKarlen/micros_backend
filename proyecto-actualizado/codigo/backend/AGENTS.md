@@ -98,7 +98,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 ## Registro de cambios (E-09)
 
-**Cada fila que toca a un pasajero lleva su `passengerId`** (por ahora, las invitaciones de familia y el vínculo que crean al aceptarlas): así la empresa ve el historial completo del chico con `?passengerId=`. Un cambio que no toca a un pasajero lo deja nulo.
+**Cada fila que toca a un pasajero lleva su `passengerId`** (el pasajero, su plan semanal, sus responsables y autorizados y sus invitaciones): así la empresa ve el historial completo del chico con `?passengerId=`. Un domicilio es de toda la familia: deja una fila por cada hermano activo. Un cambio que no toca a un pasajero lo deja nulo.
 
 **Lo que hace el sistema solo** (una tarea programada) se guarda con `userId: null`: la API lo devuelve con `user: null` y `author: 'Sistema'` (`SYSTEM_AUTHOR`). Lo que hace una persona lleva `author` con su nombre y apellido.
 
@@ -109,7 +109,16 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Bajas lógicas (RN-33):** un vehículo o un destino nunca se borra: `POST /:id/deactivate` y `/activate` cambian `active`. Si ya estaba así, no hace nada ni deja fila en el registro de cambios. Cada alta, cambio y baja queda en `change_log` (`entity` `vehicle` o `destination`; activar es `UPDATE`).
 - **Matrícula:** se normaliza en `licensePlateSchema` (mayúsculas, un espacio entre partes). La repetida en la empresa la rechaza el índice único y el repository devuelve `'PLATE_TAKEN'` (409 `LICENSE_PLATE_TAKEN`).
 - **Conductor habitual:** tiene que ser un conductor activo de la empresa con la cuenta activa (`vehicles.isActiveDriver`).
-- **Lugares (D-17):** no hay catálogo. `lib/places.ts` define `PlaceFinder` y sus proveedores: Google Places (New) o OpenStreetMap (Nominatim, de a un pedido por segundo, más Photon), elegidos con `PLACES_PROVIDER` (`auto`: Google si hay `GOOGLE_MAPS_API_KEY`). Las respuestas se juntan sin repetir lugares a menos de 100 m, hasta 6; un proveedor que falla queda en el log y no corta la búsqueda. `index.ts` arma el proveedor con el `fetch` real; los tests usan `MemoryPlaceFinder` (`testServices().places`) y nunca salen a internet.
+- **Lugares (D-17):** no hay catálogo. `GET /places` (`PlaceService`) los busca para un destino o para un domicilio. `lib/places.ts` define `PlaceFinder` y sus proveedores: Google Places (New) o OpenStreetMap (Nominatim, de a un pedido por segundo, más Photon), elegidos con `PLACES_PROVIDER` (`auto`: Google si hay `GOOGLE_MAPS_API_KEY`). Las respuestas se juntan sin repetir lugares a menos de 100 m, hasta 6; un proveedor que falla queda en el log y no corta la búsqueda. `index.ts` arma el proveedor con el `fetch` real; los tests usan `MemoryPlaceFinder` (`testServices().places`) y nunca salen a internet.
+
+## Pasajeros, familias y domicilios (E-04 a E-06, E-12 a E-16, E-19, F-14, F-16)
+
+- **Quién ve a quién (RN-25, RN-26):** `services/family-access.ts`. El administrador llega a toda la empresa; un responsable, a sus hijos que no estén dados de baja y, de la familia, solo a ellos; un autorizado ve al pasajero, sin documento, domicilios ni familia. Lo que no es suyo responde 404. La matriz deja pasar el rol y este archivo decide sobre cada pasajero: quien es responsable de uno y autorizado de otro no mezcla permisos.
+- **Alta (E-04, E-06):** con `guardian` crea la familia y su invitación (`InvitationService.issue`, en la misma transacción; el mail sale cuando terminó). Con `familyId` es un hermano: los responsables de la familia quedan vinculados sin otra invitación; si nadie aceptó todavía, se invita al contacto de la última invitación abierta.
+- **Documento (RN-20):** se normaliza en `documentNumberSchema`. El repetido en la empresa lo rechaza el índice único y el repository devuelve `'DOCUMENT_TAKEN'` (409).
+- **Estado (E-12):** pasa a `READY` al confirmar los datos (`FamilyService.confirmDetails`), con documento y un domicilio aceptado. Ahí se guarda `activated_at`, que es lo que cuenta para la franja (RN-10).
+- **Baja y reactivación (E-16, E-19):** la baja cierra sus recorridos y borra sus lugares en las paradas; el vínculo con la familia queda, pero no lo ve. Al volver queda `READY` si ya lo estaba y la familia tiene un domicilio aceptado; si no, `WAITING_FOR_FAMILY`, sin contar para la franja.
+- **Domicilios (E-14, RN-23):** si la familia tiene un pasajero en un recorrido vigente, lo que ella agrega o mueve crea un `address_change` pendiente. Un domicilio nuevo queda `PENDING`; uno que ya estaba sigue con su ubicación hasta que la empresa acepta. Un pedido nuevo cierra el anterior, así la empresa nunca acepta algo distinto de lo que vio. Lo que carga la empresa se aplica directo.
 
 ## Cómo crear un endpoint nuevo
 

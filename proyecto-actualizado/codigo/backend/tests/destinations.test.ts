@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { destinationListSchema, destinationSchema, placeListSchema } from '@micros/shared';
+import { destinationListSchema, destinationSchema } from '@micros/shared';
 import { messages } from '../src/lib/errors';
 import { companyWorld } from './helpers/companies';
 
@@ -11,7 +11,6 @@ async function destinationWorld() {
   const as = world.bearer(admin.token);
   const api = {
     list: (query = '') => world.api().get(`/api/v1/destinations${query}`).set(as),
-    places: (query: string) => world.api().get(`/api/v1/destinations/places${query}`).set(as),
     create: (body: object) => world.api().post('/api/v1/destinations').set(as).send(body),
     update: (id: string | bigint, body: object) => world.api().patch(`/api/v1/destinations/${id}`).set(as).send(body),
     deactivate: (id: string | bigint) => world.api().post(`/api/v1/destinations/${id}/deactivate`).set(as),
@@ -215,50 +214,5 @@ describe('destinos (R-14)', () => {
     }
     expect(world.memory.destinations.find((d) => d.id === foreign.id)).toMatchObject({ name: 'De otra', active: true });
     expect(world.memory.changeLog).toEqual([]);
-  });
-});
-
-describe('lugares para elegir en el mapa: R-14 y D-17', () => {
-  it('[D-17] [R-14] searches places by name or address in the country of the company, without a catalog', async () => {
-    const world = await destinationWorld();
-    world.places.places.push(
-      { name: 'Colegio Alemán', addressLine: 'Av. Ricaldoni 2421, Montevideo', lat: -34.8841234, lng: -56.1634996 },
-      { name: 'Club Biguá', addressLine: 'Av. Brasil 2800, Montevideo', lat: -34.9, lng: -56.15 },
-    );
-
-    const response = await world.destinations.places('?search=%20ricaldoni%20');
-
-    expect(response.status).toBe(200);
-    expect(placeListSchema.parse(response.body)).toEqual({
-      data: [{ name: 'Colegio Alemán', addressLine: 'Av. Ricaldoni 2421, Montevideo', lat: -34.884123, lng: -56.1635 }],
-    });
-    // Busca en el país de la empresa activa, sin punto cercano.
-    expect(world.places.queries).toStrictEqual([{ text: 'ricaldoni', country: 'UY' }]);
-    // Buscar no guarda nada: el destino se crea al elegirlo.
-    expect(world.memory.destinations).toEqual([]);
-  });
-
-  it('[R-14] searches first near a point, when it comes', async () => {
-    const world = await destinationWorld();
-    world.memory.companies.find((c) => c.id === world.company.id)!.country = 'AR';
-    await world.destinations.places('?search=club&lat=-34.6&lng=-58.4');
-    expect(world.places.queries).toEqual([{ text: 'club', country: 'AR', near: { lat: -34.6, lng: -58.4 } }]);
-  });
-
-  it('[R-14] [UX-09] validates the place search', async () => {
-    const world = await destinationWorld();
-    const fields = async (query: string) => (await world.destinations.places(query)).body.error?.fields;
-    expect(await fields('')).toEqual({ search: 'Escribí el nombre o la dirección del lugar.' });
-    expect(await fields('?search=ab')).toEqual({ search: 'Escribí al menos 3 letras del nombre o la dirección.' });
-    expect(await fields(`?search=${'x'.repeat(121)}`)).toEqual({ search: 'Buscá con hasta 120 letras.' });
-    expect(await fields('?search=club&lat=-34.6')).toEqual({ lng: 'Mandá lat y lng juntos.' });
-    expect(await fields('?search=club&lng=-58.4')).toEqual({ lng: 'Mandá lat y lng juntos.' });
-    expect(await fields('?search=club&lat=91&lng=0')).toEqual({ lat: expect.any(String) });
-    expect(await fields('?search=club&lat=0&lng=-181')).toEqual({ lng: expect.any(String) });
-    expect((await world.destinations.places('?search=abc')).status).toBe(200);
-    expect((await world.destinations.places(`?search=${'x'.repeat(120)}&lat=90&lng=180`)).status).toBe(200);
-    // Sin punto no va `near`, ni siquiera vacío.
-    expect(world.places.queries[0]).toStrictEqual({ text: 'abc', country: 'UY' });
-    expect(world.places.queries).toHaveLength(2);
   });
 });

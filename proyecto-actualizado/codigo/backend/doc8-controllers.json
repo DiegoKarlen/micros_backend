@@ -23,7 +23,8 @@
     "ChangeLogController",
     "AdminCompanyController",
     "AdminMembershipController",
-    "AdminSystemController"
+    "AdminSystemController",
+    "PlaceController"
   ],
   "outsideModuleMap": {
     "HealthController": "Salud (doc 8): GET /health, para el monitoreo (RNF-16). No es un módulo del mapa."

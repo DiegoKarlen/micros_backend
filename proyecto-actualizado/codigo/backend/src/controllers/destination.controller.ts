@@ -5,8 +5,6 @@ import {
   destinationSchema,
   idSchema,
   listDestinationsQuerySchema,
-  placeListSchema,
-  searchPlacesQuerySchema,
   updateDestinationRequestSchema,
 } from '@micros/shared';
 import { getAccess } from '../middleware/authorize';
@@ -19,11 +17,6 @@ export function createDestinationController(destinations: DestinationService) {
     async list(req: Request, res: Response) {
       const query = listDestinationsQuerySchema.parse(req.query);
       res.json(destinationListSchema.parse(await destinations.list(getAccess(res), query)));
-    },
-
-    async searchPlaces(req: Request, res: Response) {
-      const query = searchPlacesQuerySchema.parse(req.query);
-      res.json(placeListSchema.parse(await destinations.searchPlaces(getAccess(res), query)));
     },
 
     async create(req: Request, res: Response) {

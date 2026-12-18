@@ -525,12 +525,12 @@ model AddressChange {
   lng             Decimal        @db.Decimal(9, 6)
   requestedBy     BigInt         @map("requested_by")
   status          ApprovalStatus @default(PENDING)
-  resolvedBy      BigInt         @map("resolved_by")
+  resolvedBy      BigInt?        @map("resolved_by")
   resolvedAt      DateTime?      @map("resolved_at") @db.DateTime(3)
   createdAt       DateTime       @default(now()) @map("created_at") @db.DateTime(3)
   address         Address        @relation("address_change_address_id", fields: [addressId], references: [id], onDelete: Restrict)
   requestedByUser User           @relation("address_change_requested_by", fields: [requestedBy], references: [id], onDelete: Restrict)
-  resolvedByUser  User           @relation("address_change_resolved_by", fields: [resolvedBy], references: [id], onDelete: Restrict)
+  resolvedByUser  User?          @relation("address_change_resolved_by", fields: [resolvedBy], references: [id], onDelete: Restrict)
 
   @@map("address_change")
 }

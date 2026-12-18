@@ -89,6 +89,11 @@ export function toInvitationDto(invitation: InvitationRecord, now: Date): Invita
 export interface InvitationService {
   /** Invita a alguien: devuelve el link y el texto para WhatsApp, solo a quien invita (A-01, E-06, F-15, RN-03). */
   create(access: Access, input: CreateInvitationRequest): Promise<InvitationLinkResponse>;
+  /**
+   * La crea dentro de una transacción ya abierta: la usa el alta de un pasajero (E-04). Devuelve
+   * cómo entregarla, para llamarlo recién cuando la transacción terminó bien (sale el mail).
+   */
+  issue(access: Access, input: CreateInvitationRequest, tx: Tx): Promise<() => Promise<InvitationLinkResponse>>;
   /** Las invitaciones de la empresa: pendientes, aceptadas, vencidas o canceladas (E-08). */
   list(access: Access, query: ListInvitationsQuery): Promise<InvitationList>;
   /** Un link nuevo para una pendiente o vencida; el anterior deja de servir (E-08, E-12). */
@@ -260,16 +265,54 @@ export function createInvitationService(deps: {
     return invitation;
   }
 
+  async function issue(access: Access, input: CreateInvitationRequest, tx: Tx) {
+    const scope = companyScopeOf(access);
+    const passengerId = input.passengerId ? BigInt(input.passengerId) : null;
+    const now = clock();
+    const days = await validDays();
+    const token = randomToken();
+    const created = await invitations.create(
+      scope,
+      {
+        role: input.role,
+        passengerId,
+        name: input.name,
+        mobilePhone: input.mobilePhone,
+        email: input.email ?? null,
+        // Solo se guarda el hash: el token está únicamente en el link (RN-02).
+        tokenHash: hashToken(token),
+        invitedBy: access.userId,
+        expiresAt: new Date(now.getTime() + days * DAY_MS),
+      },
+      now,
+      tx,
+    );
+    await changeLog.record(
+      {
+        companyId: scope.companyId,
+        userId: access.userId,
+        entity: 'invitation',
+        entityId: created.id,
+        passengerId,
+        action: 'CREATE',
+        after: { role: created.role, passengerId: created.passengerId, name: created.name },
+      },
+      tx,
+    );
+    return () => deliver(scope, created, token, days);
+  }
+
   return {
+    issue,
+
     async create(access, input) {
       const scope = companyScopeOf(access);
       // Quién invita a quién (RN-03): el conductor y el autorizado no llegan acá (A-11).
       if (!canInvite(access.roles, input.role)) {
         throw new AppError(403, 'FORBIDDEN', invitationMessages.roleNotAllowed);
       }
-      let passengerId: bigint | null = null;
       if (input.passengerId) {
-        passengerId = BigInt(input.passengerId);
+        const passengerId = BigInt(input.passengerId);
         const passenger = await passengers.findById(scope, passengerId);
         // Un pasajero de otra empresa, o que no es su hijo, no existe para él (RN-08, RN-03).
         if (!passenger) throw notFound();
@@ -281,41 +324,8 @@ export function createInvitationService(deps: {
         }
       }
 
-      const now = clock();
-      const days = await validDays();
-      const token = randomToken();
-      const invitation = await transactions.run(async (tx) => {
-        const created = await invitations.create(
-          scope,
-          {
-            role: input.role,
-            passengerId,
-            name: input.name,
-            mobilePhone: input.mobilePhone,
-            email: input.email ?? null,
-            // Solo se guarda el hash: el token está únicamente en el link (RN-02).
-            tokenHash: hashToken(token),
-            invitedBy: access.userId,
-            expiresAt: new Date(now.getTime() + days * DAY_MS),
-          },
-          now,
-          tx,
-        );
-        await changeLog.record(
-          {
-            companyId: scope.companyId,
-            userId: access.userId,
-            entity: 'invitation',
-            entityId: created.id,
-            passengerId,
-            action: 'CREATE',
-            after: { role: created.role, passengerId: created.passengerId, name: created.name },
-          },
-          tx,
-        );
-        return created;
-      });
-      return deliver(scope, invitation, token, days);
+      const deliverIt = await transactions.run((tx) => issue(access, input, tx));
+      return deliverIt();
     },
 
     async list(access, query) {

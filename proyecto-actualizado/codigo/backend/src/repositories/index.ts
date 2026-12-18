@@ -1,7 +1,9 @@
 import type { PrismaClient } from '../generated/prisma/client';
+import { createAddressRepository, type AddressRepository } from './address.repository';
 import { createChangeLogRepository, type ChangeLogRepository } from './change-log.repository';
 import { createCompanyRepository, type CompanyRepository } from './company.repository';
 import { createFamilyMemberRepository, type FamilyMemberRepository } from './family-member.repository';
+import { createFamilyRepository, type FamilyRepository } from './family.repository';
 import { createHealthRepository, type HealthRepository } from './health.repository';
 import { createInvitationRepository, type InvitationRepository } from './invitation.repository';
 import { createLoginAttemptRepository, type LoginAttemptRepository } from './login-attempt.repository';
@@ -15,6 +17,7 @@ import { createMembershipRepository, type MembershipRepository } from './members
 import { createRetentionRepository, type RetentionRepository } from './retention.repository';
 import { createVehicleRepository, type VehicleRepository } from './vehicle.repository';
 import { createSessionRepository, type SessionRepository } from './session.repository';
+import { createWeeklyPlanRepository, type WeeklyPlanRepository } from './weekly-plan.repository';
 import { createTransactions, type Transactions } from './transaction';
 import { createUserRepository, type UserRepository } from './user.repository';
 
@@ -33,6 +36,9 @@ export interface Repositories {
   invitations: InvitationRepository;
   passengers: PassengerRepository;
   familyMembers: FamilyMemberRepository;
+  families: FamilyRepository;
+  addresses: AddressRepository;
+  weeklyPlans: WeeklyPlanRepository;
   /** Borrado por antigüedad, de toda la base (RN-70): solo para la tarea de retención. */
   retention: RetentionRepository;
   /** Membresía: fin de la prueba y períodos (P-14, D-42). */
@@ -58,6 +64,9 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     invitations: createInvitationRepository(prisma),
     passengers: createPassengerRepository(prisma),
     familyMembers: createFamilyMemberRepository(prisma),
+    families: createFamilyRepository(prisma),
+    addresses: createAddressRepository(prisma),
+    weeklyPlans: createWeeklyPlanRepository(prisma),
     retention: createRetentionRepository(prisma),
     membership: createMembershipRepository(prisma),
     vehicles: createVehicleRepository(prisma),
