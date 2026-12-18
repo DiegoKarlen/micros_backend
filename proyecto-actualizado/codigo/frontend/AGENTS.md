@@ -6,10 +6,52 @@ Panel web de MICROS 2.0: React 19, Vite y TypeScript. Leé primero `../AGENTS.md
 
 - **Toda llamada a la API pasa por `src/api/`.** Las pantallas no usan `fetch` ni axios directo.
 - **Las respuestas se validan con los esquemas de `@micros/shared`.** No se escriben tipos de la API a mano.
-- **Textos en español y fuera de los componentes** (archivo de traducciones, cuando se sume i18n). Nombres técnicos en inglés.
+- **Textos en español y fuera de los componentes:** todos en `src/i18n/es.json` (RNF-02), con `t('vehicles.title')`. Nombres técnicos en inglés.
 - **Las pantallas siguen el doc 4** (flujos y pantallas clave). Una pantalla que no está ahí no se hace sin cambiar antes el documento.
 - **El frontend no decide permisos:** puede ocultar lo que el rol no usa, pero el backend vuelve a controlar todo.
 - **Tests con Vitest y Testing Library**, al lado de cada archivo (`Component.test.tsx`). Se busca por rol y texto visible (`getByRole`), como lo haría una persona.
+
+## Estructura
+
+```
+src/
+├── App.tsx        rutas: públicas, con sesión, y con empresa elegida siendo administrador
+├── config.ts      variables de entorno validadas con Zod (ver .env.example)
+├── api/           cliente (client.ts), tokens guardados y un archivo por recurso
+├── session/       quién entró y con qué empresa (useSession, useCompany)
+├── i18n/          los textos
+├── lib/           useForm
+├── components/    layout, campos, tabla, diálogos, buscador de lugares y map/
+├── pages/         public/ (sin sesión) y company/ (el panel de la empresa)
+├── styles/        app.css
+└── test/          la API de mentira y los datos para los tests
+```
+
+## Diseño
+
+Decidido por Diego (18/12/2026):
+
+- **Qué muestra y cómo se ordena cada pantalla** (funciones, layout, textos) sale de los bocetos aprobados (versión B), la guía UX y el doc 4.
+- **Cómo se ve** es MediGest: su paleta, su tipografía (Plus Jakarta Sans) y sus componentes. La referencia es `docs/guia-diseno.md` y `src/estilos/app.css` de la web de la versión 1 (`micros_frontend`). Los colores y medidas están como variables al principio de `src/styles/app.css`; no se escriben colores sueltos en los componentes.
+- **Donde MediGest choca con las reglas UX, ganan las reglas UX:** la letra base es de 16 px, los textos cumplen el contraste AA (UX-04) y las acciones llevan texto, nunca un ícono solo (UX-03). Las únicas excepciones son cerrar el menú y achicarlo, que llevan nombre para el lector de pantalla.
+- En el celular el menú se abre desde arriba, las tablas pasan a ser tarjetas y los diálogos suben desde abajo.
+- El menú muestra solo lo que ya está hecho: cada pantalla nueva se suma en `components/Layout.tsx`.
+
+## Sesión y empresa activa
+
+- **Tokens en `localStorage`** (`api/tokens.ts`), para que valgan en todas las pestañas. Si cambian, acá o en otra pestaña, cambia toda la web.
+- **`request` renueva sola la sesión** con `401 TOKEN_EXPIRED` (A-06), una vez aunque venzan varios pedidos juntos. Cualquier otro 401 vuelve al ingreso; un corte de conexión, no.
+- **La empresa activa es la del token** (A-04), no la de `GET /me`. Si al renovar cambió, el pedido no se repite: sería en otra empresa.
+- **Las claves de React Query de una empresa empiezan con su id** (`[company.id, 'vehicles']`): al cambiar de empresa no se ve nada de la otra.
+
+## Cómo sumar una pantalla
+
+1. Su archivo en `api/`, con los esquemas de `@micros/shared`.
+2. La página en `pages/company/`, con `DataTable`, `RowActions`, `Modal` y `useForm` (valida con el mismo esquema que la API y muestra los errores en cada campo).
+3. Los textos en `es.json`, la ruta en `App.tsx` y el ítem en `Layout.tsx`.
+4. Los tests abren la web entera con `openApp('/ruta', tokensFor('1'))` y preparan la API con `fakeApi({ 'GET /vehicles': … })`. Se reemplaza solo la red; un pedido que el test no preparó falla.
+
+**Mapas (RNF-20):** las pantallas usan `components/map/Map.tsx`, que no depende del proveedor. Hoy es OpenStreetMap con Leaflet; otro proveedor es otro componente con las mismas propiedades.
 
 ## Comandos
 
@@ -19,3 +61,5 @@ pnpm test        # Vitest
 pnpm typecheck
 pnpm build
 ```
+
+Variables (`.env`, ver `.env.example`): `VITE_API_URL`, la dirección de la API, y las del mapa. Son públicas: quedan en el código que baja el navegador, así que nunca va un secreto.
