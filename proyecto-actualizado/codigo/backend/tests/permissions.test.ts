@@ -62,8 +62,6 @@ const ENDPOINTS: {
   { method: 'post', path: '/vehicles/:vehicle/deactivate', action: 'vehicle.deactivate', doc8: ['ADMIN'] },
   { method: 'post', path: '/vehicles/:vehicle/activate', action: 'vehicle.activate', doc8: ['ADMIN'] },
   { method: 'get', path: '/destinations', action: 'destination.list', doc8: ['ADMIN'] },
-  // No está en el doc 8: se propone en este cambio, para buscar el lugar en el mapa (R-14, D-17).
-  { method: 'get', path: '/destinations/places?search=colegio', action: 'destination.searchPlaces', doc8: ['ADMIN'] },
   {
     method: 'post',
     path: '/destinations',
@@ -80,6 +78,7 @@ const ENDPOINTS: {
   },
   { method: 'post', path: '/destinations/:destination/deactivate', action: 'destination.deactivate', doc8: ['ADMIN'] },
   { method: 'post', path: '/destinations/:destination/activate', action: 'destination.activate', doc8: ['ADMIN'] },
+  { method: 'get', path: '/places?search=colegio', action: 'place.search', doc8: ['ADMIN', 'GUARDIAN'] },
   { method: 'get', path: '/change-log', action: 'changeLog.list', doc8: ['ADMIN'] },
 ];
 

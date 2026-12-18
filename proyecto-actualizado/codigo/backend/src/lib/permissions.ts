@@ -48,11 +48,12 @@ export const PERMISSIONS = {
   'vehicle.activate': company('ADMIN'),
   // 8. Destinos (R-14, D-17, RN-33)
   'destination.list': company('ADMIN'),
-  'destination.searchPlaces': company('ADMIN'),
   'destination.create': company('ADMIN'),
   'destination.update': company('ADMIN'),
   'destination.deactivate': company('ADMIN'),
   'destination.activate': company('ADMIN'),
+  // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
+  'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)
   'changeLog.list': company('ADMIN'),
   // 19. Administración del sistema (P-12)

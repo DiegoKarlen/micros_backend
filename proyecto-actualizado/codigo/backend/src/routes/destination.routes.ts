@@ -3,7 +3,6 @@ import {
   createDestinationRequestSchema,
   destinationListSchema,
   destinationSchema,
-  placeListSchema,
   updateDestinationRequestSchema,
 } from '@micros/shared';
 import { createDestinationController } from '../controllers/destination.controller';
@@ -19,7 +18,6 @@ export function createDestinationRouter(services: Services): Router {
   const router = Router();
   router.use(requireAuth(services.sessions));
   router.get('/', can('destination.list'), controller.list);
-  router.get('/places', can('destination.searchPlaces'), controller.searchPlaces);
   router.post('/', can('destination.create'), controller.create);
   router.patch('/:id', can('destination.update'), controller.update);
   router.post('/:id/deactivate', can('destination.deactivate'), controller.deactivate);
@@ -37,15 +35,6 @@ export const destinationDocs: RouteDoc[] = [
     summary: 'Los destinos de la empresa, por nombre (search), con filtro de activos y paginado (R-14).',
     auth: true,
     responses: { 200: { description: 'Destinos', schema: destinationListSchema } },
-  },
-  {
-    method: 'get',
-    path: '/destinations/places',
-    tag: TAG,
-    summary:
-      'Lugares por nombre o dirección para elegir en el mapa, en el país de la empresa y, con lat y lng, cerca de ese punto. No hay catálogo: salen del proveedor de mapas (R-14, D-17). Hasta 6, sin repetir lugares a menos de 100 m.',
-    auth: true,
-    responses: { 200: { description: 'Lugares', schema: placeListSchema } },
   },
   {
     method: 'post',

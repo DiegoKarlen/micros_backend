@@ -11,6 +11,7 @@ import { createHealthRouter, healthDocs } from './health.routes';
 import { createInvitationRouter, invitationDocs } from './invitation.routes';
 import { createDestinationRouter, destinationDocs } from './destination.routes';
 import { createMemberRouter, memberDocs } from './member.routes';
+import { createPlaceRouter, placeDocs } from './place.routes';
 import { createVehicleRouter, vehicleDocs } from './vehicle.routes';
 
 /** Documentación de todas las rutas. Cada módulo nuevo suma la suya acá. */
@@ -22,6 +23,7 @@ export const routeDocs: RouteDoc[] = [
   ...invitationDocs,
   ...vehicleDocs,
   ...destinationDocs,
+  ...placeDocs,
   ...changeLogDocs,
   ...adminDocs,
   ...healthDocs,
@@ -37,6 +39,7 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   router.use('/invitations', createInvitationRouter(services, options.strictLimiter));
   router.use('/vehicles', createVehicleRouter(services));
   router.use('/destinations', createDestinationRouter(services));
+  router.use('/places', createPlaceRouter(services));
   router.use('/change-log', createChangeLogRouter(services));
   router.use('/admin', createAdminRouter(services));
   router.use('/health', createHealthRouter(services.health));

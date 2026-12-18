@@ -8,3 +8,4 @@ export * from './members';
 export * from './invitations';
 export * from './vehicles';
 export * from './destinations';
+export * from './places';

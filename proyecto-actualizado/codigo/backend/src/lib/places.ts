@@ -1,7 +1,7 @@
 import type { Logger } from './logger';
 
 /**
- * Búsqueda de lugares para elegir un destino en el mapa (R-14, D-17): no hay catálogo, se busca
+ * Búsqueda de lugares para elegir en el mapa un destino o un domicilio (R-14, F-16, D-17): no hay catálogo, se busca
  * por nombre o dirección en un proveedor de mapas. Los proveedores se cambian por configuración
  * (PLACES_PROVIDER): Google Places o OpenStreetMap (Nominatim y Photon, gratis). En los tests se
  * usa `MemoryPlaceFinder` y nunca se sale a internet.
@@ -39,6 +39,9 @@ export const NOMINATIM_GAP_MS = 1000;
 export const NEAR_RADIUS_METERS = 20_000;
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
+
+/** Seis decimales, como las columnas DECIMAL(9,6): unos 10 cm. */
+export const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
 const EARTH_RADIUS_METERS = 6_371_000;
 const radians = (degrees: number) => (degrees * Math.PI) / 180;

@@ -82,7 +82,7 @@ describe('controllers: one per controller of the doc 8 module map (rule 1)', () 
         .split(',')
         .map((name) => name.trim()),
     );
-    expect(rows).toHaveLength(19);
+    expect(rows).toHaveLength(20);
     expect([...config.controllers].sort()).toEqual([...new Set(inDoc)].sort());
   });
 

@@ -66,6 +66,7 @@ Estas reglas son obligatorias. Un endpoint que no las cumple no entra.
 | 17 | Membresía | `/membership` | MembershipController | MembershipService, PriceTierService |
 | 18 | Registro de cambios | `/change-log` | ChangeLogController | ChangeLogService |
 | 19 | Administración del sistema | `/admin` | AdminCompanyController, AdminMembershipController, AdminSystemController | CompanyService, MembershipService, PriceTierService, ParameterService, TermsService, PushService |
+| 20 | Lugares | `/places` | PlaceController | PlaceService |
 
 Hay además **servicios transversales**, sin controlador propio, que usan los demás:
 
@@ -184,13 +185,12 @@ La matrícula se guarda en mayúsculas y no se repite en la empresa (409 `LICENS
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
 | GET | `/destinations?search=` | Destinos de la empresa, por nombre. | AE | R-14 |
-| GET | `/destinations/places?search=&lat=&lng=` | Lugares por nombre o dirección para elegir en el mapa (17/12). | AE | R-14, D-17 |
 | POST | `/destinations` | Crea un destino elegido en el mapa. | AE | R-14 |
 | PATCH | `/destinations/:id` | Cambia nombre o ubicación. | AE | R-14 |
 | POST | `/destinations/:id/deactivate` | Lo desactiva (no se borra). | AE | RN-33 |
 | POST | `/destinations/:id/activate` | Lo vuelve a activar. | AE | R-14 |
 
-No hay catálogo de escuelas (D-17): `GET /destinations/places` busca en un proveedor de mapas, en el país de la empresa y, con `lat` y `lng`, cerca de ese punto. Devuelve hasta 6 lugares `{ name, addressLine, lat, lng }`, sin repetir lugares a menos de 100 m; buscar no guarda nada, el destino se crea con `POST /destinations` cuando se elige. El proveedor se elige por configuración (`PLACES_PROVIDER`): Google Places si hay clave, si no OpenStreetMap (Nominatim y Photon, gratis). Si el proveedor falla, la lista sale vacía. Para cambiar la ubicación se mandan juntos dirección, `lat` y `lng`; los puntos se guardan con 6 decimales. Cada alta, cambio y baja queda en el registro de cambios (RN-71, 17/12).
+No hay catálogo de escuelas (D-17): el lugar se busca con `GET /places` (módulo 20) y el destino se crea con `POST /destinations` cuando se elige. Para cambiar la ubicación se mandan juntos dirección, `lat` y `lng`; los puntos se guardan con 6 decimales. Se puede desactivar un destino o un vehículo que está en uso: quien lo usa lo sigue teniendo y la web avisa antes (18/12). Cada alta, cambio y baja queda en el registro de cambios (RN-71, 17/12).
 
 ### 9. Pasajeros · `/passengers`
 
@@ -404,6 +404,16 @@ Solo para el administrador del sistema. Para ver o cambiar los datos de una empr
 | POST | `/admin/terms` | Publica una versión nueva. | AS | P-19 |
 | GET | `/admin/terms/:id/acceptances` | Quién aceptó esa versión y cuándo. | AS | P-19 |
 | GET | `/admin/push-deliveries?status=FAILED` | Envíos de push fallidos. | AS | N-14 |
+
+### 20. Lugares · `/places`
+
+**PlaceController** → PlaceService.
+
+| Método | Ruta | Qué hace | Quién | Ref. |
+|---|---|---|---|---|
+| GET | `/places?search=&lat=&lng=` | Lugares por nombre o dirección para elegir en el mapa. | AE, RE | R-14, F-16, D-17 |
+
+Busca en un proveedor de mapas, en el país de la empresa y, con `lat` y `lng`, cerca de ese punto. Sirve para elegir un destino o un domicilio (18/12). Devuelve hasta 6 lugares `{ name, addressLine, lat, lng }`, sin repetir lugares a menos de 100 m; buscar no guarda nada. El proveedor se elige por configuración (`PLACES_PROVIDER`): Google Places si hay clave, si no OpenStreetMap (Nominatim y Photon, gratis). Si el proveedor falla, la lista sale vacía.
 
 ### Salud
 

@@ -3,14 +3,11 @@ import type {
   Destination,
   DestinationList,
   ListDestinationsQuery,
-  PlaceList,
-  SearchPlacesQuery,
   UpdateDestinationRequest,
 } from '@micros/shared';
 import type { Clock } from '../lib/clock';
 import { notFound } from '../lib/errors';
-import type { PlaceFinder } from '../lib/places';
-import type { CompanyRepository } from '../repositories/company.repository';
+import { round6 } from '../lib/places';
 import type { CompanyScope } from '../repositories/company-scope';
 import type {
   DestinationChanges,
@@ -30,12 +27,7 @@ export interface DestinationService {
   update(access: Access, id: bigint, input: UpdateDestinationRequest): Promise<Destination>;
   /** Lo desactiva o lo vuelve a activar: nunca se borra (RN-33). Sin cambio, no hace nada. */
   setActive(access: Access, id: bigint, active: boolean): Promise<Destination>;
-  /** Lugares por nombre o dirección, para elegir en el mapa: no hay catálogo (R-14, D-17). */
-  searchPlaces(access: Access, query: SearchPlacesQuery): Promise<PlaceList>;
 }
-
-/** Seis decimales, como la columna DECIMAL(9,6): unos 10 cm. */
-const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 
 export function toDestinationDto(destination: DestinationRecord): Destination {
   return { ...destination, id: destination.id.toString(), createdAt: destination.createdAt.toISOString() };
@@ -51,13 +43,11 @@ const logged = ({ name, addressLine, lat, lng, active }: DestinationRecord) => (
 
 export function createDestinationService(deps: {
   destinations: DestinationRepository;
-  companies: CompanyRepository;
   transactions: Transactions;
   changeLog: ChangeLogService;
-  places: PlaceFinder;
   clock: Clock;
 }): DestinationService {
-  const { destinations, companies, transactions, changeLog, places, clock } = deps;
+  const { destinations, transactions, changeLog, clock } = deps;
 
   async function find(scope: CompanyScope, id: bigint, tx?: Tx): Promise<DestinationRecord> {
     // Uno de otra empresa no existe para esta (RN-08).
@@ -134,17 +124,5 @@ export function createDestinationService(deps: {
       })),
 
     setActive: (access, id, active) => change(access, id, (before) => (before.active === active ? {} : { active })),
-
-    async searchPlaces(access, { search, lat, lng }) {
-      // authorize ya comprobó que la empresa activa existe.
-      const { country } = (await companies.findCurrent(companyScopeOf(access)))!;
-      const found = await places.suggest({
-        text: search,
-        country,
-        // El esquema deja lat y lng juntos o ninguno.
-        ...(lat !== undefined && { near: { lat, lng: lng! } }),
-      });
-      return { data: found.map((place) => ({ ...place, lat: round6(place.lat), lng: round6(place.lng) })) };
-    },
   };
 }
