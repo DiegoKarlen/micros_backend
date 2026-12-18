@@ -148,7 +148,7 @@ export function createPassengerService(deps: {
       // Recién se comprobó que existe, y un pasajero nunca se borra.
       const before = (await passengers.findById(scope, id, tx))!;
       const changes = await build(before, tx);
-      if (Object.keys(changes).length === 0) return { result: before, moved: [] };
+      if (Object.keys(changes).length === 0) return { result: before };
       const after = await passengers.update(scope, id, changes, tx);
       if (after === 'DOCUMENT_TAKEN') {
         throw new AppError(409, 'DOCUMENT_TAKEN', passengerMessages.documentTaken, {

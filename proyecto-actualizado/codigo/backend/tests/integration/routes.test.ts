@@ -133,7 +133,7 @@ describe('routes against MySQL', () => {
     const changes = { name: 'Otra', weekdays: [2, 3, 4, 5, 6], departureTime: '23:59', status: 'ACTIVE' as const };
     const defaults = { vehicleId: sur.vehicle.id, driverId: sur.adminId, wizardStep: null };
     await routes.update(sur.scope, id, { ...changes, ...defaults });
-    const stop = { name: 'Plaza', ...place(-56.15), manual: true, sortOrder: 1 };
+    const stop = { name: 'Plaza', ...place(-56.15), manual: true };
     const stopId = await routes.createStop(sur.scope, id, stop, now);
     await routes.setMinutes(sur.scope, id, {
       stops: new Map([[stopId, 3]]),
@@ -196,7 +196,7 @@ describe('routes against MySQL', () => {
     const { routes } = repositories;
     const id = await routes.create(sur.scope, draft, now);
     const tomas = await sur.child('Tomás', -56.2);
-    const stop = { name: 'Casa', ...place(-56.2), manual: false, sortOrder: 1 };
+    const stop = { name: 'Casa', ...place(-56.2), manual: false };
     const stopId = await routes.createStop(sur.scope, id, stop, now);
     const link = { passengerId: tomas.id, addressId: tomas.address.id };
     await routes.linkPassenger(sur.scope, stopId, link);
@@ -255,7 +255,7 @@ describe('routes against MySQL', () => {
     expect(await routes.idsOfPassengers(sur.scope, [tomas.id, ana.id])).toEqual([id, second]);
     expect(await routes.idsOfPassengers(sur.scope, [ana.id])).toEqual([id]);
 
-    const stop = (name: string) => ({ name, ...place(-56.15), manual: true, sortOrder: 1 });
+    const stop = (name: string) => ({ name, ...place(-56.15), manual: true });
     const [a, b] = [
       await routes.createStop(sur.scope, id, stop('A'), now),
       await routes.createStop(sur.scope, id, stop('B'), now),
@@ -316,7 +316,7 @@ describe('routes against MySQL', () => {
         { destinationId: sur.school.id, entryTime: null, departureTime: null },
       ]);
       await routes.assign(sur.scope, one, { passengerId: tomas.id, createdBy: sur.adminId, ...dates }, now);
-      const stop = { name: 'Casa', ...place(-56.2), manual: false, sortOrder: 1 };
+      const stop = { name: 'Casa', ...place(-56.2), manual: false };
       const stopId = await routes.createStop(sur.scope, one, stop, now);
       await routes.linkPassenger(sur.scope, stopId, { passengerId: tomas.id, addressId: tomas.address.id });
     }

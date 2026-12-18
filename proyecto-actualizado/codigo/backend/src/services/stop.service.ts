@@ -38,8 +38,8 @@ export function createStopService(deps: {
       return edit(access, id, async (route, tx, copy) => {
         // La vuelta se da vuelta sola, en edit.
         if (copy) return;
-        const same = new Set(order).size === order.length && order.length === route.stops.length;
-        if (!same || !route.stops.every((stop) => order.includes(stop.id))) {
+        const same = order.length === route.stops.length && route.stops.every((stop) => order.includes(stop.id));
+        if (!same) {
           throw invalid({ stopIds: routeMessages.order });
         }
         await routes.setStopOrder(scope, route.id, order, tx);
@@ -59,7 +59,7 @@ export function createStopService(deps: {
         if (fields.length > 0) throw invalid(Object.fromEntries(fields));
         const place = { name, addressLine, lat: round6(lat), lng: round6(lng) };
         const ends = endsOf(route.direction, route.destinations);
-        const data = { ...place, manual: true, sortOrder: route.stops.length + 1 };
+        const data = { ...place, manual: true };
         const stopId = await routes.createStop(scope, route.id, data, clock(), tx);
         // Los que suben ahí dejan la parada de su casa (R-16).
         for (const stop of route.stops) {
@@ -86,8 +86,7 @@ export function createStopService(deps: {
     async updateStop(access, id, stopId, { name, location, estimatedTime }) {
       const scope = companyScopeOf(access);
       const { departureTime } = await find(access, id);
-      const minutes = estimatedTime === undefined ? 0 : minutesBetween(departureTime, estimatedTime);
-      if (minutes < 0) throw invalid({ estimatedTime: routeMessages.stopTime });
+      if ((estimatedTime ?? departureTime) < departureTime) throw invalid({ estimatedTime: routeMessages.stopTime });
       const work = async (current: RouteRecord, tx: Tx) => {
         stopOf(current, stopId);
         const place = location && {
@@ -105,7 +104,12 @@ export function createStopService(deps: {
       await transactions.run(async (tx) => {
         await routes.lock(scope, id, tx);
         const stop = stopOf((await routes.findById(scope, id, tx))!, stopId);
-        await routes.updateStop(scope, stopId, { minutesFromDeparture: minutes }, tx);
+        await routes.updateStop(
+          scope,
+          stopId,
+          { minutesFromDeparture: minutesBetween(departureTime, estimatedTime) },
+          tx,
+        );
         const entry = (time: string) => ({ stopId: stopId.toString(), estimatedTime: time });
         const before = entry(addMinutes(departureTime, stop.minutesFromDeparture));
         await record(access, id, { action: 'UPDATE', before, after: entry(estimatedTime) }, tx);

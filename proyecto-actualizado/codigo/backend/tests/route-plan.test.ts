@@ -34,7 +34,13 @@ describe('orden de las paradas (RN-31, R-05)', () => {
     expect(sameStop(p(0), p(0, 0.00026))).toBe(true);
     expect(sameStop(p(0), p(0, 0.00028))).toBe(false);
     // 30 m justos ya son dos paradas.
-    expect(sameStop(p(0), p(0, 0.0002697964817756192))).toBe(false);
+    expect(sameStop(p(0), p(0, 0.00026979648177561917))).toBe(false);
+  });
+
+  it('[R-12] the outbound ends at the first destination and the return leaves from the last one', () => {
+    const schools = [p(10), p(11), p(12)];
+    expect(endsOf('OUTBOUND', schools)).toEqual({ last: p(10) });
+    expect(endsOf('RETURN', schools)).toEqual({ first: p(12) });
   });
 
   it('[RN-31] a new stop goes where it adds the least detour', () => {

@@ -66,7 +66,7 @@ export function createDestinationService(deps: {
     const destination = await routeStops.keepingTimes(scope, async (tx) => {
       const before = await find(scope, id, tx);
       const changes = build(before);
-      if (Object.keys(changes).length === 0) return { result: before, moved: [] };
+      if (Object.keys(changes).length === 0) return { result: before };
       const after = await destinations.update(scope, id, changes, tx);
       await changeLog.record(
         {
@@ -81,7 +81,7 @@ export function createDestinationService(deps: {
         tx,
       );
       // Si cambió de lugar, cambian las horas de los recorridos que van ahí (R-06).
-      const moved = changes.lat === undefined ? [] : await routes.idsOfDestination(scope, id, tx);
+      const moved = changes.lat === undefined ? undefined : await routes.idsOfDestination(scope, id, tx);
       return { result: after, moved };
     });
     return toDestinationDto(destination);

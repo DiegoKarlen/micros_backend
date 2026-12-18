@@ -117,7 +117,8 @@ export function createRouteAssignmentService(deps: {
           throw notFound();
         }
         const { startDate = assignment.startDate, endDate = assignment.endDate } = input;
-        if (startDate && endDate && startDate > endDate) throw invalid({ endDate: routeMessages.dates });
+        // Sin «hasta», no termina.
+        if ((startDate ?? '') > (endDate ?? '9999-12-31')) throw invalid({ endDate: routeMessages.dates });
         await changeDates(access, route, assignment, { startDate, endDate }, tx);
       });
     },

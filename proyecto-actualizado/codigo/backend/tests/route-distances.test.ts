@@ -179,7 +179,9 @@ describe('proveedor de distancias por configuración (R-06, RNF-20)', () => {
       expect(lines).toEqual([]);
       // Con un solo punto no hay nada que preguntar.
       expect(await distances.legs([points[0]!])).toEqual([]);
+      expect(await distances.legs([])).toEqual([]);
       expect(calls).toHaveLength(1);
+      expect(lines).toEqual([]);
     }
   });
 

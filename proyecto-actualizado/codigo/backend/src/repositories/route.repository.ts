@@ -126,13 +126,8 @@ export interface RouteRepository {
   /** Qué recorridos van a ese destino. */
   idsOfDestination(scope: CompanyScope, destinationId: bigint, tx?: Tx): Promise<bigint[]>;
 
-  createStop(
-    scope: CompanyScope,
-    id: bigint,
-    data: Place & { manual: boolean; sortOrder: number },
-    now: Date,
-    tx?: Tx,
-  ): Promise<bigint>;
+  /** La crea sin lugar en el orden: se lo da `setStopOrder`. */
+  createStop(scope: CompanyScope, id: bigint, data: Place & { manual: boolean }, now: Date, tx?: Tx): Promise<bigint>;
   updateStop(
     scope: CompanyScope,
     stopId: bigint,
@@ -427,7 +422,7 @@ export function createRouteRepository(prisma: PrismaClient): RouteRepository {
     async createStop(scope, routeId, data, now, tx) {
       const db = await owned(scope, routeId, tx);
       const row = await db.stop.create({
-        data: { ...data, routeId, minutesFromDeparture: 0, createdAt: now },
+        data: { ...data, routeId, sortOrder: 0, minutesFromDeparture: 0, createdAt: now },
         select: { id: true },
       });
       return row.id;

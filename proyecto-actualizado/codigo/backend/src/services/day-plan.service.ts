@@ -35,14 +35,12 @@ export function createDayPlanService(deps: {
       const operates = route.weekdays.includes(weekday);
       // Cada pasajero, solo dentro de sus fechas (R-08).
       const current = route.assignments.filter(
-        ({ startDate, endDate }) => (!startDate || startDate <= date) && (!endDate || endDate >= date),
+        ({ startDate, endDate }) => operates && (!startDate || startDate <= date) && (!endDate || endDate >= date),
       );
-      const travelers = operates
-        ? await routes.travelers(
-            scope,
-            current.map((assignment) => assignment.passenger.id),
-          )
-        : [];
+      const travelers = await routes.travelers(
+        scope,
+        current.map((assignment) => assignment.passenger.id),
+      );
       const ids = travelers.map((traveler) => traveler.id);
       const points = planDay(route, travelers, weekday, await routes.exceptionsOn(scope, ids, route.direction, date));
       const minutes = await minutesAt(route, points);

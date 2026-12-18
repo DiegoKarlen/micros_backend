@@ -216,7 +216,7 @@ export function createAddressService(deps: {
         if (status === 'PENDING') await addresses.requestChange(scope, id, location, access.userId, clock(), tx);
         const created = await find(scope, id, tx);
         await record(access, created, { action: 'CREATE', after: logged(created) }, tx);
-        return { result: created, moved: [] };
+        return { result: created };
       });
       return toAddressDto(address);
     },

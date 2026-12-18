@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { messages } from '../src/lib/errors';
 import { routeMessages } from '../src/services/route-editor';
 import { names, routeWorld, stopsOf } from './helpers/routes';
 
@@ -80,6 +81,9 @@ describe('asistente y borrador (R-04, R-05)', () => {
       departureTime: '12:00',
       weekdays: [1, 5],
       wizardStep: 1,
+      // Leo no viaja en la vuelta: no está en ella.
+      passengerCount: 2,
+      withoutStop: [],
       vehicle: { id: vehicle.id.toString(), seats: 2 },
       driver: { id: driver.userId.toString() },
     });
@@ -150,6 +154,23 @@ describe('asistente y borrador (R-04, R-05)', () => {
     world.memory.routes.find((one) => one.id === BigInt(outbound.pairedRouteId!))!.status = 'ACTIVE';
     await world.client.patch(`/routes/${outbound.id}`, { weekdays: [1] });
     expect((await world.get(outbound.pairedRouteId!)).weekdays).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('[R-05] a confirmed outbound does not touch a return that is still a draft', async () => {
+    const world = await routeWorld();
+    const outbound = await world.draft({});
+    world.memory.routes.find((one) => one.id === BigInt(outbound.id))!.status = 'ACTIVE';
+    await world.client.patch(`/routes/${outbound.id}`, { weekdays: [1] });
+    expect((await world.get(outbound.pairedRouteId!)).weekdays).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('[R-05] [R-06] renaming a draft with its return does not calculate the times again', async () => {
+    const world = await routeWorld();
+    const outbound = await world.draft({});
+    await world.assign(outbound.id, [world.child('Ana', 'C').id]);
+    const calls = world.distances.requests.length;
+    await world.client.patch(`/routes/${outbound.id}`, { name: 'Nuevo' });
+    expect(world.distances.requests).toHaveLength(calls);
   });
 
   it('[R-04] says everything that is missing to confirm', async () => {
@@ -321,9 +342,14 @@ describe('datos del recorrido (R-06, R-07, R-12, R-17)', () => {
         { id: `${school.id}`, ...noTimes },
       ],
     });
-    // Puede seguir con uno que se desactivó.
+    // Puede seguir con uno que se desactivó, pero no sumar otro.
     club.active = false;
     expect((await put(club.id)).status).toBe(200);
+    expect((await put(off.id)).body.error).toEqual({
+      code: 'VALIDATION_ERROR',
+      message: messages.validation,
+      fields: { 'destinations.0.destinationId': routeMessages.destination },
+    });
   });
 
   it('[R-13] a passenger whose destination leaves the route stays assigned, without a stop', async () => {
@@ -342,6 +368,8 @@ describe('datos del recorrido (R-06, R-07, R-12, R-17)', () => {
     const { client, memory, company } = world;
     const route = memory.addRoute(company.id, null);
     const path = `/routes/${route.id}`;
+    await client.patch(path, { name: 'En uso' });
+    expect(memory.changeLog.at(-1)).toMatchObject({ action: 'UPDATE', after: { name: 'En uso' } });
     expect((await client.post(`${path}/deactivate`)).body.status).toBe('INACTIVE');
     expect(memory.changeLog.at(-1)).toMatchObject({ action: 'DEACTIVATE', after: { status: 'INACTIVE' } });
     await client.patch(path, { name: 'Otro' });
@@ -390,6 +418,9 @@ describe('pasajeros del recorrido (R-02, R-04, R-08, R-10)', () => {
     Object.assign(world.memory.addresses.at(-1)!, { lat: -34.9002 });
     await world.assign(route.id, [ana.id]);
     const { body } = await world.assign(route.id, [tomas.id, leo.id, bruno.id, ana.id]);
+    expect(body.withoutStop).toEqual([]);
+    // Sin vehículo no se sabe si entran.
+    expect(body.occupancy).toEqual({ peak: 4, seats: null, overCapacity: false });
     expect(stopsOf(body)).toEqual(['Casa A 07:00 Bruno+Tomás', 'Casa B 07:05 Leo', 'Casa C 07:10 Ana']);
     expect(body.stops[1]).toMatchObject({ addressLine: 'Calle B', lat: -34.9, lng: -56.17, manual: false });
     expect(body.destinations[0].estimatedTime).toBe('07:15');
@@ -492,6 +523,10 @@ describe('pasajeros del recorrido (R-02, R-04, R-08, R-10)', () => {
     await world.assign(route.id, [ana.id], { endDate: '2027-01-01' });
     expect((await list()).data[0].endDate).toBeNull();
     expect((await client.patch(`${path}/${ana.id}`, { startDate: null, endDate: '2026-12-01' })).status).toBe(200);
+    // Un solo día vale.
+    const oneDay = { startDate: '2026-12-01', endDate: '2026-12-01' };
+    expect((await client.patch(`${path}/${ana.id}`, oneDay)).status).toBe(200);
+    expect((await list()).data[0]).toMatchObject(oneDay);
     const stranger = world.child('Leo', 'B');
     expect((await client.patch(`${path}/${stranger.id}`, { endDate: null })).status).toBe(404);
   });
@@ -530,7 +565,10 @@ describe('pasajeros del recorrido (R-02, R-04, R-08, R-10)', () => {
     const route = await world.draft();
     const [tomas, ana] = [world.child('Tomás', 'A'), world.child('Ana', 'C')];
     world.child('Leo', 'B');
-    const { body } = await world.assign(route.id, [tomas.id, ana.id], { endDate: '2026-12-31' });
+    await world.assign(route.id, [tomas.id]);
+    // Bruno sube en la misma parada que Ana.
+    const bruno = world.child('Bruno', 'C');
+    const { body } = await world.assign(route.id, [bruno.id, ana.id], { endDate: '2026-12-31' });
     expect((await world.client.get(`/passengers/${ana.id}`)).body.routes).toEqual([
       {
         id: route.id,
@@ -542,6 +580,6 @@ describe('pasajeros del recorrido (R-02, R-04, R-08, R-10)', () => {
       },
     ]);
     const list = await world.client.get(`/passengers?routeId=${route.id}`);
-    expect(names(list.body.data)).toEqual(['Ana', 'Tomás']);
+    expect(names(list.body.data).sort()).toEqual(['Ana', 'Bruno', 'Tomás']);
   });
 });

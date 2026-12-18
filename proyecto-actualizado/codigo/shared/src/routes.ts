@@ -13,7 +13,7 @@ const dateSchema = z.iso.date('Elegí una fecha.');
 const weekdaySchema = z.number().int().min(1).max(7);
 const weekdaysSchema = z
   .array(weekdaySchema, { error: 'Elegí al menos un día.' })
-  .min(1, 'Elegí al menos un día.')
+  .min(1)
   .transform((days) => [...new Set(days)].sort())
   .describe('1 (lunes) a 7 (domingo)');
 const nameSchema = z
@@ -36,7 +36,7 @@ const locationSchema = z.object({
   lng: z.number({ error: 'Elegí el lugar en el mapa.' }).min(-180).max(180),
 });
 
-const someField = (body: object) => Object.values(body).some((value) => value !== undefined);
+const someField = (body: object) => Object.keys(body).length > 0;
 const distinct = (values: string[]) => new Set(values).size === values.length;
 
 /** GET /routes: por estado, destino, conductor y día, paginado (R-17). */

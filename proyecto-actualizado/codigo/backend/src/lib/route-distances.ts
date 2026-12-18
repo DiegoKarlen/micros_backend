@@ -114,7 +114,7 @@ export function remembered(provider: RouteDistances): RouteDistances {
   const known = new Map<string, Leg[]>();
   return {
     async legs(points) {
-      const key = points.map(({ lat, lng }) => `${lat},${lng}`).join(';');
+      const key = JSON.stringify(points.map(({ lat, lng }) => [lat, lng]));
       const before = known.get(key);
       if (before) return before;
       const legs = await provider.legs(points);
@@ -129,7 +129,7 @@ export function remembered(provider: RouteDistances): RouteDistances {
 export function withStraightLine(provider: RouteDistances, logger: Logger): RouteDistances {
   return {
     async legs(points) {
-      if (points.length < 2) return [];
+      if (points.length === 0) return [];
       try {
         const legs = await provider.legs(points);
         if (legs.length === points.length - 1) return legs;

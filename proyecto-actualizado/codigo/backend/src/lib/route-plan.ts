@@ -106,8 +106,10 @@ export interface DayStop extends Point {
   id: bigint | null;
   name: string;
   addressLine: string;
-  passengers: { id: bigint; addressId: bigint }[];
 }
+
+/** Una parada del recorrido, con quienes suben o bajan ahí siempre. */
+type FixedStop = DayStop & { passengers: { id: bigint; addressId: bigint }[] };
 
 export interface DayDestination extends Point {
   id: bigint;
@@ -137,13 +139,13 @@ export interface DayPoint extends Point {
  * orden del recorrido. Quien tiene una ausencia aparece marcado y no ocupa lugar (RN-41, R-10).
  */
 export function planDay(
-  route: { direction: RouteDirection; stops: DayStop[]; destinations: DayDestination[] },
+  route: { direction: RouteDirection; stops: FixedStop[]; destinations: DayDestination[] },
   travelers: Traveler[],
   weekday: number,
   exceptions: { addresses?: Map<bigint, bigint>; absent?: Set<bigint> } = {},
 ): DayPoint[] {
   const { direction, destinations } = route;
-  let stops = route.stops;
+  let stops: DayStop[] = route.stops;
   const atStop = new Map<DayStop, DayPassenger[]>();
   const atDestination = new Map<bigint, DayPassenger[]>();
   for (const traveler of travelers) {
@@ -151,13 +153,13 @@ export function planDay(
     const ride = rideOn(route, traveler, weekday, exceptions.addresses?.get(id));
     if (!ride) continue;
     const { address, destinationId } = ride;
-    let stop =
+    let stop: DayStop | undefined =
       // La suya, que puede ser una parada a mano lejos de la casa (R-16).
-      stops.find((one) => one.passengers.some((p) => p.id === id && p.addressId === address.id)) ??
+      route.stops.find((one) => one.passengers.some((p) => p.id === id && p.addressId === address.id)) ??
       stops.find((one) => sameStop(one, address));
     if (!stop) {
       const { shortName: name, addressLine, lat, lng } = address;
-      stop = { id: null, name, addressLine, lat, lng, passengers: [] };
+      stop = { id: null, name, addressLine, lat, lng };
       stops = insertStop(stops, stop, endsOf(direction, destinations));
     }
     const passenger = { id, firstName, lastName, absent: exceptions.absent?.has(id) ?? false };

@@ -20,14 +20,17 @@ export interface RouteStops {
    * Corre `work` en una transacción y después calcula las horas de los recorridos que cambiaron
    * (`moved`): se le pregunta al mapa afuera, para no tener la base esperando a otro servidor.
    */
-  keepingTimes<T>(scope: CompanyScope, work: (tx: Tx) => Promise<{ result: T; moved: bigint[] }>): Promise<T>;
+  keepingTimes<T>(
+    scope: CompanyScope,
+    work: (tx: Tx) => Promise<{ result: T; moved?: bigint[] | undefined }>,
+  ): Promise<T>;
 }
 
 /** Por dónde pasa y en qué orden: si no cambia, las horas tampoco. */
 const pathOf = (route: RouteRecord) =>
-  inOrder(route.direction, route.stops, route.destinations)
-    .map(({ id, lat, lng }) => `${id}:${lat},${lng}`)
-    .join(';');
+  JSON.stringify(
+    inOrder(route.direction, route.stops, route.destinations).map(({ id, lat, lng }) => [`${id}`, lat, lng]),
+  );
 
 export function createRouteStops(deps: {
   routes: RouteRepository;
@@ -68,7 +71,7 @@ export function createRouteStops(deps: {
     const stopFor = async ({ shortName: name, addressLine, lat, lng }: HomeAddress) => {
       const near = stops.find((stop) => sameStop(stop, { lat, lng }));
       if (near) return near.id;
-      const data = { name, addressLine, lat, lng, manual: false, sortOrder: stops.length + 1 };
+      const data = { name, addressLine, lat, lng, manual: false };
       const id = await routes.createStop(scope, routeId, data, clock(), tx);
       stops = insertStop(stops, { id, lat, lng }, ends);
       return id;
@@ -117,7 +120,7 @@ export function createRouteStops(deps: {
 
     async keepingTimes(scope, work) {
       const { result, moved } = await transactions.run(work);
-      for (const id of moved) await updateTimes(scope, id);
+      if (moved) for (const id of moved) await updateTimes(scope, id);
       return result;
     },
   };

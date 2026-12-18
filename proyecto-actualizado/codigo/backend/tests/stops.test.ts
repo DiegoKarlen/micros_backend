@@ -45,6 +45,13 @@ describe('paradas (R-01, R-06, R-16)', () => {
     expect(empty.status).toBe(201);
     expect(stopsOf(empty.body)).toEqual(['Casa A 07:00 Tomás', 'Casa B 07:05 Leo', 'Plaza 07:10 ', 'Casa C 07:15 Ana']);
     expect(empty.body.stops[2]).toMatchObject({ ...plaza, manual: true });
+    expect(world.memory.changeLog.at(-1)!.after).toMatchObject({
+      stops: empty.body.stops.map((stop: { id: string; name: string; addressLine: string }) => ({
+        id: stop.id,
+        name: stop.name,
+        addressLine: stop.addressLine,
+      })),
+    });
 
     const fair = { ...plaza, name: 'Feria', lng: -56.16 };
     const { body } = await client.post(`${path}/stops`, { ...fair, passengerIds: [`${leo.id}`] });
@@ -67,14 +74,17 @@ describe('paradas (R-01, R-06, R-16)', () => {
     await world.assign(world.route.id, [bruno.id]);
     const { body } = await world.client.post(`${world.path}/stops`, { ...plaza, passengerIds: [`${bruno.id}`] });
     expect(stopsOf(body)).toEqual(['Casa A 07:00 Tomás', 'Casa B 07:05 Leo', 'Plaza 07:10 Bruno', 'Casa C 07:15 Ana']);
+    expect(body.stops[0].id).toBe(world.ids[0]);
   });
 
   it('[R-06] [R-16] moves a stop by hand: it stays there and the times change', async () => {
     const world = await withStops();
     const { client, path, ids } = world;
     const calls = world.distances.requests.length;
+    const rows = world.memory.changeLog.length;
     const renamed = await client.patch(`${path}/stops/${ids[1]}`, { name: 'Lo de Leo' });
-    expect(renamed.body.stops[1]).toMatchObject({ name: 'Lo de Leo', manual: false });
+    expect(renamed.body.stops[1]).toMatchObject({ name: 'Lo de Leo', manual: false, estimatedTime: '07:05' });
+    expect(world.memory.changeLog).toHaveLength(rows + 1);
     expect(world.distances.requests).toHaveLength(calls);
     const location = { addressLine: 'Esquina', lat: -34.91, lng: -56.17 };
     const { body } = await client.patch(`${path}/stops/${ids[1]}`, { location });
@@ -128,6 +138,11 @@ describe('paradas (R-01, R-06, R-16)', () => {
     const outbound = await world.draft({});
     await world.client.post(`/routes/${outbound.id}/stops`, plaza);
     expect((await world.get(outbound.pairedRouteId!)).stops).toEqual([]);
+    const { body } = await world.client.post(`/routes/${outbound.id}/stops`, { ...plaza, name: 'Feria' });
+    // Cambiarlas o borrarlas tampoco toca la vuelta, que no las tiene.
+    const path = `/routes/${outbound.id}/stops/${body.stops[0].id}`;
+    expect((await world.client.patch(path, { name: 'Esquina' })).status).toBe(200);
+    expect((await world.client.delete(path)).status).toBe(200);
   });
 });
 
@@ -188,6 +203,32 @@ describe('las paradas siguen a los domicilios y al plan (R-02, E-14, E-16, R-09)
     expect(stopsOf(await world.get(route.id))).toEqual(['Abuela 07:00 Tomás']);
   });
 
+  it('[R-09] a home that changes to another one in the same place keeps its stop', async () => {
+    const world = await routeWorld();
+    const route = await world.draft();
+    const tomas = world.child('Tomás', 'A');
+    const before = (await world.assign(route.id, [tomas.id, world.child('Ana', 'C').id])).body;
+    const next = world.memory.addAddress(tomas.familyId, { shortName: 'Al lado', lat: -34.9, lng: -56.2 });
+    const entries = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, direction: 'OUTBOUND', addressId: `${next.id}` }));
+    await world.client.put(`/passengers/${tomas.id}/weekly-plan`, { entries });
+    expect((await world.get(route.id)).stops).toEqual(before.stops);
+  });
+
+  it('[R-09] [R-16] who stops using the home of a stop by hand leaves it, and a sibling stays', async () => {
+    const world = await routeWorld();
+    const { client, memory } = world;
+    const route = await world.draft();
+    const tomas = world.child('Tomás', 'A');
+    const bruno = world.child('Bruno', 'A', { familyId: tomas.familyId });
+    const { body } = await world.assign(route.id, [tomas.id, bruno.id]);
+    const corner = { addressLine: 'Esquina', lat: -34.9, lng: -56.19 };
+    await client.patch(`/routes/${route.id}/stops/${body.stops[0].id}`, { location: corner });
+    const granny = memory.addAddress(tomas.familyId, { shortName: 'Abuela', lat: -34.9, lng: -56.13 });
+    const entries = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, direction: 'OUTBOUND', addressId: `${granny.id}` }));
+    await client.put(`/passengers/${tomas.id}/weekly-plan`, { entries });
+    expect(stopsOf(await world.get(route.id))).toEqual(['Casa A 07:00 Bruno', 'Abuela 07:05 Tomás']);
+  });
+
   it('[E-15] [R-14] the stops follow the destination of the passenger', async () => {
     const world = await routeWorld();
     const route = await world.draft();
@@ -227,6 +268,8 @@ describe('un día del recorrido (R-15, RN-27, RN-41)', () => {
     const assignment = memory.assignments.find((one) => one.passengerId === ana.id)!;
     assignment.startDate = '2026-12-17';
     const day = async (date: string) => (await client.get(`/routes/${route.id}/day?date=${date}`)).body;
+    // Ese día no pasa por todos lados: sus horas se calculan aparte.
+    world.distances.minutes = 7;
 
     const wednesday = await day('2026-12-16');
     expect(wednesday).toMatchObject({ date: '2026-12-16', operates: true, departureTime: '07:00' });
@@ -240,9 +283,9 @@ describe('un día del recorrido (R-15, RN-27, RN-41)', () => {
     );
     expect(seen).toEqual([
       ['Casa A', '07:00', 'Tomás', 1],
-      ['Casa B', '07:05', 'Leo', 2],
-      ['Escuela', '07:10', 'Tomás', 1],
-      ['Club', '07:15', 'Leo', 0],
+      ['Casa B', '07:07', 'Leo', 2],
+      ['Escuela', '07:14', 'Tomás', 1],
+      ['Club', '07:21', 'Leo', 0],
     ]);
     expect(wednesday.occupancy).toEqual({ peak: 2, seats: 2, overCapacity: false });
     expect(wednesday.points[0]).toEqual({
@@ -279,6 +322,7 @@ describe('un día del recorrido (R-15, RN-27, RN-41)', () => {
     const change = { passengerId: tomas.id, addressId: granny.id, date, canceled: false };
     memory.addressesByDate.push({ ...change, direction: 'OUTBOUND' });
     memory.absences.push({ passengerId: ana.id, direction: 'BOTH', from: date, to: date });
+    world.distances.minutes = 7;
     const { body } = await client.get(`/routes/${route.id}/day?date=${date}`);
     const seen = body.points.map(
       (point: {
@@ -297,8 +341,8 @@ describe('un día del recorrido (R-15, RN-27, RN-41)', () => {
     );
     expect(seen).toEqual([
       ['Casa C', false, '07:00', 0, ['Ana true']],
-      ['Abuela', true, '07:05', 1, ['Tomás false']],
-      ['Escuela', false, '07:10', 0, ['Ana true', 'Tomás false']],
+      ['Abuela', true, '07:07', 1, ['Tomás false']],
+      ['Escuela', false, '07:14', 0, ['Ana true', 'Tomás false']],
     ]);
     // El recorrido de siempre no cambió.
     expect(stopsOf(await world.get(route.id))).toEqual(['Casa A 07:00 Tomás', 'Casa C 07:05 Ana']);
@@ -306,6 +350,32 @@ describe('un día del recorrido (R-15, RN-27, RN-41)', () => {
 });
 
 describe('horas con dos cambios a la vez (R-06)', () => {
+  it('[RN-31] locks the routes always in the same order, so two changes never wait for each other', async () => {
+    const memory = memoryRepositories();
+    const company = memory.createCompany();
+    const home = { name: 'Casa', addressLine: 'Calle', lat: -34.8, lng: -56.1, manual: true };
+    const scope = { companyId: company.id };
+    const { repositories } = memory;
+    const locked: bigint[] = [];
+    const routes = {
+      ...repositories.routes,
+      lock: async (_scope: typeof scope, id: bigint) => void locked.push(id),
+    };
+    const stops = createRouteStops({
+      ...repositories,
+      routes,
+      clock: () => new Date(),
+      distances: new MemoryRouteDistances(),
+    });
+    const ids = [1, 2, 3].map(() => memory.addRoute(company.id, null).id);
+    for (const id of ids) await repositories.routes.createStop(scope, id, home, new Date());
+    const [a, b, c] = ids as [bigint, bigint, bigint];
+    const arrange = (order: bigint[]) => repositories.transactions.run((tx) => stops.arrange(scope, order, tx));
+    await arrange([c, a, b]);
+    await arrange([a, b, c]);
+    expect(locked).toEqual([a, b, c, a, b, c]);
+  });
+
   it('[R-06] the times of a path that changed meanwhile, or of a deleted route, are not saved', async () => {
     const memory = memoryRepositories();
     const { repositories } = memory;
@@ -315,7 +385,7 @@ describe('horas con dos cambios a la vez (R-06)', () => {
     const route = memory.addRoute(company.id, null, 'Ida', {
       destinations: [{ destinationId: school.id, entryTime: null, departureTime: null, minutes: 0 }],
     });
-    const place = { name: 'Casa', addressLine: 'Calle', lat: -34.8, lng: -56.1, manual: true, sortOrder: 1 };
+    const place = { name: 'Casa', addressLine: 'Calle', lat: -34.8, lng: -56.1, manual: true };
     const stopId = await repositories.routes.createStop(scope, route.id, place, new Date());
     /** Lo que hace otra persona mientras contesta el mapa. */
     let meanwhile = async () => {};

@@ -1151,7 +1151,16 @@ export function memoryRepositories() {
           .map((route) => route.id),
       async createStop(scope, routeId, data) {
         ownRoute(scope, routeId);
-        const stop = { id: id(), routeId, ...data, minutesFromDeparture: 0, active: true, used: false, passengers: [] };
+        const stop = {
+          id: id(),
+          routeId,
+          ...data,
+          sortOrder: 0,
+          minutesFromDeparture: 0,
+          active: true,
+          used: false,
+          passengers: [],
+        };
         stops.push(stop);
         return stop.id;
       },

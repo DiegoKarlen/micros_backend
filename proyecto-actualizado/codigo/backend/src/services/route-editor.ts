@@ -208,8 +208,8 @@ export function createRouteEditor(deps: {
 
   async function draftReturnOf(scope: CompanyScope, route: RouteRecord, tx: Tx) {
     if (route.status !== 'DRAFT' || route.direction !== 'OUTBOUND' || route.pairedRouteId === null) return null;
-    const paired = await routes.findById(scope, route.pairedRouteId, tx);
-    return paired?.status === 'DRAFT' ? paired : null;
+    const paired = (await routes.findById(scope, route.pairedRouteId, tx))!;
+    return paired.status === 'DRAFT' ? paired : null;
   }
 
   async function edit(access: Access, id: bigint, work: RouteWork, copies = true): Promise<RouteDetail> {
