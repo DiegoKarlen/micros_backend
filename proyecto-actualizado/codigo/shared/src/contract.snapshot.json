@@ -485,6 +485,57 @@
       }
     }
   },
+  "assignPassengersRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AssignPassengersRequest",
+    "$defs": {
+      "AssignPassengersRequest": {
+        "type": "object",
+        "properties": {
+          "passengerIds": {
+            "maxItems": 99,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,18}$",
+              "description": "Id numérico, como texto"
+            }
+          },
+          "startDate": {
+            "default": null,
+            "description": "Nulo: desde hoy",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endDate": {
+            "default": null,
+            "description": "Nulo: sin fin",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "passengerIds"
+        ]
+      }
+    }
+  },
   "authTokensSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AuthTokens",
@@ -1571,6 +1622,83 @@
           "usedAt",
           "canceledAt",
           "createdAt"
+        ]
+      }
+    }
+  },
+  "createRouteRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateRouteRequest",
+    "$defs": {
+      "CreateRouteRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "default": "Recorrido nuevo",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "roundTrip": {
+            "default": true,
+            "description": "Crea la ida y la vuelta",
+            "type": "boolean"
+          },
+          "direction": {
+            "default": "OUTBOUND",
+            "description": "Solo si no es ida y vuelta",
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "createStopRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateStopRequest",
+    "$defs": {
+      "CreateStopRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "addressLine": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "passengerIds": {
+            "maxItems": 99,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,18}$",
+              "description": "Id numérico, como texto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "addressLine",
+          "lat",
+          "lng"
         ]
       }
     }
@@ -2948,6 +3076,58 @@
             "pattern": "^[1-9]\\d{0,18}$",
             "description": "Id numérico, como texto"
           },
+          "routeId": {
+            "description": "Los asignados a ese recorrido",
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$"
+          },
+          "page": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pageSize": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    }
+  },
+  "listRoutesQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/ListRoutesQuery",
+    "$defs": {
+      "ListRoutesQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "destinationId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
+          },
+          "driverId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
+          },
+          "weekday": {
+            "description": "1 (lunes) a 7 (domingo)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
           "page": {
             "default": 1,
             "type": "integer",
@@ -3588,6 +3768,85 @@
             "type": "array",
             "items": {
               "$ref": "#/$defs/Invitation"
+            }
+          },
+          "routes": {
+            "description": "Solo para la empresa (E-15)",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "OUTBOUND",
+                    "RETURN"
+                  ]
+                },
+                "startDate": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endDate": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stops": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "position"
+                    ]
+                  },
+                  "description": "Su lugar: position 2 es «lo levantan 2º»"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "direction",
+                "startDate",
+                "endDate",
+                "stops"
+              ]
             }
           }
         },
@@ -4276,6 +4535,934 @@
       }
     }
   },
+  "routeAssignmentListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RouteAssignmentList",
+    "$defs": {
+      "RouteAssignmentList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "passenger": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName"
+                  ]
+                },
+                "startDate": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endDate": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "passenger",
+                "startDate",
+                "endDate"
+              ]
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      }
+    }
+  },
+  "routeDayQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RouteDayQuery",
+    "$defs": {
+      "RouteDayQuery": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      }
+    }
+  },
+  "routeDaySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RouteDay",
+    "$defs": {
+      "RouteDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "operates": {
+            "type": "boolean",
+            "description": "Si ese día de la semana sale"
+          },
+          "departureTime": {
+            "type": "string",
+            "description": "HH:MM, en la hora de la empresa"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "STOP",
+                    "DESTINATION"
+                  ]
+                },
+                "id": {
+                  "description": "Nulo si es una parada solo por ese día (RN-27)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "addressLine": {
+                  "type": "string"
+                },
+                "lat": {
+                  "type": "number"
+                },
+                "lng": {
+                  "type": "number"
+                },
+                "estimatedTime": {
+                  "type": "string",
+                  "description": "HH:MM, en la hora de la empresa"
+                },
+                "passengers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "firstName": {
+                        "type": "string"
+                      },
+                      "lastName": {
+                        "type": "string"
+                      },
+                      "absent": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "firstName",
+                      "lastName",
+                      "absent"
+                    ]
+                  }
+                },
+                "onBoard": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Cuántos van en el tramo que sale de acá (R-10)"
+                }
+              },
+              "required": [
+                "type",
+                "id",
+                "name",
+                "addressLine",
+                "lat",
+                "lng",
+                "estimatedTime",
+                "passengers",
+                "onBoard"
+              ]
+            }
+          },
+          "occupancy": {
+            "type": "object",
+            "properties": {
+              "peak": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Cuántos van en el tramo más lleno"
+              },
+              "seats": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Lugares del vehículo. Nulo si no tiene"
+              },
+              "overCapacity": {
+                "type": "boolean",
+                "description": "Hay más pasajeros que lugares: se avisa, no se impide (RN-34)"
+              }
+            },
+            "required": [
+              "peak",
+              "seats",
+              "overCapacity"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "operates",
+          "departureTime",
+          "points",
+          "occupancy"
+        ]
+      }
+    }
+  },
+  "routeDetailSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RouteDetail",
+    "$defs": {
+      "RouteDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "1 (lunes) a 7 (domingo)"
+          },
+          "departureTime": {
+            "type": "string",
+            "description": "HH:MM, en la hora de la empresa"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "wizardStep": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Por qué paso va el borrador"
+          },
+          "pairedRouteId": {
+            "description": "La vuelta de una ida y al revés (R-05)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "licensePlate": {
+                    "type": "string"
+                  },
+                  "seats": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "licensePlate",
+                  "seats"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "driver": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "addressLine": {
+                  "type": "string"
+                },
+                "lat": {
+                  "type": "number"
+                },
+                "lng": {
+                  "type": "number"
+                },
+                "entryTime": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "HH:MM, en la hora de la empresa"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "departureTime": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "HH:MM, en la hora de la empresa"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "estimatedTime": {
+                  "type": "string",
+                  "description": "HH:MM, en la hora de la empresa"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "addressLine",
+                "lat",
+                "lng",
+                "entryTime",
+                "departureTime",
+                "estimatedTime"
+              ]
+            }
+          },
+          "passengerCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "addressLine": {
+                  "type": "string"
+                },
+                "lat": {
+                  "type": "number"
+                },
+                "lng": {
+                  "type": "number"
+                },
+                "manual": {
+                  "type": "boolean",
+                  "description": "Fija: creada o movida por la empresa (R-16)"
+                },
+                "estimatedTime": {
+                  "type": "string",
+                  "description": "HH:MM, en la hora de la empresa"
+                },
+                "passengers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "firstName": {
+                        "type": "string"
+                      },
+                      "lastName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "firstName",
+                      "lastName"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "addressLine",
+                "lat",
+                "lng",
+                "manual",
+                "estimatedTime",
+                "passengers"
+              ]
+            },
+            "description": "En orden. En la ida van antes que los destinos; en la vuelta, después"
+          },
+          "withoutStop": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "firstName",
+                "lastName"
+              ]
+            },
+            "description": "Asignados que ningún día de este recorrido van a uno de sus destinos (R-13)"
+          },
+          "occupancy": {
+            "type": "object",
+            "properties": {
+              "peak": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Cuántos van en el tramo más lleno"
+              },
+              "seats": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Lugares del vehículo. Nulo si no tiene"
+              },
+              "overCapacity": {
+                "type": "boolean",
+                "description": "Hay más pasajeros que lugares: se avisa, no se impide (RN-34)"
+              }
+            },
+            "required": [
+              "peak",
+              "seats",
+              "overCapacity"
+            ],
+            "description": "La del día con más pasajeros"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "direction",
+          "weekdays",
+          "departureTime",
+          "status",
+          "wizardStep",
+          "pairedRouteId",
+          "vehicle",
+          "driver",
+          "destinations",
+          "passengerCount",
+          "createdAt",
+          "stops",
+          "withoutStop",
+          "occupancy"
+        ]
+      }
+    }
+  },
+  "routeDirectionSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "OUTBOUND",
+      "RETURN"
+    ]
+  },
+  "routeListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RouteList",
+    "$defs": {
+      "RouteList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "Route": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "1 (lunes) a 7 (domingo)"
+          },
+          "departureTime": {
+            "type": "string",
+            "description": "HH:MM, en la hora de la empresa"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "wizardStep": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Por qué paso va el borrador"
+          },
+          "pairedRouteId": {
+            "description": "La vuelta de una ida y al revés (R-05)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "licensePlate": {
+                    "type": "string"
+                  },
+                  "seats": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "licensePlate",
+                  "seats"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "driver": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "passengerCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "direction",
+          "weekdays",
+          "departureTime",
+          "status",
+          "wizardStep",
+          "pairedRouteId",
+          "vehicle",
+          "driver",
+          "destinations",
+          "passengerCount",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "routeSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Route",
+    "$defs": {
+      "Route": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "1 (lunes) a 7 (domingo)"
+          },
+          "departureTime": {
+            "type": "string",
+            "description": "HH:MM, en la hora de la empresa"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "wizardStep": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Por qué paso va el borrador"
+          },
+          "pairedRouteId": {
+            "description": "La vuelta de una ida y al revés (R-05)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "licensePlate": {
+                    "type": "string"
+                  },
+                  "seats": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "licensePlate",
+                  "seats"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "driver": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "passengerCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "direction",
+          "weekdays",
+          "departureTime",
+          "status",
+          "wizardStep",
+          "pairedRouteId",
+          "vehicle",
+          "driver",
+          "destinations",
+          "passengerCount",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "routeStatusSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "DRAFT",
+      "ACTIVE",
+      "INACTIVE"
+    ]
+  },
   "searchPlacesQuerySchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/SearchPlacesQuery",
@@ -4457,6 +5644,85 @@
       }
     }
   },
+  "setRouteDestinationsRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/SetRouteDestinationsRequest",
+    "$defs": {
+      "SetRouteDestinationsRequest": {
+        "type": "object",
+        "properties": {
+          "destinations": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "destinationId": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{0,18}$",
+                  "description": "Id numérico, como texto"
+                },
+                "entryTime": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "departureTime": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "destinationId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "destinations"
+        ]
+      }
+    }
+  },
+  "setStopOrderRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/SetStopOrderRequest",
+    "$defs": {
+      "SetStopOrderRequest": {
+        "type": "object",
+        "properties": {
+          "stopIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,18}$",
+              "description": "Id numérico, como texto"
+            }
+          }
+        },
+        "required": [
+          "stopIds"
+        ]
+      }
+    }
+  },
   "setWeeklyPlanRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/SetWeeklyPlanRequest",
@@ -4549,6 +5815,41 @@
               "addressLine",
               "lat",
               "lng"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "updateAssignmentRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateAssignmentRequest",
+    "$defs": {
+      "UpdateAssignmentRequest": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         }
@@ -4700,6 +6001,112 @@
           },
           "ridesReturn": {
             "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "updateRouteRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateRouteRequest",
+    "$defs": {
+      "UpdateRouteRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "weekdays": {
+            "description": "1 (lunes) a 7 (domingo)",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            }
+          },
+          "departureTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "vehicleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,18}$",
+                "description": "Id numérico, como texto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "driverId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,18}$",
+                "description": "Id numérico, como texto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wizardStep": {
+            "description": "Por qué paso va el borrador",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          }
+        }
+      }
+    }
+  },
+  "updateStopRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateStopRequest",
+    "$defs": {
+      "UpdateStopRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "location": {
+            "description": "Dirección y punto juntos. La parada queda fija ahí",
+            "type": "object",
+            "properties": {
+              "addressLine": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lng": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "addressLine",
+              "lat",
+              "lng"
+            ]
+          },
+          "estimatedTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
           }
         }
       }

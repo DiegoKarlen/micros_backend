@@ -2,6 +2,7 @@ import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStat
 import type { Repositories } from '../../src/repositories';
 import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../src/repositories/address.repository';
 import type { FamilyRecord } from '../../src/repositories/family.repository';
+import type { RouteChanges, RouteRecord } from '../../src/repositories/route.repository';
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
@@ -76,7 +77,9 @@ interface StoredAddressChange extends AddressLocation {
 /** Un pasajero en un recorrido. */
 interface StoredAssignment {
   id: bigint;
+  routeId: bigint;
   passengerId: bigint;
+  startDate: string | null;
   endDate: string | null;
   deactivatedAt: Date | null;
 }
@@ -136,6 +139,31 @@ interface StoredRoute {
   direction: 'OUTBOUND' | 'RETURN';
   status: 'DRAFT' | 'ACTIVE' | 'INACTIVE';
   driverId: bigint | null;
+  vehicleId: bigint | null;
+  pairedRouteId: bigint | null;
+  wizardStep: number | null;
+  weekdays: number[];
+  departureTime: string;
+  destinations: { destinationId: bigint; entryTime: string | null; departureTime: string | null; minutes: number }[];
+  /** Tuvo viajes o mensajes: no se borra (RN-32). */
+  used: boolean;
+  createdAt: Date;
+}
+
+interface StoredStop {
+  id: bigint;
+  routeId: bigint;
+  name: string;
+  addressLine: string;
+  lat: number;
+  lng: number;
+  manual: boolean;
+  sortOrder: number;
+  minutesFromDeparture: number;
+  active: boolean;
+  /** Se usó en un viaje: en vez de borrarse, se desactiva. */
+  used: boolean;
+  passengers: { passengerId: bigint; addressId: bigint }[];
 }
 
 /** En memoria no hay cliente de transacción: cualquier valor sirve. */
@@ -165,9 +193,18 @@ export function memoryRepositories() {
   const weeklyPlans: { passengerId: bigint; entries: NewWeeklyPlanEntry[] }[] = [];
   const assignments: StoredAssignment[] = [];
   /** Cambios de domicilio por fecha (F-19), AAAA-MM-DD. */
-  const addressesByDate: { addressId: bigint; date: string; canceled: boolean }[] = [];
+  const addressesByDate: {
+    addressId: bigint;
+    date: string;
+    canceled: boolean;
+    passengerId?: bigint;
+    direction?: 'OUTBOUND' | 'RETURN';
+  }[] = [];
+  /** Ausencias (F-11), de `from` a `to` inclusive. */
+  const absences: { passengerId: bigint; direction: 'OUTBOUND' | 'RETURN' | 'BOTH'; from: string; to: string }[] = [];
   const invitations: StoredInvitation[] = [];
   const routes: StoredRoute[] = [];
+  const stops: StoredStop[] = [];
   const vehicles: StoredVehicle[] = [];
   const destinations: StoredDestination[] = [];
   const trips: { companyId: bigint | null; driverId: bigint }[] = [];
@@ -276,6 +313,76 @@ export function memoryRepositories() {
     };
   };
 
+  const scopedRoute = (scope: { companyId: bigint }, routeId: bigint) =>
+    routes.find((route) => route.id === routeId && route.companyId === scope.companyId);
+  const ownRoute = (scope: { companyId: bigint }, routeId: bigint) => {
+    const route = scopedRoute(scope, routeId);
+    if (!route) throw new Error('route not in company');
+    return route;
+  };
+  const ownStop = (scope: { companyId: bigint }, stopId: bigint) => {
+    const stop = stops.find((one) => one.id === stopId && scopedRoute(scope, one.routeId));
+    if (!stop) throw new Error('stop not in company');
+    return stop;
+  };
+  const passengerPerson = (passengerId: bigint) => {
+    const { id: personId, firstName, lastName } = passengers.find((p) => p.id === passengerId)!;
+    return { id: personId, firstName, lastName };
+  };
+  const routeRecord = (route: StoredRoute): RouteRecord => {
+    const vehicle = vehicles.find((one) => one.id === route.vehicleId);
+    return {
+      id: route.id,
+      name: route.name,
+      direction: route.direction,
+      weekdays: route.weekdays,
+      departureTime: route.departureTime,
+      status: route.status,
+      wizardStep: route.wizardStep,
+      pairedRouteId: route.pairedRouteId,
+      vehicle: vehicle ? { id: vehicle.id, licensePlate: vehicle.licensePlate, seats: vehicle.seats } : null,
+      driver: route.driverId === null ? null : person(route.driverId),
+      destinations: route.destinations.map(({ destinationId, entryTime, departureTime, minutes }) => {
+        const { name, addressLine, lat, lng } = destinations.find((one) => one.id === destinationId)!;
+        return {
+          id: destinationId,
+          name,
+          addressLine,
+          lat,
+          lng,
+          entryTime,
+          departureTime,
+          minutesFromDeparture: minutes,
+        };
+      }),
+      stops: stops
+        .filter((stop) => stop.routeId === route.id && stop.active)
+        .sort((a, b) => a.sortOrder - b.sortOrder || byId(a, b))
+        .map((stop) => ({
+          id: stop.id,
+          name: stop.name,
+          addressLine: stop.addressLine,
+          lat: stop.lat,
+          lng: stop.lng,
+          manual: stop.manual,
+          minutesFromDeparture: stop.minutesFromDeparture,
+          passengers: stop.passengers.map((link) => ({
+            ...passengerPerson(link.passengerId),
+            addressId: link.addressId,
+          })),
+        })),
+      assignments: assignments
+        .filter((one) => one.routeId === route.id && one.deactivatedAt === null)
+        .map(({ id: assignmentId, passengerId, startDate, endDate }) => ({
+          id: assignmentId,
+          passenger: passengerPerson(passengerId),
+          startDate,
+          endDate,
+        })),
+      createdAt: route.createdAt,
+    };
+  };
+
   /** Roles activos del usuario en la empresa, sin mirar el estado de la empresa. */
   const rolesIn = (userId: bigint, companyId: bigint): CompanyRole[] => [
     ...new Set<CompanyRole>([
@@ -294,7 +401,7 @@ export function memoryRepositories() {
 
   /**
    * Como una transacción de la base: si `work` tira un error, lo escrito se deshace. Los objetos
-   * que ya existían vuelven a sus valores (sin cambiar de identidad) y los nuevos se sacan.
+   * que ya existían vuelven a sus valores (sin cambiar de identidad), los nuevos se sacan y los borrados vuelven.
    */
   async function transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
     const stores: object[][] = [
@@ -310,19 +417,18 @@ export function memoryRepositories() {
       assignments,
       invitations,
       routes,
+      stops,
       vehicles,
       destinations,
       changeLog,
       periods,
     ];
-    const saved = stores.map((store) => ({ length: store.length, items: store.map((item) => ({ ...item })) }));
+    const saved = stores.map((store) => store.map((item) => ({ item, values: { ...item } })));
     try {
       return await work(memoryTx);
     } catch (error) {
       stores.forEach((store, index) => {
-        const { length, items } = saved[index]!;
-        store.splice(length);
-        store.forEach((item, position) => Object.assign(item, items[position]));
+        store.splice(0, store.length, ...saved[index]!.map(({ item, values }) => Object.assign(item, values)));
       });
       throw error;
     }
@@ -872,13 +978,15 @@ export function memoryRepositories() {
         const passenger = scopedPassenger(scope, passengerId);
         return passenger ? passengerRecord(passenger) : null;
       },
-      async list(scope, { status, destinationId, ids, page, pageSize }) {
+      async list(scope, { status, destinationId, routeId, ids, page, pageSize }) {
         const rows = passengers
           .filter(
             (p) =>
               p.companyId === scope.companyId &&
               (status === undefined || p.status === status) &&
               (destinationId === undefined || p.destinationId === destinationId) &&
+              (routeId === undefined ||
+                assignments.some((a) => a.passengerId === p.id && a.routeId === routeId && !a.deactivatedAt)) &&
               (ids === undefined || ids.includes(p.id)),
           )
           .sort(
@@ -897,11 +1005,6 @@ export function memoryRepositories() {
         );
         if (documentNumber && taken) return 'DOCUMENT_TAKEN';
         return passengerRecord(Object.assign(scopedPassenger(scope, passengerId)!, changes));
-      },
-      async leaveRoutes(_scope, passengerId, now) {
-        const mine = assignments.filter((a) => a.passengerId === passengerId && a.deactivatedAt === null);
-        for (const assignment of mine) assignment.deactivatedAt = now;
-        return mine.length;
       },
     },
 
@@ -940,6 +1043,7 @@ export function memoryRepositories() {
         addressRecord(Object.assign(scopedAddress(scope, addressId)!, changes)),
       isInUse: async (_scope, addressId, today) =>
         weeklyPlans.some((plan) => plan.entries.some((entry) => entry.addressId === addressId)) ||
+        stops.some((stop) => stop.passengers.some((link) => link.addressId === addressId)) ||
         addressesByDate.some((day) => day.addressId === addressId && !day.canceled && day.date >= today),
       async requestChange(_scope, addressId, location, requestedBy, now) {
         addressChanges.push({
@@ -966,6 +1070,159 @@ export function memoryRepositories() {
         if (change) Object.assign(change, result);
         return change !== undefined;
       },
+    },
+
+    routes: {
+      async list(scope, { status, destinationId, driverId, weekday, page, pageSize }) {
+        const rows = routes
+          .filter(
+            (route) =>
+              route.companyId === scope.companyId &&
+              (status === undefined || route.status === status) &&
+              (destinationId === undefined || route.destinations.some((one) => one.destinationId === destinationId)) &&
+              (driverId === undefined || route.driverId === driverId) &&
+              (weekday === undefined || route.weekdays.includes(weekday)),
+          )
+          .sort((a, b) => a.departureTime.localeCompare(b.departureTime) || byId(a, b));
+        return { data: rows.slice((page - 1) * pageSize, page * pageSize).map(routeRecord), total: rows.length };
+      },
+      async findById(scope, routeId) {
+        const route = scopedRoute(scope, routeId);
+        return route ? routeRecord(route) : null;
+      },
+      lock: async () => {},
+      create: async (scope, data, now) =>
+        addRoute(scope.companyId, null, data.name, { ...data, status: 'DRAFT', wizardStep: 1, createdAt: now }).id,
+      async update(scope, routeId, changes: RouteChanges) {
+        Object.assign(ownRoute(scope, routeId), changes);
+      },
+      isUsed: async (scope, routeId) => ownRoute(scope, routeId).used,
+      async delete(scope, routeId) {
+        const route = ownRoute(scope, routeId);
+        for (const other of routes) if (other.pairedRouteId === routeId) other.pairedRouteId = null;
+        removeWhere(stops, (stop) => stop.routeId === routeId);
+        removeWhere(assignments, (one) => one.routeId === routeId);
+        removeWhere(routes, (one) => one === route);
+      },
+      async setDestinations(scope, routeId, list) {
+        ownRoute(scope, routeId).destinations = list.map((one) => ({ ...one, minutes: 0 }));
+      },
+      async assign(scope, routeId, { passengerId, startDate, endDate }) {
+        ownRoute(scope, routeId);
+        const assignment = { id: id(), routeId, passengerId, startDate, endDate, deactivatedAt: null };
+        assignments.push(assignment);
+        return assignment.id;
+      },
+      async setAssignmentDates(_scope, assignmentId, dates) {
+        Object.assign(
+          assignments.find((one) => one.id === assignmentId)!,
+          dates,
+        );
+      },
+      async unassign(scope, passengerId, routeId, now) {
+        const mine = assignments.filter(
+          (one) =>
+            one.passengerId === passengerId &&
+            one.deactivatedAt === null &&
+            (routeId === undefined || one.routeId === routeId) &&
+            scopedRoute(scope, one.routeId),
+        );
+        for (const assignment of mine) assignment.deactivatedAt = now;
+        return mine.map((one) => one.routeId);
+      },
+      idsOfPassengers: async (scope, passengerIds) =>
+        routes
+          .filter(
+            (route) =>
+              route.companyId === scope.companyId &&
+              assignments.some(
+                (one) =>
+                  one.routeId === route.id && one.deactivatedAt === null && passengerIds.includes(one.passengerId),
+              ),
+          )
+          .map((route) => route.id),
+      idsOfDestination: async (scope, destinationId) =>
+        routes
+          .filter(
+            (route) =>
+              route.companyId === scope.companyId &&
+              route.destinations.some((one) => one.destinationId === destinationId),
+          )
+          .map((route) => route.id),
+      async createStop(scope, routeId, data) {
+        ownRoute(scope, routeId);
+        const stop = { id: id(), routeId, ...data, minutesFromDeparture: 0, active: true, used: false, passengers: [] };
+        stops.push(stop);
+        return stop.id;
+      },
+      async updateStop(scope, stopId, changes) {
+        Object.assign(ownStop(scope, stopId), changes);
+      },
+      async removeStop(scope, stopId) {
+        const stop = ownStop(scope, stopId);
+        if (stop.used) stop.active = false;
+        else removeWhere(stops, (one) => one === stop);
+      },
+      async setStopOrder(scope, routeId, stopIds) {
+        ownRoute(scope, routeId);
+        stopIds.forEach((stopId, index) => (ownStop(scope, stopId).sortOrder = index + 1));
+      },
+      async linkPassenger(scope, stopId, link) {
+        const stop = ownStop(scope, stopId);
+        stop.passengers = [...stop.passengers, link];
+      },
+      async unlinkPassenger(scope, stopId, link) {
+        const stop = ownStop(scope, stopId);
+        stop.passengers = stop.passengers.filter(
+          (one) => one.passengerId !== link.passengerId || one.addressId !== link.addressId,
+        );
+      },
+      async setMinutes(scope, routeId, minutes) {
+        const route = ownRoute(scope, routeId);
+        for (const [stopId, value] of minutes.stops) ownStop(scope, stopId).minutesFromDeparture = value;
+        route.destinations = route.destinations.map((one) => ({
+          ...one,
+          minutes: minutes.destinations.get(one.destinationId)!,
+        }));
+      },
+      travelers: async (scope, passengerIds) =>
+        passengers
+          .filter((p) => p.companyId === scope.companyId && passengerIds.includes(p.id) && p.status === 'READY')
+          .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName) || byId(a, b))
+          .map((p) => ({
+            ...passengerPerson(p.id),
+            ridesOutbound: p.ridesOutbound,
+            ridesReturn: p.ridesReturn,
+            destinationId: p.destinationId,
+            addresses: addresses
+              .filter((a) => a.familyId === p.familyId && a.active && a.status === 'ACCEPTED')
+              .map((a) => ({ id: a.id, shortName: a.shortName, ...pointOf(a) })),
+            plan: weeklyPlans.find((plan) => plan.passengerId === p.id)?.entries ?? [],
+          })),
+      exceptionsOn: async (_scope, passengerIds, direction, date) => ({
+        addresses: new Map(
+          addressesByDate
+            .filter(
+              (one) =>
+                !one.canceled &&
+                one.date === date &&
+                one.direction === direction &&
+                passengerIds.includes(one.passengerId!),
+            )
+            .map((one) => [one.passengerId!, one.addressId]),
+        ),
+        absent: new Set(
+          absences
+            .filter(
+              (one) =>
+                passengerIds.includes(one.passengerId) &&
+                (one.direction === 'BOTH' || one.direction === direction) &&
+                one.from <= date &&
+                one.to >= date,
+            )
+            .map((one) => one.passengerId),
+        ),
+      }),
     },
 
     weeklyPlans: {
@@ -1079,6 +1336,34 @@ export function memoryRepositories() {
     return passenger;
   }
 
+  /** Un recorrido de la empresa, de lunes a viernes a las 7:00, sin destinos ni pasajeros. */
+  function addRoute(
+    companyId: bigint,
+    driverId: bigint | null,
+    name = 'Ida escuela',
+    data: Partial<Omit<StoredRoute, 'id' | 'companyId' | 'driverId' | 'name'>> = {},
+  ) {
+    const route: StoredRoute = {
+      id: id(),
+      companyId,
+      name,
+      direction: 'OUTBOUND',
+      status: 'ACTIVE',
+      driverId,
+      vehicleId: null,
+      pairedRouteId: null,
+      wizardStep: null,
+      weekdays: [1, 2, 3, 4, 5],
+      departureTime: '07:00',
+      destinations: [],
+      used: false,
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+      ...data,
+    };
+    routes.push(route);
+    return route;
+  }
+
   /** Crea una empresa con datos de ejemplo. */
   function createCompany(data: Partial<CompanyRecord> = {}): CompanyRecord {
     const company: CompanyRecord = {
@@ -1111,6 +1396,8 @@ export function memoryRepositories() {
     companies,
     members,
     routes,
+    stops,
+    absences,
     vehicles,
     destinations,
     changeLog,
@@ -1177,9 +1464,38 @@ export function memoryRepositories() {
       addresses.push(address);
       return address;
     },
-    /** Suma al pasajero a un recorrido, sin fin o hasta `endDate` inclusive (R-04). */
-    assign(passengerId: bigint, endDate: string | null = null) {
-      const assignment: StoredAssignment = { id: id(), passengerId, endDate, deactivatedAt: null };
+    /** Una parada vacía al final del recorrido. */
+    addStop(routeId: bigint, place: { lat: number; lng: number }) {
+      const { lat, lng } = place;
+      const stop: StoredStop = {
+        id: id(),
+        routeId,
+        name: 'Parada',
+        addressLine: 'Calle 1',
+        lat,
+        lng,
+        manual: true,
+        sortOrder: 99,
+        minutesFromDeparture: 0,
+        active: true,
+        used: false,
+        passengers: [],
+      };
+      stops.push(stop);
+      return stop;
+    },
+    /** Suma al pasajero a un recorrido (por defecto uno nuevo, sin destinos), sin fin o hasta `endDate` inclusive (R-04). */
+    assign(passengerId: bigint, endDate: string | null = null, chosen?: bigint) {
+      const { companyId } = passengers.find((p) => p.id === passengerId)!;
+      const routeId = chosen ?? addRoute(companyId, null).id;
+      const assignment: StoredAssignment = {
+        id: id(),
+        routeId,
+        passengerId,
+        startDate: null,
+        endDate,
+        deactivatedAt: null,
+      };
       assignments.push(assignment);
       return assignment;
     },
@@ -1239,11 +1555,7 @@ export function memoryRepositories() {
       }
       return stored;
     },
-    addRoute(companyId: bigint, driverId: bigint | null, name = 'Ida escuela') {
-      const route: StoredRoute = { id: id(), companyId, name, direction: 'OUTBOUND', status: 'ACTIVE', driverId };
-      routes.push(route);
-      return route;
-    },
+    addRoute,
     addVehicle(companyId: bigint, regularDriverId: bigint | null, data: Partial<StoredVehicle> = {}) {
       const vehicleId = id();
       const vehicle: StoredVehicle = {

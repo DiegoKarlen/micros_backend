@@ -58,6 +58,23 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...BASE, PLACES_USER_AGENT: '' })).toThrow('PLACES_USER_AGENT');
   });
 
+  it('[R-06] calculates the times of a route with Google or OSRM, if they are configured', () => {
+    expect(loadConfig(BASE)).toMatchObject({ ROUTES_PROVIDER: 'auto' });
+    expect(loadConfig(BASE).OSRM_URL).toBeUndefined();
+    const url = 'http://localhost:5000';
+    expect(loadConfig({ ...BASE, ROUTES_PROVIDER: 'osrm', OSRM_URL: url })).toMatchObject({ OSRM_URL: url });
+    expect(loadConfig({ ...BASE, ROUTES_PROVIDER: 'google', GOOGLE_MAPS_API_KEY: 'k' }).ROUTES_PROVIDER).toBe('google');
+    expect(loadConfig({ ...BASE, ROUTES_PROVIDER: 'none' }).ROUTES_PROVIDER).toBe('none');
+    expect(() => loadConfig({ ...BASE, ROUTES_PROVIDER: 'osrm' })).toThrow(
+      'OSRM_URL: required with ROUTES_PROVIDER=osrm',
+    );
+    expect(() => loadConfig({ ...BASE, ROUTES_PROVIDER: 'google' })).toThrow(
+      'GOOGLE_MAPS_API_KEY: required with ROUTES_PROVIDER=google',
+    );
+    expect(() => loadConfig({ ...BASE, ROUTES_PROVIDER: 'mapbox' })).toThrow('ROUTES_PROVIDER');
+    expect(() => loadConfig({ ...BASE, OSRM_URL: 'no-url' })).toThrow('OSRM_URL');
+  });
+
   it('is silent in tests unless a log level is given', () => {
     expect(loadConfig({ ...BASE, NODE_ENV: 'test' }).LOG_LEVEL).toBe('silent');
     expect(loadConfig({ ...BASE, NODE_ENV: 'test', LOG_LEVEL: 'debug' }).LOG_LEVEL).toBe('debug');

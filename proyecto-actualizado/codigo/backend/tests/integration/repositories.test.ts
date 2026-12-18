@@ -1237,13 +1237,17 @@ describe('passenger repository (E-04, E-12, E-16, RN-08, RN-20)', () => {
       await client.routeAssignment.create({ data: { routeId: route.id, passengerId, createdBy: user.id } });
       await client.stopPassenger.create({ data: { stopId: stop.id, passengerId, addressId: address.id } });
     }
-    const { passengers, families, addresses } = repositories;
+    const { routes, families, addresses } = repositories;
     expect(await addresses.isInUse(sur.scope, address.id, '2026-12-16')).toBe(true);
-    expect(await passengers.leaveRoutes({ companyId: sur.id + 1n }, tomas.id, now)).toBe(0);
-    expect(await passengers.leaveRoutes(sur.scope, tomas.id, now)).toBe(1);
-    expect(await passengers.leaveRoutes(sur.scope, tomas.id, now)).toBe(0);
+    expect(await routes.unassign({ companyId: sur.id + 1n }, tomas.id, undefined, now)).toEqual([]);
+    expect(await routes.unassign(sur.scope, tomas.id, undefined, now)).toEqual([route.id]);
+    expect(await routes.unassign(sur.scope, tomas.id, undefined, now)).toEqual([]);
     const assignments = await client.routeAssignment.findMany({ where: { routeId: route.id }, orderBy: { id: 'asc' } });
     expect(assignments.map((one) => one.deactivatedAt)).toEqual([now, null]);
+    const link = { passengerId: tomas.id, addressId: address.id };
+    await routes.unlinkPassenger({ companyId: sur.id + 1n }, stop.id, link);
+    expect(await client.stopPassenger.count({ where: { stopId: stop.id } })).toBe(2);
+    await routes.unlinkPassenger(sur.scope, stop.id, link);
     const stops = await client.stopPassenger.findMany({ where: { stopId: stop.id } });
     expect(stops.map((one) => one.passengerId)).toEqual([ana.id]);
 

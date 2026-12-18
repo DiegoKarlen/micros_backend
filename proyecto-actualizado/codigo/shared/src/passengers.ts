@@ -26,11 +26,12 @@ export const documentNumberSchema = z
   .transform((value) => value.replace(/[\s.-]/g, ''))
   .pipe(z.string().regex(/^[A-Z0-9]{4,30}$/, 'Revisá el documento: letras y números, de 4 a 30.'));
 
-/** GET /passengers: por estado y destino, paginado (E-12, F-03). */
+/** GET /passengers: por estado, destino y recorrido, paginado (E-12, F-03). */
 export const listPassengersQuerySchema = z
   .object({
     status: passengerStatusSchema.optional(),
     destinationId: idSchema.optional(),
+    routeId: idSchema.optional().describe('Los asignados a ese recorrido'),
     page: pageSchema,
     pageSize: pageSizeSchema,
   })
@@ -155,6 +156,21 @@ export const passengerDetailSchema = passengerSchema
     addresses: z.array(addressSchema).optional().describe('No vienen para un autorizado'),
     familyMembers: z.array(familyMemberSchema).optional().describe('No vienen para un autorizado'),
     invitations: z.array(invitationSchema).optional().describe('Solo para la empresa'),
+    routes: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          direction: z.enum(['OUTBOUND', 'RETURN']),
+          startDate: z.iso.date().nullable(),
+          endDate: z.iso.date().nullable(),
+          stops: z
+            .array(z.object({ id: z.string(), name: z.string(), position: z.number().int() }))
+            .describe('Su lugar: position 2 es «lo levantan 2º»'),
+        }),
+      )
+      .optional()
+      .describe('Solo para la empresa (E-15)'),
   })
   .meta({ id: 'PassengerDetail' });
 

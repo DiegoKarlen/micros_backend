@@ -23,5 +23,6 @@ export const asTx = (client: Prisma.TransactionClient): Tx => client as unknown 
 export const dbOf = (prisma: PrismaClient, tx?: Tx): Db => (tx ? (tx as unknown as Prisma.TransactionClient) : prisma);
 
 export function createTransactions(prisma: PrismaClient): Transactions {
-  return { run: (work) => prisma.$transaction((client) => work(asTx(client))) };
+  // ReadCommitted: después de esperar un bloqueo se lee lo que dejó la otra transacción, no una foto vieja.
+  return { run: (work) => prisma.$transaction((client) => work(asTx(client)), { isolationLevel: 'ReadCommitted' }) };
 }

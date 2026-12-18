@@ -7,6 +7,7 @@ import { createJobs } from './jobs';
 import { createLogger } from './lib/logger';
 import { createMailer } from './lib/mailer';
 import { createPlaceFinder } from './lib/places';
+import { createRouteDistances } from './lib/route-distances';
 import { createScheduler } from './lib/scheduler';
 import { createShutdown } from './lib/shutdown';
 import { createRepositories } from './repositories';
@@ -21,8 +22,15 @@ const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
 const prisma = createPrismaClient(config.DATABASE_URL);
 const mailer = createMailer(config, logger, { logBody: config.NODE_ENV === 'development' });
-const places = createPlaceFinder(config, { fetch: (url, init) => fetch(url, init), logger });
-const services = createServices(createRepositories(prisma), { config, mailer, places, logger, clock: systemClock });
+const maps = { fetch: (url: string, init: RequestInit) => fetch(url, init), logger };
+const services = createServices(createRepositories(prisma), {
+  config,
+  mailer,
+  places: createPlaceFinder(config, maps),
+  distances: createRouteDistances(config, maps),
+  logger,
+  clock: systemClock,
+});
 
 const server = createApp({ config, logger, services }).listen(config.PORT, () => {
   logger.info({ port: config.PORT, env: config.NODE_ENV }, 'MICROS API listening');

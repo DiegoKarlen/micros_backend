@@ -618,14 +618,15 @@ model Route {
 
 /// Destinos del recorrido, en orden (R-12).
 model RouteDestination {
-  id            BigInt      @id @default(autoincrement())
-  routeId       BigInt      @map("route_id")
-  destinationId BigInt      @map("destination_id")
-  sortOrder     Int         @map("sort_order") @db.SmallInt
-  entryTime     DateTime?   @map("entry_time") @db.Time(0)
-  departureTime DateTime?   @map("departure_time") @db.Time(0)
-  route         Route       @relation("route_destination_route_id", fields: [routeId], references: [id], onDelete: Restrict)
-  destination   Destination @relation("route_destination_destination_id", fields: [destinationId], references: [id], onDelete: Restrict)
+  id                   BigInt      @id @default(autoincrement())
+  routeId              BigInt      @map("route_id")
+  destinationId        BigInt      @map("destination_id")
+  sortOrder            Int         @map("sort_order") @db.SmallInt
+  entryTime            DateTime?   @map("entry_time") @db.Time(0)
+  departureTime        DateTime?   @map("departure_time") @db.Time(0)
+  minutesFromDeparture Int         @default(0) @map("minutes_from_departure") @db.SmallInt
+  route                Route       @relation("route_destination_route_id", fields: [routeId], references: [id], onDelete: Restrict)
+  destination          Destination @relation("route_destination_destination_id", fields: [destinationId], references: [id], onDelete: Restrict)
 
   @@unique([routeId, destinationId])
   @@map("route_destination")

@@ -2,11 +2,12 @@ import type { SetWeeklyPlanRequest, WeeklyPlan } from '@micros/shared';
 import { AppError, messages } from '../lib/errors';
 import type { AddressRepository } from '../repositories/address.repository';
 import type { DestinationRepository } from '../repositories/destination.repository';
-import type { Transactions } from '../repositories/transaction';
+import type { RouteRepository } from '../repositories/route.repository';
 import type { NewWeeklyPlanEntry, WeeklyPlanEntry, WeeklyPlanRepository } from '../repositories/weekly-plan.repository';
 import type { ChangeLogService } from './change-log.service';
 import { passengerInactive, type FamilyAccess } from './family-access';
 import { companyScopeOf, type Access } from './permission.service';
+import type { RouteStops } from './route-stops';
 
 export const weeklyPlanMessages = {
   address: 'Elegí un domicilio de la familia que la empresa ya haya aceptado.',
@@ -43,10 +44,11 @@ export function createWeeklyPlanService(deps: {
   addresses: AddressRepository;
   destinations: DestinationRepository;
   familyAccess: FamilyAccess;
-  transactions: Transactions;
+  routes: RouteRepository;
+  routeStops: RouteStops;
   changeLog: ChangeLogService;
 }): WeeklyPlanService {
-  const { weeklyPlans, addresses, destinations, familyAccess, transactions, changeLog } = deps;
+  const { weeklyPlans, addresses, destinations, familyAccess, routes, routeStops, changeLog } = deps;
 
   return {
     async get(access, passengerId) {
@@ -58,7 +60,7 @@ export function createWeeklyPlanService(deps: {
       const scope = companyScopeOf(access);
       const passenger = await familyAccess.guarded(access, passengerId);
       if (passenger.status === 'INACTIVE') throw passengerInactive();
-      const saved = await transactions.run(async (tx) => {
+      const saved = await routeStops.keepingTimes(scope, async (tx) => {
         const familyAddresses = await addresses.listByFamily(scope, passenger.familyId, tx);
         const usable = new Set(familyAddresses.filter((one) => one.status === 'ACCEPTED').map((one) => one.id));
         const fields: Record<string, string> = {};
@@ -94,7 +96,9 @@ export function createWeeklyPlanService(deps: {
           },
           tx,
         );
-        return after;
+        // Sus paradas salen del plan: se acomodan al nuevo (R-02, R-15).
+        const moved = await routeStops.arrange(scope, await routes.idsOfPassengers(scope, [passengerId], tx), tx);
+        return { result: after, moved };
       });
       return toDto(saved);
     },

@@ -42,6 +42,8 @@ export interface PassengerRepository {
     filter: {
       status?: PassengerStatus | undefined;
       destinationId?: bigint | undefined;
+      /** Los asignados a ese recorrido. */
+      routeId?: bigint | undefined;
       ids?: bigint[] | undefined;
       page: number;
       pageSize: number;
@@ -59,8 +61,6 @@ export interface PassengerRepository {
     changes: PassengerChanges,
     tx?: Tx,
   ): Promise<PassengerRecord | 'DOCUMENT_TAKEN'>;
-  /** Lo saca de sus recorridos y de sus paradas (E-16). Devuelve de cuántos recorridos salió. */
-  leaveRoutes(scope: CompanyScope, id: bigint, now: Date, tx?: Tx): Promise<number>;
 }
 
 const select = {
@@ -80,10 +80,11 @@ const select = {
 
 export function createPassengerRepository(prisma: PrismaClient): PassengerRepository {
   return {
-    async list(scope, { status, destinationId, ids, page, pageSize }) {
+    async list(scope, { status, destinationId, routeId, ids, page, pageSize }) {
       const where = companyWhere(scope, {
         ...(status && { status }),
         ...(destinationId !== undefined && { destinationId }),
+        ...(routeId !== undefined && { routeAssignments: { some: { routeId, deactivatedAt: null } } }),
         ...(ids && { id: { in: ids } }),
       });
       const [data, total] = await Promise.all([
@@ -119,17 +120,6 @@ export function createPassengerRepository(prisma: PrismaClient): PassengerReposi
         if ((error as { code?: string }).code === 'P2002') return 'DOCUMENT_TAKEN';
         throw error;
       }
-    },
-
-    async leaveRoutes(scope, id, now, tx) {
-      const db = dbOf(prisma, tx);
-      const passenger = companyWhere(scope, { id });
-      const { count } = await db.routeAssignment.updateMany({
-        where: { passenger, deactivatedAt: null },
-        data: { deactivatedAt: now },
-      });
-      await db.stopPassenger.deleteMany({ where: { passenger } });
-      return count;
     },
   };
 }

@@ -84,7 +84,7 @@ export function spacedOut(
   };
 }
 
-async function json(response: Response, provider: string): Promise<unknown> {
+export async function readJson(response: Response, provider: string): Promise<unknown> {
   if (!response.ok) throw new Error(`${provider} responded ${response.status}`);
   return response.json();
 }
@@ -113,7 +113,7 @@ export function googlePlaces(deps: { apiKey: string; fetch: Fetch }): PlaceFinde
         }),
         signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
       });
-      const body = (await json(response, 'google')) as {
+      const body = (await readJson(response, 'google')) as {
         places?: {
           displayName?: { text?: string };
           formattedAddress?: string;
@@ -151,7 +151,7 @@ export function nominatimPlaces(deps: {
           headers: { 'User-Agent': deps.userAgent },
           signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
         });
-        const rows = (await json(response, 'nominatim')) as {
+        const rows = (await readJson(response, 'nominatim')) as {
           name?: string;
           display_name: string;
           lat: string;
@@ -181,7 +181,7 @@ export function photonPlaces(deps: { url: string; userAgent: string; fetch: Fetc
         headers: { 'User-Agent': deps.userAgent },
         signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
       });
-      const body = (await json(response, 'photon')) as {
+      const body = (await readJson(response, 'photon')) as {
         features: {
           geometry: { coordinates: [number, number] };
           properties: { name?: string; street?: string; housenumber?: string; city?: string; countrycode?: string };

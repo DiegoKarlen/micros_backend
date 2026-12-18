@@ -19,12 +19,14 @@ import type { FamilyMemberRecord, FamilyMemberRepository } from '../repositories
 import type { FamilyRepository } from '../repositories/family.repository';
 import type { InvitationRepository } from '../repositories/invitation.repository';
 import type { PassengerChanges, PassengerRecord, PassengerRepository } from '../repositories/passenger.repository';
+import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions, Tx } from '../repositories/transaction';
 import { toAddressDto } from './address.service';
 import type { ChangeLogService } from './change-log.service';
 import { isAdmin, passengerInactive, type FamilyAccess } from './family-access';
 import { toInvitationDto, type InvitationService } from './invitation.service';
 import { companyScopeOf, type Access } from './permission.service';
+import type { RouteStops } from './route-stops';
 
 export const passengerMessages = {
   documentTaken:
@@ -103,13 +105,25 @@ export function createPassengerService(deps: {
   addresses: AddressRepository;
   destinations: DestinationRepository;
   invitations: InvitationRepository;
+  routes: RouteRepository;
+  routeStops: RouteStops;
   invitationService: InvitationService;
   familyAccess: FamilyAccess;
   transactions: Transactions;
   changeLog: ChangeLogService;
   clock: Clock;
 }): PassengerService {
-  const { passengers, familyMembers, families, addresses, destinations, invitations, familyAccess } = deps;
+  const {
+    passengers,
+    familyMembers,
+    families,
+    addresses,
+    destinations,
+    invitations,
+    familyAccess,
+    routes,
+    routeStops,
+  } = deps;
   const { invitationService, transactions, changeLog, clock } = deps;
 
   /** El destino tiene que ser uno activo de la empresa (R-14, RN-08). */
@@ -119,7 +133,10 @@ export function createPassengerService(deps: {
     return destination.id;
   }
 
-  /** Aplica un cambio y lo deja en el registro, en la misma transacción (RN-71). */
+  /**
+   * Aplica un cambio, acomoda las paradas de sus recorridos (R-02) y lo deja en el registro, en la
+   * misma transacción (RN-71).
+   */
   async function change(
     access: Access,
     id: bigint,
@@ -127,17 +144,20 @@ export function createPassengerService(deps: {
   ): Promise<PassengerRecord> {
     const scope = companyScopeOf(access);
     await familyAccess.guarded(access, id);
-    return transactions.run(async (tx) => {
+    return routeStops.keepingTimes(scope, async (tx) => {
       // Recién se comprobó que existe, y un pasajero nunca se borra.
       const before = (await passengers.findById(scope, id, tx))!;
       const changes = await build(before, tx);
-      if (Object.keys(changes).length === 0) return before;
+      if (Object.keys(changes).length === 0) return { result: before, moved: [] };
       const after = await passengers.update(scope, id, changes, tx);
       if (after === 'DOCUMENT_TAKEN') {
         throw new AppError(409, 'DOCUMENT_TAKEN', passengerMessages.documentTaken, {
           documentNumber: passengerMessages.documentTaken,
         });
       }
+      // La baja lo saca de todos sus recorridos (E-16).
+      const left = changes.status === 'INACTIVE' ? await routes.unassign(scope, id, undefined, clock(), tx) : [];
+      const moved = await routeStops.arrange(scope, [...left, ...(await routes.idsOfPassengers(scope, [id], tx))], tx);
       await changeLog.record(
         {
           companyId: scope.companyId,
@@ -151,7 +171,7 @@ export function createPassengerService(deps: {
         },
         tx,
       );
-      return after;
+      return { result: after, moved };
     });
   }
 
@@ -196,14 +216,38 @@ export function createPassengerService(deps: {
     return family.id;
   }
 
+  /** Sus recorridos, con su lugar («lo levantan 2º») y sus fechas (E-15, R-08). */
+  async function routesOf(scope: CompanyScope, id: bigint) {
+    const found = await Promise.all(
+      (await routes.idsOfPassengers(scope, [id])).map((one) => routes.findById(scope, one)),
+    );
+    return found.map((route) => {
+      const { assignments, stops, name, direction } = route!;
+      const { startDate, endDate } = assignments.find((one) => one.passenger.id === id)!;
+      return {
+        id: route!.id.toString(),
+        name,
+        direction,
+        startDate,
+        endDate,
+        stops: stops.flatMap((stop, index) =>
+          stop.passengers.some((one) => one.id === id)
+            ? [{ id: stop.id.toString(), name: stop.name, position: index + 1 }]
+            : [],
+        ),
+      };
+    });
+  }
+
   return {
-    async list(access, { status, destinationId, page, pageSize }) {
+    async list(access, { status, destinationId, routeId, page, pageSize }) {
       const scope = companyScopeOf(access);
       const admin = isAdmin(access);
       const links = await familyMembers.activeLinks(scope, access.userId);
       const { data, total } = await passengers.list(scope, {
         status,
         destinationId: destinationId === undefined ? undefined : BigInt(destinationId),
+        routeId: routeId === undefined ? undefined : BigInt(routeId),
         ids: admin ? undefined : links.map((link) => link.passengerId),
         page,
         pageSize,
@@ -227,7 +271,11 @@ export function createPassengerService(deps: {
       if (as === 'GUARDIAN') return detail;
       const now = clock();
       const sent = await invitations.list(scope, { passengerId: id, page: 1, pageSize: DETAIL_INVITATIONS }, now);
-      return { ...detail, invitations: sent.data.map((invitation) => toInvitationDto(invitation, now)) };
+      return {
+        ...detail,
+        invitations: sent.data.map((invitation) => toInvitationDto(invitation, now)),
+        routes: await routesOf(scope, id),
+      };
     },
 
     async create(access, input) {
@@ -281,12 +329,9 @@ export function createPassengerService(deps: {
     },
 
     async deactivate(access, id) {
-      await change(access, id, async (before, tx) => {
-        if (before.status === 'INACTIVE') return {};
-        const now = clock();
-        await passengers.leaveRoutes(companyScopeOf(access), id, now, tx);
-        return { status: 'INACTIVE', deactivatedAt: now };
-      });
+      await change(access, id, async (before) =>
+        before.status === 'INACTIVE' ? {} : { status: 'INACTIVE', deactivatedAt: clock() },
+      );
     },
 
     async activate(access, id) {

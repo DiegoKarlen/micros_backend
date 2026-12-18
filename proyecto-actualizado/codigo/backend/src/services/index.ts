@@ -3,6 +3,7 @@ import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
 import type { Mailer } from '../lib/mailer';
 import type { PlaceFinder } from '../lib/places';
+import type { RouteDistances } from '../lib/route-distances';
 import { createAccessTokens } from '../lib/tokens';
 import type { Repositories } from '../repositories';
 import { createAddressService, type AddressService } from './address.service';
@@ -23,6 +24,12 @@ import { createDestinationService, type DestinationService } from './destination
 import { createMembershipService, type MembershipService } from './membership.service';
 import { createPlaceService, type PlaceService } from './place.service';
 import { createRetentionService, type RetentionService } from './retention.service';
+import { createDayPlanService, type DayPlanService } from './day-plan.service';
+import { createRouteAssignmentService, type RouteAssignmentService } from './route-assignment.service';
+import { createRouteEditor } from './route-editor';
+import { createRouteService, type RouteService } from './route.service';
+import { createRouteStops } from './route-stops';
+import { createStopService, type StopService } from './stop.service';
 import { createVehicleService, type VehicleService } from './vehicle.service';
 import { createSessionService, type SessionService } from './session.service';
 
@@ -47,6 +54,10 @@ export interface Services {
   weeklyPlans: WeeklyPlanService;
   families: FamilyService;
   addresses: AddressService;
+  routes: RouteService;
+  stops: StopService;
+  routeAssignments: RouteAssignmentService;
+  dayPlans: DayPlanService;
 }
 
 export interface ServiceDeps {
@@ -54,6 +65,8 @@ export interface ServiceDeps {
   mailer: Mailer;
   /** Dónde se buscan los lugares del mapa (R-14). */
   places: PlaceFinder;
+  /** Cuánto hay entre las paradas, por las calles (R-06). */
+  distances: RouteDistances;
   logger: Logger;
   clock: Clock;
 }
@@ -118,8 +131,15 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     userService,
     clock: deps.clock,
   });
-  // Lo que comparten los services de pasajeros, familias y domicilios.
-  const shared = { ...repositories, familyAccess: createFamilyAccess(repositories), changeLog, clock: deps.clock };
+  // Lo que comparten los services de pasajeros, familias, domicilios y recorridos.
+  const shared = {
+    ...repositories,
+    familyAccess: createFamilyAccess(repositories),
+    routeStops: createRouteStops({ ...repositories, distances: deps.distances, clock: deps.clock }),
+    changeLog,
+    clock: deps.clock,
+  };
+  const routeEditor = createRouteEditor(shared);
   const members = createMemberService({ members: repositories.members, changeLog, clock: deps.clock });
   return {
     health: createHealthService(repositories.health),
@@ -151,16 +171,15 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
       changeLog,
       clock: deps.clock,
     }),
-    destinations: createDestinationService({
-      destinations: repositories.destinations,
-      transactions: repositories.transactions,
-      changeLog,
-      clock: deps.clock,
-    }),
+    destinations: createDestinationService(shared),
     places: createPlaceService({ companies: repositories.companies, places: deps.places }),
     passengers: createPassengerService({ ...shared, invitationService: invitations }),
     weeklyPlans: createWeeklyPlanService(shared),
     families: createFamilyService(shared),
     addresses: createAddressService(shared),
+    routes: createRouteService({ ...shared, routeEditor }),
+    stops: createStopService({ ...shared, routeEditor }),
+    routeAssignments: createRouteAssignmentService({ ...shared, routeEditor }),
+    dayPlans: createDayPlanService({ ...shared, routeEditor, distances: deps.distances }),
   };
 }

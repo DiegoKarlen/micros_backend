@@ -117,8 +117,17 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Alta (E-04, E-06):** con `guardian` crea la familia y su invitación (`InvitationService.issue`, en la misma transacción; el mail sale cuando terminó). Con `familyId` es un hermano: los responsables de la familia quedan vinculados sin otra invitación; si nadie aceptó todavía, se invita al contacto de la última invitación abierta.
 - **Documento (RN-20):** se normaliza en `documentNumberSchema`. El repetido en la empresa lo rechaza el índice único y el repository devuelve `'DOCUMENT_TAKEN'` (409).
 - **Estado (E-12):** pasa a `READY` al confirmar los datos (`FamilyService.confirmDetails`), con documento y un domicilio aceptado. Ahí se guarda `activated_at`, que es lo que cuenta para la franja (RN-10).
-- **Baja y reactivación (E-16, E-19):** la baja cierra sus recorridos y borra sus lugares en las paradas; el vínculo con la familia queda, pero no lo ve. Al volver queda `READY` si ya lo estaba y la familia tiene un domicilio aceptado; si no, `WAITING_FOR_FAMILY`, sin contar para la franja.
+- **Baja y reactivación (E-16, E-19):** la baja cierra sus recorridos y lo saca de sus paradas (`route-stops`); el vínculo con la familia queda, pero no lo ve. Al volver queda `READY` si ya lo estaba y la familia tiene un domicilio aceptado; si no, `WAITING_FOR_FAMILY`, sin contar para la franja.
 - **Domicilios (E-14, RN-23):** si la familia tiene un pasajero en un recorrido vigente, lo que ella agrega o mueve crea un `address_change` pendiente. Un domicilio nuevo queda `PENDING`; uno que ya estaba sigue con su ubicación hasta que la empresa acepta. Un pedido nuevo cierra el anterior, así la empresa nunca acepta algo distinto de lo que vio. Lo que carga la empresa se aplica directo.
+
+## Recorridos (R-01 a R-17)
+
+- **Cuatro services (doc 8, módulo 11):** `RouteService` (asistente, datos, estado), `StopService` (orden y paradas a mano), `RouteAssignmentService` (pasajeros y fechas) y `DayPlanService` (cómo queda un día). Comparten `route-editor.ts`: `find` (el conductor solo ve los suyos), `detail` y `edit`, que bloquea el recorrido, aplica el cambio, acomoda las paradas, deja una fila en el registro y devuelve el recorrido completo.
+- **Las paradas salen de los domicilios (R-02, RN-31):** `route-stops.ts`. Todo service que cambie algo de lo que dependen (recorrido, plan semanal, pasajero, domicilio, destino) trabaja dentro de `routeStops.keepingTimes(scope, work)` y, en la transacción, llama a `routeStops.arrange(scope, routeIds, tx)`. `arrange` se puede repetir: si ya están bien, no toca nada. Una parada `manual` queda donde la empresa la puso.
+- **Las cuentas** (quién viaja cada día, dónde va una parada, cuántos hay en cada tramo) son puras y están en `lib/route-plan.ts`.
+- **Ida y vuelta (R-05):** dos recorridos enlazados por `paired_route_id`. Mientras los dos son borrador, `edit` copia en la vuelta lo que cambia en la ida y la deja en orden inverso. Al revés, no. Las paradas a mano son de un solo sentido.
+- **Horas por las calles (R-06):** `lib/route-distances.ts` define `RouteDistances`, con Google Routes u OSRM según `ROUTES_PROVIDER` (`auto`: Google si hay `GOOGLE_MAPS_API_KEY`; si no, OSRM si hay `OSRM_URL`). Si falla, o no hay ninguno, se estima en línea recta a 20 km/h. Se le pregunta después de la transacción, para no tener la base bloqueada; si el camino cambió mientras tanto, esas horas se descartan. Los tests usan `MemoryRouteDistances` (`testServices().distances`).
+- **Transacciones:** van en `READ COMMITTED`, para que quien esperó un bloqueo lea lo que dejó el otro.
 
 ## Cómo crear un endpoint nuevo
 

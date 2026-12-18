@@ -14,9 +14,11 @@ import type {
   DestinationRecord,
   DestinationRepository,
 } from '../repositories/destination.repository';
+import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions, Tx } from '../repositories/transaction';
 import type { ChangeLogService } from './change-log.service';
 import { companyScopeOf, type Access } from './permission.service';
+import type { RouteStops } from './route-stops';
 
 /** DestinationService (doc 8, módulo 8): escuelas y clubes de la empresa, elegidos en el mapa (R-14, RN-33). */
 export interface DestinationService {
@@ -43,11 +45,13 @@ const logged = ({ name, addressLine, lat, lng, active }: DestinationRecord) => (
 
 export function createDestinationService(deps: {
   destinations: DestinationRepository;
+  routes: RouteRepository;
+  routeStops: RouteStops;
   transactions: Transactions;
   changeLog: ChangeLogService;
   clock: Clock;
 }): DestinationService {
-  const { destinations, transactions, changeLog, clock } = deps;
+  const { destinations, routes, routeStops, transactions, changeLog, clock } = deps;
 
   async function find(scope: CompanyScope, id: bigint, tx?: Tx): Promise<DestinationRecord> {
     // Uno de otra empresa no existe para esta (RN-08).
@@ -59,10 +63,10 @@ export function createDestinationService(deps: {
   async function change(access: Access, id: bigint, build: (before: DestinationRecord) => DestinationChanges) {
     const scope = companyScopeOf(access);
     await find(scope, id);
-    const destination = await transactions.run(async (tx) => {
+    const destination = await routeStops.keepingTimes(scope, async (tx) => {
       const before = await find(scope, id, tx);
       const changes = build(before);
-      if (Object.keys(changes).length === 0) return before;
+      if (Object.keys(changes).length === 0) return { result: before, moved: [] };
       const after = await destinations.update(scope, id, changes, tx);
       await changeLog.record(
         {
@@ -76,7 +80,9 @@ export function createDestinationService(deps: {
         },
         tx,
       );
-      return after;
+      // Si cambió de lugar, cambian las horas de los recorridos que van ahí (R-06).
+      const moved = changes.lat === undefined ? [] : await routes.idsOfDestination(scope, id, tx);
+      return { result: after, moved };
     });
     return toDestinationDto(destination);
   }
