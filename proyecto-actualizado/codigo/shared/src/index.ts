@@ -9,3 +9,5 @@ export * from './invitations';
 export * from './vehicles';
 export * from './destinations';
 export * from './places';
+export * from './passengers';
+export * from './families';

@@ -2,15 +2,18 @@ import { Router, type RequestHandler } from 'express';
 import type { Services } from '../services';
 import type { RouteDoc } from '../lib/openapi';
 import { accountDocs, createAccountRouter } from './account.routes';
+import { addressDocs, createAddressRouter } from './address.routes';
 import { adminDocs, createAdminRouter } from './admin.routes';
 import { authDocs, createAuthRouter } from './auth.routes';
 import { changeLogDocs, createChangeLogRouter } from './change-log.routes';
 import { companyDocs, createCompanyRouter } from './company.routes';
 import { createDocsRouter } from './docs.routes';
+import { createFamilyRouter, familyDocs } from './family.routes';
 import { createHealthRouter, healthDocs } from './health.routes';
 import { createInvitationRouter, invitationDocs } from './invitation.routes';
 import { createDestinationRouter, destinationDocs } from './destination.routes';
 import { createMemberRouter, memberDocs } from './member.routes';
+import { createPassengerRouter, passengerDocs } from './passenger.routes';
 import { createPlaceRouter, placeDocs } from './place.routes';
 import { createVehicleRouter, vehicleDocs } from './vehicle.routes';
 
@@ -23,6 +26,9 @@ export const routeDocs: RouteDoc[] = [
   ...invitationDocs,
   ...vehicleDocs,
   ...destinationDocs,
+  ...passengerDocs,
+  ...familyDocs,
+  ...addressDocs,
   ...placeDocs,
   ...changeLogDocs,
   ...adminDocs,
@@ -39,6 +45,9 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   router.use('/invitations', createInvitationRouter(services, options.strictLimiter));
   router.use('/vehicles', createVehicleRouter(services));
   router.use('/destinations', createDestinationRouter(services));
+  router.use('/passengers', createPassengerRouter(services));
+  router.use('/families', createFamilyRouter(services));
+  router.use('/addresses', createAddressRouter(services));
   router.use('/places', createPlaceRouter(services));
   router.use('/change-log', createChangeLogRouter(services));
   router.use('/admin', createAdminRouter(services));

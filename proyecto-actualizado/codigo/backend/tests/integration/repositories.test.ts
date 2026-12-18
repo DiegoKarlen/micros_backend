@@ -67,7 +67,7 @@ async function company(status: 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'INACTIVE' = '
     });
   const member = (userId: bigint, role: 'ADMIN' | 'DRIVER', status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE') =>
     client.companyMember.create({ data: { companyId: row.id, userId, role, status } });
-  return { ...row, scope: { companyId: row.id }, passenger, member };
+  return { ...row, scope: { companyId: row.id }, destination, family, passenger, member };
 }
 
 describe('member repository (E-02, RN-07, RN-08, RN-09)', () => {
@@ -474,7 +474,7 @@ describe('invitation, passenger and family repositories (A-01, E-08, F-14, RN-02
 
   it('[RN-08] finds a passenger only in the active company', async () => {
     const { sur, other, child } = await invitationWorld();
-    expect(await repositories.passengers.findById(sur.scope, child.id)).toEqual({
+    expect(await repositories.passengers.findById(sur.scope, child.id)).toMatchObject({
       id: child.id,
       firstName: 'Tomás',
       lastName: 'Pérez',
@@ -1158,5 +1158,315 @@ describe('membership repository (P-14, D-42, RN-10, RN-11)', () => {
         status: 'IN_PROGRESS',
       },
     ]);
+  });
+});
+
+describe('passenger repository (E-04, E-12, E-16, RN-08, RN-20)', () => {
+  const data = { firstName: 'Tomás', lastName: 'Pérez', ridesOutbound: true, ridesReturn: false };
+
+  it('[E-04] [E-12] [RN-08] creates, finds and lists only in the active company', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { passengers } = repositories;
+    const base = { ...data, familyId: sur.family.id, destinationId: sur.destination.id };
+    const tomas = await passengers.create(sur.scope, base, now);
+    expect(tomas).toEqual({
+      id: tomas.id,
+      familyId: sur.family.id,
+      ...data,
+      documentNumber: null,
+      status: 'WAITING_FOR_FAMILY',
+      destination: { id: sur.destination.id, name: 'Colegio' },
+      activatedAt: null,
+      deactivatedAt: null,
+      createdAt: now,
+    });
+    expect(await passengers.findById(sur.scope, tomas.id)).toEqual(tomas);
+    expect(await passengers.findById(other.scope, tomas.id)).toBeNull();
+
+    const ana = await passengers.create(sur.scope, { ...base, firstName: 'Ana' }, now);
+    const zoe = await sur.passenger({ firstName: 'Zoe', status: 'INACTIVE' });
+    await other.passenger();
+    const list = async (filter: object) => {
+      const result = await passengers.list(sur.scope, { page: 1, pageSize: 50, ...filter });
+      return [result.total, result.data.map((one) => one.id)];
+    };
+    expect(await list({})).toEqual([3, [ana.id, tomas.id, zoe.id]]);
+    expect(await list({ status: 'INACTIVE' })).toEqual([1, [zoe.id]]);
+    expect(await list({ destinationId: other.destination.id })).toEqual([0, []]);
+    expect(await list({ ids: [tomas.id] })).toEqual([1, [tomas.id]]);
+    expect(await list({ ids: [] })).toEqual([0, []]);
+    expect(await list({ page: 2, pageSize: 2 })).toEqual([3, [zoe.id]]);
+    const siblings = await passengers.listByFamily(sur.scope, sur.family.id);
+    expect(siblings.map((one) => one.id)).toEqual([tomas.id, ana.id, zoe.id]);
+    expect(await passengers.listByFamily(other.scope, sur.family.id)).toEqual([]);
+  });
+
+  it('[RN-20] the document is unique in each company', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { passengers } = repositories;
+    const [tomas, ana, foreign] = [await sur.passenger(), await sur.passenger(), await other.passenger()];
+    const changes = { documentNumber: '51234567' };
+    expect(await passengers.update(sur.scope, tomas.id, changes)).toMatchObject({ id: tomas.id, ...changes });
+    expect(await passengers.update(sur.scope, ana.id, changes)).toBe('DOCUMENT_TAKEN');
+    expect(await passengers.update(other.scope, foreign.id, changes)).toMatchObject(changes);
+    // Cualquier otro error sale tal cual, por ejemplo cambiar uno de otra empresa.
+    await expect(passengers.update(sur.scope, foreign.id, { firstName: 'X' })).rejects.toMatchObject({ code: 'P2025' });
+  });
+
+  it('[E-16] leaves its routes and stops, and nobody else does', async () => {
+    const sur = await company();
+    const user = await person();
+    const [tomas, ana] = [await sur.passenger(), await sur.passenger()];
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: 'Ida',
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const place = { addressLine: 'Calle 1', lat: '-34.9', lng: '-56.1' };
+    const address = await client.address.create({
+      data: { familyId: sur.family.id, shortName: 'Casa', createdBy: user.id, ...place },
+    });
+    const stop = await client.stop.create({
+      data: { routeId: route.id, sortOrder: 1, name: 'Casa', minutesFromDeparture: 5, ...place },
+    });
+    for (const passengerId of [tomas.id, ana.id]) {
+      await client.routeAssignment.create({ data: { routeId: route.id, passengerId, createdBy: user.id } });
+      await client.stopPassenger.create({ data: { stopId: stop.id, passengerId, addressId: address.id } });
+    }
+    const { passengers, families, addresses } = repositories;
+    expect(await addresses.isInUse(sur.scope, address.id, '2026-12-16')).toBe(true);
+    expect(await passengers.leaveRoutes({ companyId: sur.id + 1n }, tomas.id, now)).toBe(0);
+    expect(await passengers.leaveRoutes(sur.scope, tomas.id, now)).toBe(1);
+    expect(await passengers.leaveRoutes(sur.scope, tomas.id, now)).toBe(0);
+    const assignments = await client.routeAssignment.findMany({ where: { routeId: route.id }, orderBy: { id: 'asc' } });
+    expect(assignments.map((one) => one.deactivatedAt)).toEqual([now, null]);
+    const stops = await client.stopPassenger.findMany({ where: { stopId: stop.id } });
+    expect(stops.map((one) => one.passengerId)).toEqual([ana.id]);
+
+    // Ana sigue: la familia tiene alguien en un recorrido (RN-23), hasta el último día de la asignación.
+    expect(await families.isAssigned(sur.scope, sur.family.id, '2026-12-16')).toBe(true);
+    expect(await families.isAssigned({ companyId: sur.id + 1n }, sur.family.id, '2026-12-16')).toBe(false);
+    const where = { id: assignments[1]!.id };
+    await client.routeAssignment.update({ where, data: { endDate: new Date('2026-12-16') } });
+    expect(await families.isAssigned(sur.scope, sur.family.id, '2026-12-16')).toBe(true);
+    expect(await families.isAssigned(sur.scope, sur.family.id, '2026-12-17')).toBe(false);
+  });
+});
+
+describe('family and family member repositories (E-06, F-14, RN-26)', () => {
+  it('[RN-08] a family is found only in its company', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { families } = repositories;
+    const family = await families.create(sur.scope, 'Familia Sosa', now);
+    expect(family).toEqual({ id: family.id, name: 'Familia Sosa' });
+    expect(await families.findById(sur.scope, family.id)).toEqual(family);
+    expect(await families.findById(other.scope, family.id)).toBeNull();
+  });
+
+  it('[F-14] [E-07] lists and removes the active members of a passenger', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { familyMembers } = repositories;
+    const [granny, mother, gone] = [await person(), await person(), await person()];
+    const [tomas, inactive] = [await sur.passenger(), await sur.passenger({ status: 'INACTIVE' })];
+    const link = (userId: bigint, passengerId: bigint, type: 'GUARDIAN' | 'AUTHORIZED') =>
+      familyMembers.activate(sur.scope, { userId, passengerId, type, invitedBy: mother.id }, now);
+    const grannyId = await link(granny.id, tomas.id, 'AUTHORIZED');
+    const motherId = await link(mother.id, tomas.id, 'GUARDIAN');
+    const inactiveId = await link(mother.id, inactive.id, 'GUARDIAN');
+    await familyMembers.deactivate(sur.scope, await link(gone.id, tomas.id, 'GUARDIAN'), now);
+
+    const record = (user: { id: bigint; firstName: string; lastName: string; phone: string }) => ({
+      userId: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      phone: user.phone,
+    });
+    // Primero los responsables, aunque la abuela se sumó antes.
+    expect(await familyMembers.listActive(sur.scope, [tomas.id])).toEqual([
+      { id: motherId, passengerId: tomas.id, type: 'GUARDIAN', ...record(mother) },
+      { id: grannyId, passengerId: tomas.id, type: 'AUTHORIZED', ...record(granny) },
+    ]);
+    const both = await familyMembers.listActive(sur.scope, [tomas.id, inactive.id]);
+    expect(both.map((one) => one.id)).toEqual([motherId, inactiveId, grannyId]);
+    expect(await familyMembers.listActive(other.scope, [tomas.id])).toEqual([]);
+
+    // El dado de baja no lo ve (E-16).
+    expect(await familyMembers.activeLinks(sur.scope, mother.id)).toEqual([
+      { passengerId: tomas.id, type: 'GUARDIAN' },
+    ]);
+    expect(await familyMembers.activeLinks(other.scope, mother.id)).toEqual([]);
+    expect(await familyMembers.activeLinks(sur.scope, gone.id)).toEqual([]);
+    await expect(familyMembers.deactivate(other.scope, grannyId, now)).rejects.toMatchObject({ code: 'P2025' });
+    await familyMembers.deactivate(sur.scope, grannyId, now);
+    expect(await familyMembers.activeLinks(sur.scope, granny.id)).toEqual([]);
+  });
+
+  it('[E-06] [E-15] finds the last open guardian invitation of a family, and those of a passenger', async () => {
+    const [sur, other] = [await company(), await company()];
+    const inviter = await person();
+    const { invitations, families } = repositories;
+    const [tomas, ana] = [await sur.passenger(), await sur.passenger({ firstName: 'Ana' })];
+    const invite = (passengerId: bigint, name: string, role: 'GUARDIAN' | 'AUTHORIZED' = 'GUARDIAN') =>
+      invitations.create(
+        sur.scope,
+        {
+          role,
+          passengerId,
+          name,
+          mobilePhone: '099',
+          email: null,
+          tokenHash: `family-${++sequence}`.padEnd(64, '0'),
+          invitedBy: inviter.id,
+          // Ya vencida: el contacto sirve igual.
+          expiresAt: new Date('2026-12-01T00:00:00Z'),
+        },
+        now,
+      );
+    const first = await invite(tomas.id, 'Mamá');
+    const second = await invite(ana.id, 'Papá');
+    await invite(ana.id, 'Abuela', 'AUTHORIZED');
+    const open = async (scope = sur.scope, familyId = sur.family.id) =>
+      (await invitations.findOpenForFamily(scope, familyId))?.name ?? null;
+    expect(await open()).toBe('Papá');
+    expect(await open(other.scope)).toBeNull();
+    expect(await open(sur.scope, (await families.create(sur.scope, 'Otra', now)).id)).toBeNull();
+    await invitations.cancel(sur.scope, second.id, now);
+    expect(await open()).toBe('Mamá');
+    await client.invitation.update({ where: { id: first.id }, data: { usedAt: now, usedBy: inviter.id } });
+    expect(await open()).toBeNull();
+
+    const sent = await invitations.list(sur.scope, { passengerId: ana.id, page: 1, pageSize: 50 }, now);
+    expect(sent.data.map((one) => one.name)).toEqual(['Abuela', 'Papá']);
+  });
+});
+
+describe('address repository (E-05, E-14, RN-23)', () => {
+  const place = { addressLine: 'Rivera 2100', lat: -34.900123, lng: -56.160456 };
+  const moved = { addressLine: 'Comercio 1200', lat: -34.8923, lng: -56.1402 };
+
+  it('[E-05] [RN-08] creates, changes and lists the active addresses of a family of the company', async () => {
+    const [sur, other] = [await company(), await company()];
+    const user = await person();
+    const { addresses } = repositories;
+    const data = { shortName: 'Casa', ...place, status: 'ACCEPTED' as const, createdBy: user.id };
+    const home = await addresses.create(sur.scope, sur.family.id, data, now);
+    expect(home).toEqual({
+      id: home.id,
+      familyId: sur.family.id,
+      shortName: 'Casa',
+      ...place,
+      status: 'ACCEPTED',
+      pendingChange: null,
+      createdAt: now,
+    });
+    expect((await client.address.findUniqueOrThrow({ where: { id: home.id } })).createdBy).toBe(user.id);
+    await expect(addresses.create(other.scope, sur.family.id, data, now)).rejects.toMatchObject({ code: 'P2025' });
+    const granny = await addresses.create(sur.scope, sur.family.id, { ...data, shortName: 'Abuela' }, now);
+
+    expect(await addresses.findById(sur.scope, home.id)).toEqual(home);
+    expect(await addresses.findById(other.scope, home.id)).toBeNull();
+    expect(await addresses.update(sur.scope, home.id, moved)).toEqual({ ...home, ...moved });
+    await expect(addresses.update(other.scope, home.id, moved)).rejects.toMatchObject({ code: 'P2025' });
+    const ids = async (scope = sur.scope) => (await addresses.listByFamily(scope, sur.family.id)).map((one) => one.id);
+    expect(await ids()).toEqual([home.id, granny.id]);
+    expect(await ids(other.scope)).toEqual([]);
+    await addresses.update(sur.scope, home.id, { active: false });
+    expect(await ids()).toEqual([granny.id]);
+    expect(await addresses.findById(sur.scope, home.id)).toBeNull();
+  });
+
+  it('[E-14] [RN-23] a pending change has no resolver until the company resolves it, once', async () => {
+    const [sur, other] = [await company(), await company()];
+    const user = await person();
+    const { addresses } = repositories;
+    const data = { shortName: 'Casa', ...place, status: 'ACCEPTED' as const, createdBy: user.id };
+    const home = await addresses.create(sur.scope, sur.family.id, data, now);
+    const granny = await addresses.create(sur.scope, sur.family.id, { ...data, status: 'PENDING' }, now);
+    await addresses.requestChange(sur.scope, home.id, moved, user.id, now);
+    await addresses.requestChange(sur.scope, granny.id, place, user.id, now);
+    await expect(addresses.requestChange(other.scope, home.id, moved, user.id, now)).rejects.toMatchObject({
+      code: 'P2025',
+    });
+
+    const rows = await client.addressChange.findMany({ where: { addressId: home.id } });
+    expect(rows).toMatchObject([{ status: 'PENDING', resolvedBy: null, resolvedAt: null }]);
+    const id = rows[0]!.id;
+    const pendingHome = { ...home, pendingChange: { id, ...moved } };
+    expect(await addresses.findById(sur.scope, home.id)).toEqual(pendingHome);
+    const change = {
+      id,
+      requested: moved,
+      requestedBy: { id: user.id, firstName: user.firstName, lastName: user.lastName },
+      family: { id: sur.family.id, name: sur.family.name },
+      address: pendingHome,
+      createdAt: now,
+    };
+    expect(await addresses.findPendingChange(sur.scope, id)).toEqual(change);
+    expect(await addresses.findPendingChange(other.scope, id)).toBeNull();
+    expect(await addresses.listPendingChanges(sur.scope, { page: 1, pageSize: 1 })).toEqual({
+      data: [change],
+      total: 2,
+    });
+    const second = await addresses.listPendingChanges(sur.scope, { page: 2, pageSize: 1 });
+    expect(second.data.map((one) => one.address.id)).toEqual([granny.id]);
+    expect(await addresses.listPendingChanges(other.scope, { page: 1, pageSize: 50 })).toEqual({ data: [], total: 0 });
+
+    const result = { status: 'ACCEPTED' as const, resolvedBy: user.id, resolvedAt: now };
+    expect(await addresses.resolveChange(other.scope, id, result)).toBe(false);
+    expect(await addresses.resolveChange(sur.scope, id, result)).toBe(true);
+    expect(await addresses.resolveChange(sur.scope, id, { ...result, status: 'REJECTED' })).toBe(false);
+    expect(await client.addressChange.findUniqueOrThrow({ where: { id } })).toMatchObject(result);
+    expect(await addresses.findById(sur.scope, home.id)).toEqual(home);
+  });
+
+  it('[E-05] [R-09] knows if a weekly plan or a change by date uses it, and replaces the plan whole', async () => {
+    const [sur, other] = [await company(), await company()];
+    const user = await person();
+    const { addresses, weeklyPlans } = repositories;
+    const data = { shortName: 'Casa', ...place, status: 'ACCEPTED' as const, createdBy: user.id };
+    const [home, granny] = [
+      await addresses.create(sur.scope, sur.family.id, data, now),
+      await addresses.create(sur.scope, sur.family.id, { ...data, shortName: 'Abuela' }, now),
+    ];
+    const tomas = await sur.passenger();
+    const day = (weekday: number, direction: 'OUTBOUND' | 'RETURN', addressId: bigint) => ({
+      weekday,
+      direction,
+      addressId,
+      destinationId: sur.destination.id,
+    });
+    const plan = [day(2, 'OUTBOUND', home.id), day(1, 'RETURN', home.id), day(1, 'OUTBOUND', home.id)];
+    await weeklyPlans.replace(sur.scope, tomas.id, plan);
+    const destination = { id: sur.destination.id, name: 'Colegio' };
+    const address = { id: home.id, shortName: 'Casa' };
+    expect(await weeklyPlans.list(sur.scope, tomas.id)).toEqual([
+      { weekday: 1, direction: 'OUTBOUND', address, destination },
+      { weekday: 1, direction: 'RETURN', address, destination },
+      { weekday: 2, direction: 'OUTBOUND', address, destination },
+    ]);
+    expect(await weeklyPlans.list(other.scope, tomas.id)).toEqual([]);
+    await expect(weeklyPlans.replace(other.scope, tomas.id, plan)).rejects.toMatchObject({ code: 'P2025' });
+
+    const inUse = (id: bigint, today = '2026-12-16') => addresses.isInUse(sur.scope, id, today);
+    expect([await inUse(home.id), await inUse(granny.id)]).toEqual([true, false]);
+    await weeklyPlans.replace(sur.scope, tomas.id, [day(3, 'RETURN', granny.id)]);
+    expect([await inUse(home.id), await inUse(granny.id)]).toEqual([false, true]);
+
+    const byDate = await client.addressByDate.create({
+      data: {
+        passengerId: tomas.id,
+        date: new Date('2026-12-16'),
+        direction: 'RETURN',
+        addressId: home.id,
+        createdBy: user.id,
+      },
+    });
+    expect([await inUse(home.id), await inUse(home.id, '2026-12-17')]).toEqual([true, false]);
+    await client.addressByDate.update({ where: { id: byDate.id }, data: { canceledAt: now } });
+    expect(await inUse(home.id)).toBe(false);
   });
 });

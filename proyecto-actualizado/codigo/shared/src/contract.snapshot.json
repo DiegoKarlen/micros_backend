@@ -45,6 +45,446 @@
       "false"
     ]
   },
+  "addressChangeListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AddressChangeList",
+    "$defs": {
+      "AddressChangeList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AddressChange"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "AddressChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "addressId": {
+            "type": "string"
+          },
+          "family": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "addressLine": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "addressLine",
+                  "lat",
+                  "lng"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cómo está hoy. Nulo si es un domicilio nuevo"
+          },
+          "requested": {
+            "type": "object",
+            "properties": {
+              "addressLine": {
+                "type": "string"
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lng": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "addressLine",
+              "lat",
+              "lng"
+            ]
+          },
+          "requestedBy": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "addressId",
+          "family",
+          "shortName",
+          "current",
+          "requested",
+          "requestedBy",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "addressChangeSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AddressChange",
+    "$defs": {
+      "AddressChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "addressId": {
+            "type": "string"
+          },
+          "family": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "addressLine": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "addressLine",
+                  "lat",
+                  "lng"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cómo está hoy. Nulo si es un domicilio nuevo"
+          },
+          "requested": {
+            "type": "object",
+            "properties": {
+              "addressLine": {
+                "type": "string"
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lng": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "addressLine",
+              "lat",
+              "lng"
+            ]
+          },
+          "requestedBy": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "addressId",
+          "family",
+          "shortName",
+          "current",
+          "requested",
+          "requestedBy",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "addressListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AddressList",
+    "$defs": {
+      "AddressList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Address"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "Address": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "familyId": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "addressLine": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REJECTED"
+            ],
+            "description": "PENDING: nuevo, espera que la empresa lo acepte (RN-23)"
+          },
+          "pendingChange": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "addressLine": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "addressLine",
+                  "lat",
+                  "lng",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La ubicación que espera que la empresa la acepte; mientras tanto vale la de arriba (E-14)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "shortName",
+          "addressLine",
+          "lat",
+          "lng",
+          "status",
+          "pendingChange",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "addressSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Address",
+    "$defs": {
+      "Address": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "familyId": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "addressLine": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REJECTED"
+            ],
+            "description": "PENDING: nuevo, espera que la empresa lo acepte (RN-23)"
+          },
+          "pendingChange": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "addressLine": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "addressLine",
+                  "lat",
+                  "lng",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La ubicación que espera que la empresa la acepte; mientras tanto vale la de arriba (E-14)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "shortName",
+          "addressLine",
+          "lat",
+          "lng",
+          "status",
+          "pendingChange",
+          "createdAt"
+        ]
+      }
+    }
+  },
   "authTokensSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AuthTokens",
@@ -686,6 +1126,43 @@
     "type": "string",
     "pattern": "^[A-Z]{2}$"
   },
+  "createAddressRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAddressRequest",
+    "$defs": {
+      "CreateAddressRequest": {
+        "type": "object",
+        "properties": {
+          "shortName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "addressLine": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "shortName",
+          "addressLine",
+          "lat",
+          "lng"
+        ]
+      }
+    }
+  },
   "createDestinationRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/CreateDestinationRequest",
@@ -762,6 +1239,338 @@
           "role",
           "name",
           "mobilePhone"
+        ]
+      }
+    }
+  },
+  "createPassengerRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreatePassengerRequest",
+    "$defs": {
+      "CreatePassengerRequest": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "destinationId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Un destino activo de la empresa (R-14)"
+          },
+          "ridesOutbound": {
+            "default": true,
+            "type": "boolean"
+          },
+          "ridesReturn": {
+            "default": true,
+            "type": "boolean"
+          },
+          "guardian": {
+            "description": "El responsable de una familia nueva: se crea su invitación (E-06)",
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "mobilePhone": {
+                "type": "string",
+                "pattern": "^\\+?[\\d\\s()-]{6,30}$"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 190
+              }
+            },
+            "required": [
+              "name",
+              "mobilePhone"
+            ]
+          },
+          "familyId": {
+            "description": "La familia de un hermano (E-06)",
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$"
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "destinationId"
+        ]
+      }
+    }
+  },
+  "createPassengerResponseSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreatePassengerResponse",
+    "$defs": {
+      "CreatePassengerResponse": {
+        "type": "object",
+        "properties": {
+          "passenger": {
+            "$ref": "#/$defs/Passenger"
+          },
+          "invitation": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/InvitationLinkResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nulo si los responsables de la familia ya quedaron vinculados (E-06)"
+          }
+        },
+        "required": [
+          "passenger",
+          "invitation"
+        ]
+      },
+      "Passenger": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "familyId": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING_FOR_FAMILY",
+              "READY",
+              "INACTIVE"
+            ]
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "El destino por defecto"
+          },
+          "ridesOutbound": {
+            "type": "boolean"
+          },
+          "ridesReturn": {
+            "type": "boolean"
+          },
+          "documentNumber": {
+            "description": "Nulo hasta que se carga (RN-20). No viene para un autorizado (RN-25)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deactivatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuándo se dio de baja (E-16)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "firstName",
+          "lastName",
+          "status",
+          "destination",
+          "ridesOutbound",
+          "ridesReturn",
+          "deactivatedAt",
+          "createdAt"
+        ]
+      },
+      "InvitationLinkResponse": {
+        "type": "object",
+        "properties": {
+          "invitation": {
+            "$ref": "#/$defs/Invitation"
+          },
+          "link": {
+            "type": "string",
+            "format": "uri"
+          },
+          "whatsappText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitation",
+          "link",
+          "whatsappText"
+        ]
+      },
+      "Invitation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "DRIVER",
+              "GUARDIAN",
+              "AUTHORIZED"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "mobilePhone": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passenger": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El pasajero, en las invitaciones de familia"
+          },
+          "invitedBy": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "EXPIRED",
+              "CANCELED"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "usedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canceledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "name",
+          "mobilePhone",
+          "email",
+          "passenger",
+          "invitedBy",
+          "status",
+          "expiresAt",
+          "usedAt",
+          "canceledAt",
+          "createdAt"
         ]
       }
     }
@@ -925,6 +1734,10 @@
       }
     }
   },
+  "documentNumberSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string"
+  },
   "emailSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
@@ -968,6 +1781,333 @@
         },
         "required": [
           "error"
+        ]
+      }
+    }
+  },
+  "familyMemberListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/FamilyMemberList",
+    "$defs": {
+      "FamilyMemberList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FamilyMember"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "FamilyMember": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GUARDIAN",
+              "AUTHORIZED"
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "type",
+          "firstName",
+          "lastName",
+          "phone"
+        ]
+      }
+    }
+  },
+  "familyMemberSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/FamilyMember",
+    "$defs": {
+      "FamilyMember": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GUARDIAN",
+              "AUTHORIZED"
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "type",
+          "firstName",
+          "lastName",
+          "phone"
+        ]
+      }
+    }
+  },
+  "familySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Family",
+    "$defs": {
+      "Family": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "passengers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "familyId": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "WAITING_FOR_FAMILY",
+                    "READY",
+                    "INACTIVE"
+                  ]
+                },
+                "destination": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "description": "El destino por defecto"
+                },
+                "ridesOutbound": {
+                  "type": "boolean"
+                },
+                "ridesReturn": {
+                  "type": "boolean"
+                },
+                "documentNumber": {
+                  "description": "Nulo hasta que se carga (RN-20). No viene para un autorizado (RN-25)",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "deactivatedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Cuándo se dio de baja (E-16)"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "familyMembers": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/FamilyMember"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "familyId",
+                "firstName",
+                "lastName",
+                "status",
+                "destination",
+                "ridesOutbound",
+                "ridesReturn",
+                "deactivatedAt",
+                "createdAt",
+                "familyMembers"
+              ]
+            }
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Address"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "passengers",
+          "addresses"
+        ]
+      },
+      "FamilyMember": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GUARDIAN",
+              "AUTHORIZED"
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "type",
+          "firstName",
+          "lastName",
+          "phone"
+        ]
+      },
+      "Address": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "familyId": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "addressLine": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REJECTED"
+            ],
+            "description": "PENDING: nuevo, espera que la empresa lo acepte (RN-23)"
+          },
+          "pendingChange": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "addressLine": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "addressLine",
+                  "lat",
+                  "lng",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La ubicación que espera que la empresa la acepte; mientras tanto vale la de arriba (E-14)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "shortName",
+          "addressLine",
+          "lat",
+          "lng",
+          "status",
+          "pendingChange",
+          "createdAt"
         ]
       }
     }
@@ -1615,6 +2755,29 @@
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string"
   },
+  "listAddressChangesQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/ListAddressChangesQuery",
+    "$defs": {
+      "ListAddressChangesQuery": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pageSize": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    }
+  },
   "listChangeLogQuerySchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/ListChangeLogQuery",
@@ -1748,6 +2911,42 @@
               "ACTIVE",
               "INACTIVE"
             ]
+          },
+          "page": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pageSize": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    }
+  },
+  "listPassengersQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/ListPassengersQuery",
+    "$defs": {
+      "ListPassengersQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING_FOR_FAMILY",
+              "READY",
+              "INACTIVE"
+            ]
+          },
+          "destinationId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
           },
           "page": {
             "default": 1,
@@ -2296,6 +3495,568 @@
     "minimum": 1,
     "maximum": 100
   },
+  "passengerDetailSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PassengerDetail",
+    "$defs": {
+      "PassengerDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "familyId": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING_FOR_FAMILY",
+              "READY",
+              "INACTIVE"
+            ]
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "El destino por defecto"
+          },
+          "ridesOutbound": {
+            "type": "boolean"
+          },
+          "ridesReturn": {
+            "type": "boolean"
+          },
+          "documentNumber": {
+            "description": "Nulo hasta que se carga (RN-20). No viene para un autorizado (RN-25)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deactivatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuándo se dio de baja (E-16)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "addresses": {
+            "description": "No vienen para un autorizado",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Address"
+            }
+          },
+          "familyMembers": {
+            "description": "No vienen para un autorizado",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FamilyMember"
+            }
+          },
+          "invitations": {
+            "description": "Solo para la empresa",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Invitation"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "firstName",
+          "lastName",
+          "status",
+          "destination",
+          "ridesOutbound",
+          "ridesReturn",
+          "deactivatedAt",
+          "createdAt"
+        ]
+      },
+      "Address": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "familyId": {
+            "type": "string"
+          },
+          "shortName": {
+            "type": "string"
+          },
+          "addressLine": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REJECTED"
+            ],
+            "description": "PENDING: nuevo, espera que la empresa lo acepte (RN-23)"
+          },
+          "pendingChange": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "addressLine": {
+                    "type": "string"
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "addressLine",
+                  "lat",
+                  "lng",
+                  "id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La ubicación que espera que la empresa la acepte; mientras tanto vale la de arriba (E-14)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "shortName",
+          "addressLine",
+          "lat",
+          "lng",
+          "status",
+          "pendingChange",
+          "createdAt"
+        ]
+      },
+      "FamilyMember": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GUARDIAN",
+              "AUTHORIZED"
+            ]
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "type",
+          "firstName",
+          "lastName",
+          "phone"
+        ]
+      },
+      "Invitation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "DRIVER",
+              "GUARDIAN",
+              "AUTHORIZED"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "mobilePhone": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passenger": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El pasajero, en las invitaciones de familia"
+          },
+          "invitedBy": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "EXPIRED",
+              "CANCELED"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "usedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canceledAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "name",
+          "mobilePhone",
+          "email",
+          "passenger",
+          "invitedBy",
+          "status",
+          "expiresAt",
+          "usedAt",
+          "canceledAt",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "passengerListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PassengerList",
+    "$defs": {
+      "PassengerList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Passenger"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "Passenger": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "familyId": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING_FOR_FAMILY",
+              "READY",
+              "INACTIVE"
+            ]
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "El destino por defecto"
+          },
+          "ridesOutbound": {
+            "type": "boolean"
+          },
+          "ridesReturn": {
+            "type": "boolean"
+          },
+          "documentNumber": {
+            "description": "Nulo hasta que se carga (RN-20). No viene para un autorizado (RN-25)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deactivatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuándo se dio de baja (E-16)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "firstName",
+          "lastName",
+          "status",
+          "destination",
+          "ridesOutbound",
+          "ridesReturn",
+          "deactivatedAt",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "passengerSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Passenger",
+    "$defs": {
+      "Passenger": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "familyId": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING_FOR_FAMILY",
+              "READY",
+              "INACTIVE"
+            ]
+          },
+          "destination": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "description": "El destino por defecto"
+          },
+          "ridesOutbound": {
+            "type": "boolean"
+          },
+          "ridesReturn": {
+            "type": "boolean"
+          },
+          "documentNumber": {
+            "description": "Nulo hasta que se carga (RN-20). No viene para un autorizado (RN-25)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deactivatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuándo se dio de baja (E-16)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "familyId",
+          "firstName",
+          "lastName",
+          "status",
+          "destination",
+          "ridesOutbound",
+          "ridesReturn",
+          "deactivatedAt",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "passengerStatusSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "WAITING_FOR_FAMILY",
+      "READY",
+      "INACTIVE"
+    ]
+  },
   "passwordSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
@@ -2679,10 +4440,120 @@
       }
     }
   },
+  "setDocumentRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/SetDocumentRequest",
+    "$defs": {
+      "SetDocumentRequest": {
+        "type": "object",
+        "properties": {
+          "documentNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentNumber"
+        ]
+      }
+    }
+  },
+  "setWeeklyPlanRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/SetWeeklyPlanRequest",
+    "$defs": {
+      "SetWeeklyPlanRequest": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7,
+                  "description": "1 (lunes) a 7 (domingo)"
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "OUTBOUND",
+                    "RETURN"
+                  ]
+                },
+                "addressId": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{0,18}$",
+                  "description": "Id numérico, como texto"
+                },
+                "destinationId": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{0,18}$",
+                  "description": "Id numérico, como texto"
+                }
+              },
+              "required": [
+                "weekday",
+                "direction",
+                "addressId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "entries"
+        ]
+      }
+    }
+  },
   "timeZoneSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
     "maxLength": 50
+  },
+  "updateAddressRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateAddressRequest",
+    "$defs": {
+      "UpdateAddressRequest": {
+        "type": "object",
+        "properties": {
+          "shortName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "location": {
+            "description": "Dirección y punto juntos",
+            "type": "object",
+            "properties": {
+              "addressLine": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lng": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "addressLine",
+              "lat",
+              "lng"
+            ]
+          }
+        }
+      }
+    }
   },
   "updateCompanyRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2797,6 +4668,38 @@
           "phone": {
             "type": "string",
             "pattern": "^\\+?[\\d\\s()-]{6,30}$"
+          }
+        }
+      }
+    }
+  },
+  "updatePassengerRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdatePassengerRequest",
+    "$defs": {
+      "UpdatePassengerRequest": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "destinationId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Un destino activo de la empresa (R-14)"
+          },
+          "ridesOutbound": {
+            "type": "boolean"
+          },
+          "ridesReturn": {
+            "type": "boolean"
           }
         }
       }
@@ -2981,6 +4884,76 @@
           "regularDriver",
           "active",
           "createdAt"
+        ]
+      }
+    }
+  },
+  "weeklyPlanSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/WeeklyPlan",
+    "$defs": {
+      "WeeklyPlan": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "OUTBOUND",
+                    "RETURN"
+                  ]
+                },
+                "address": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "shortName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "shortName"
+                  ]
+                },
+                "destination": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                }
+              },
+              "required": [
+                "weekday",
+                "direction",
+                "address",
+                "destination"
+              ]
+            }
+          }
+        },
+        "required": [
+          "entries"
         ]
       }
     }

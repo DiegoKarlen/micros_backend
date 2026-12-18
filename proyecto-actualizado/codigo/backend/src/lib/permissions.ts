@@ -52,6 +52,28 @@ export const PERMISSIONS = {
   'destination.update': company('ADMIN'),
   'destination.deactivate': company('ADMIN'),
   'destination.activate': company('ADMIN'),
+  // 9. Pasajeros (E-04, E-12, E-15, E-16, E-19, F-03, F-14, R-09). De quién es cada uno: family-access.ts.
+  'passenger.list': company('ADMIN', 'GUARDIAN', 'AUTHORIZED'),
+  'passenger.read': company('ADMIN', 'GUARDIAN', 'AUTHORIZED'),
+  'passenger.create': company('ADMIN'),
+  'passenger.update': company('ADMIN'),
+  'passenger.setDocument': company('ADMIN', 'GUARDIAN'),
+  'passenger.deactivate': company('ADMIN'),
+  'passenger.activate': company('ADMIN'),
+  'passenger.listFamilyMembers': company('ADMIN', 'GUARDIAN'),
+  'passenger.removeFamilyMember': company('ADMIN', 'GUARDIAN'),
+  'passenger.readWeeklyPlan': company('ADMIN', 'GUARDIAN'),
+  'passenger.setWeeklyPlan': company('ADMIN', 'GUARDIAN'),
+  // 10. Familias y domicilios (E-05, E-13, E-14, F-16, RN-23)
+  'family.read': company('ADMIN', 'GUARDIAN'),
+  'family.confirmDetails': company('ADMIN', 'GUARDIAN'),
+  'address.list': company('ADMIN', 'GUARDIAN'),
+  'address.create': company('ADMIN', 'GUARDIAN'),
+  'address.update': company('ADMIN', 'GUARDIAN'),
+  'address.deactivate': company('ADMIN', 'GUARDIAN'),
+  'address.listPendingChanges': company('ADMIN'),
+  'address.acceptChange': company('ADMIN'),
+  'address.rejectChange': company('ADMIN'),
   // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
   'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)

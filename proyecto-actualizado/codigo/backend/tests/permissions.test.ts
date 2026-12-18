@@ -8,7 +8,7 @@ import { companyWorld } from './helpers/companies';
  * Si se suma una acción a la matriz, tiene que aparecer acá (RNF-18).
  */
 const ENDPOINTS: {
-  method: 'get' | 'post' | 'patch' | 'delete';
+  method: 'get' | 'post' | 'put' | 'patch' | 'delete';
   path: string;
   action: Action;
   doc8: Role[];
@@ -78,6 +78,98 @@ const ENDPOINTS: {
   },
   { method: 'post', path: '/destinations/:destination/deactivate', action: 'destination.deactivate', doc8: ['ADMIN'] },
   { method: 'post', path: '/destinations/:destination/activate', action: 'destination.activate', doc8: ['ADMIN'] },
+  // Cada pedido usa un pasajero nuevo, con un domicilio y un cambio pendiente: suyo si es de la familia.
+  { method: 'get', path: '/passengers', action: 'passenger.list', doc8: ['ADMIN', 'GUARDIAN', 'AUTHORIZED'] },
+  {
+    method: 'post',
+    path: '/passengers',
+    action: 'passenger.create',
+    doc8: ['ADMIN'],
+    body: {
+      firstName: 'Ana',
+      lastName: 'Sosa',
+      destinationId: ':destination',
+      guardian: { name: 'Eva', mobilePhone: '099 123 456' },
+    },
+  },
+  { method: 'get', path: '/passengers/:kid', action: 'passenger.read', doc8: ['ADMIN', 'GUARDIAN', 'AUTHORIZED'] },
+  {
+    method: 'patch',
+    path: '/passengers/:kid',
+    action: 'passenger.update',
+    doc8: ['ADMIN'],
+    body: { firstName: 'Ana' },
+  },
+  { method: 'delete', path: '/passengers/:kid', action: 'passenger.deactivate', doc8: ['ADMIN'] },
+  { method: 'post', path: '/passengers/:kid/activate', action: 'passenger.activate', doc8: ['ADMIN'] },
+  {
+    method: 'put',
+    path: '/passengers/:kid/document',
+    action: 'passenger.setDocument',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { documentNumber: ':plate' },
+  },
+  {
+    method: 'get',
+    path: '/passengers/:kid/family-members',
+    action: 'passenger.listFamilyMembers',
+    doc8: ['ADMIN', 'GUARDIAN'],
+  },
+  {
+    method: 'delete',
+    path: '/passengers/:kid/family-members/:relative',
+    action: 'passenger.removeFamilyMember',
+    doc8: ['ADMIN', 'GUARDIAN'],
+  },
+  {
+    method: 'get',
+    path: '/passengers/:kid/weekly-plan',
+    action: 'passenger.readWeeklyPlan',
+    doc8: ['ADMIN', 'GUARDIAN'],
+  },
+  {
+    method: 'put',
+    path: '/passengers/:kid/weekly-plan',
+    action: 'passenger.setWeeklyPlan',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { entries: [{ weekday: 1, direction: 'OUTBOUND', addressId: ':address' }] },
+  },
+  { method: 'get', path: '/families/:family', action: 'family.read', doc8: ['ADMIN', 'GUARDIAN'] },
+  {
+    method: 'post',
+    path: '/families/:family/confirm-details',
+    action: 'family.confirmDetails',
+    doc8: ['ADMIN', 'GUARDIAN'],
+  },
+  { method: 'get', path: '/families/:family/addresses', action: 'address.list', doc8: ['ADMIN', 'GUARDIAN'] },
+  {
+    method: 'post',
+    path: '/families/:family/addresses',
+    action: 'address.create',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { shortName: 'Abuela', addressLine: 'Calle 2', lat: -34.9, lng: -56.1 },
+  },
+  {
+    method: 'patch',
+    path: '/addresses/:address',
+    action: 'address.update',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { shortName: 'Casa de mamá' },
+  },
+  { method: 'delete', path: '/addresses/:address', action: 'address.deactivate', doc8: ['ADMIN', 'GUARDIAN'] },
+  { method: 'get', path: '/addresses/pending-changes', action: 'address.listPendingChanges', doc8: ['ADMIN'] },
+  {
+    method: 'post',
+    path: '/addresses/pending-changes/:change/accept',
+    action: 'address.acceptChange',
+    doc8: ['ADMIN'],
+  },
+  {
+    method: 'post',
+    path: '/addresses/pending-changes/:change/reject',
+    action: 'address.rejectChange',
+    doc8: ['ADMIN'],
+  },
   { method: 'get', path: '/places?search=colegio', action: 'place.search', doc8: ['ADMIN', 'GUARDIAN'] },
   { method: 'get', path: '/change-log', action: 'changeLog.list', doc8: ['ADMIN'] },
 ];
@@ -101,13 +193,17 @@ describe('matriz de permisos (A-11)', () => {
     // Un conductor de la empresa al que apuntan los endpoints /members/:id (otro, para no tocar al que pide).
     const target = await world.userWith(['DRIVER']);
     const guardian = await world.userWith(['GUARDIAN']);
+    const authorized = await world.userWith(['AUTHORIZED']);
     const tokens: Record<Role, string> = {
       SYSTEM_ADMIN: (await world.systemAdmin()).token,
       ADMIN: (await world.userWith(['ADMIN'])).token,
       DRIVER: (await world.userWith(['DRIVER'])).token,
       GUARDIAN: guardian.token,
-      AUTHORIZED: (await world.userWith(['AUTHORIZED'])).token,
+      AUTHORIZED: authorized.token,
     };
+    const users = { GUARDIAN: guardian.userId, AUTHORIZED: authorized.userId };
+    // Un autorizado más, al que se puede quitar (F-14).
+    const relative = await world.userWith(['AUTHORIZED']);
     // El hijo del responsable, y una invitación nueva suya para cada pedido.
     const passengerId = world.memory.familyRoles.find((f) => f.userId === guardian.userId)!.passengerId.toString();
     const freshInvitation = async () => {
@@ -125,19 +221,41 @@ describe('matriz de permisos (A-11)', () => {
       new Date(),
     );
     let plates = 0;
+    const { memory } = world;
+    /** Un pasajero nuevo de una familia con documento, domicilio y un cambio pendiente; `userId` es su familia. */
+    const freshChild = async (role: Role) => {
+      const passenger = memory.addPassenger(world.company.id, { documentNumber: `D${++plates}` });
+      if (role === 'GUARDIAN' || role === 'AUTHORIZED') memory.addFamily(users[role], passenger.id, role);
+      memory.addFamily(relative.userId, passenger.id, 'AUTHORIZED');
+      const address = memory.addAddress(passenger.familyId);
+      const scope = { companyId: world.company.id };
+      const point = { addressLine: 'Calle 9', lat: -34.8, lng: -56.2 };
+      await memory.repositories.addresses.requestChange(scope, address.id, point, guardian.userId, new Date());
+      const change = memory.addressChanges.at(-1)!;
+      return {
+        ':kid': passenger.id,
+        ':family': passenger.familyId,
+        ':address': address.id,
+        ':change': change.id,
+        ':relative': relative.userId,
+      };
+    };
 
     const results: string[] = [];
     for (const endpoint of ENDPOINTS) {
       for (const role of ROLES) {
-        const path = endpoint.path
+        const child = Object.entries(await freshChild(role));
+        const fill = (text: string) => child.reduce((done, [key, id]) => done.replace(key, id.toString()), text);
+        const path = fill(endpoint.path)
           .replace(':member', memberId(target.userId, 'DRIVER').toString())
           .replace(':company', world.company.id.toString())
           .replace(':vehicle', vehicle.id.toString())
           .replace(':destination', destination.id.toString())
           .replace(':invitation', endpoint.path.includes(':invitation') ? await freshInvitation() : '');
         const body = JSON.parse(
-          JSON.stringify(endpoint.body ?? {})
+          fill(JSON.stringify(endpoint.body ?? {}))
             .replace(':passenger', passengerId)
+            .replace(':destination', destination.id.toString())
             // Una matrícula nueva en cada alta.
             .replace(':plate', `SBA ${1000 + plates++}`),
         );
@@ -157,7 +275,10 @@ describe('matriz de permisos (A-11)', () => {
 
   it('every endpoint of the matrix is in the API documentation, with the lock', () => {
     for (const endpoint of ENDPOINTS) {
-      const path = endpoint.path.split('?')[0]!.replace(/:(member|company|invitation|vehicle|destination)/, '{id}');
+      const path = endpoint.path
+        .split('?')[0]!
+        .replace(/:relative/, '{userId}')
+        .replace(/:\w+/, '{id}');
       expect(
         routeDocs.find((doc) => doc.path === path && doc.method === endpoint.method),
         path,
@@ -170,7 +291,7 @@ describe('matriz de permisos (A-11)', () => {
   it('[A-11] without a session, every endpoint asks to log in', async () => {
     const { api } = companyWorld();
     for (const endpoint of ENDPOINTS) {
-      const path = endpoint.path.replace(/:(member|company|invitation|vehicle|destination)/, '1');
+      const path = endpoint.path.replace(/:\w+/g, '1');
       const client = api();
       const response = await client[endpoint.method](`/api/v1${path}`).send(endpoint.body ?? {});
       expect(response.status, path).toBe(401);

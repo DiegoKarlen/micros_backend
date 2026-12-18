@@ -1,5 +1,9 @@
 import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
+import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../src/repositories/address.repository';
+import type { FamilyRecord } from '../../src/repositories/family.repository';
+import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
+import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
 import type { NewMembershipPeriod } from '../../src/repositories/membership.repository';
 import type { CompanyRecord } from '../../src/repositories/company.repository';
@@ -47,14 +51,34 @@ interface StoredFamilyRole {
   invitedBy: bigint | null;
 }
 
-interface StoredPassenger {
+type StoredPassenger = Omit<PassengerRecord, 'destination'> & PassengerData & { companyId: bigint };
+
+type StoredFamily = FamilyRecord & { companyId: bigint };
+
+/** Un domicilio: llega a la empresa por su familia. */
+interface StoredAddress extends Omit<AddressRecord, 'pendingChange'> {
+  active: boolean;
+  createdBy: bigint;
+  resolvedBy?: bigint;
+  resolvedAt?: Date;
+}
+
+interface StoredAddressChange extends AddressLocation {
   id: bigint;
-  companyId: bigint;
-  firstName: string;
-  lastName: string;
-  status: 'WAITING_FOR_FAMILY' | 'READY' | 'INACTIVE';
-  /** Cuenta para la franja (RN-10). */
-  activatedAt?: Date | null;
+  addressId: bigint;
+  requestedBy: bigint;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  resolvedBy: bigint | null;
+  resolvedAt: Date | null;
+  createdAt: Date;
+}
+
+/** Un pasajero en un recorrido. */
+interface StoredAssignment {
+  id: bigint;
+  passengerId: bigint;
+  endDate: string | null;
+  deactivatedAt: Date | null;
 }
 
 /** Una franja de precio (P-05). Fechas AAAA-MM-DD; null: sin tope o sin fin. */
@@ -135,6 +159,13 @@ export function memoryRepositories() {
   const members: StoredMember[] = [];
   const familyRoles: StoredFamilyRole[] = [];
   const passengers: StoredPassenger[] = [];
+  const families: StoredFamily[] = [];
+  const addresses: StoredAddress[] = [];
+  const addressChanges: StoredAddressChange[] = [];
+  const weeklyPlans: { passengerId: bigint; entries: NewWeeklyPlanEntry[] }[] = [];
+  const assignments: StoredAssignment[] = [];
+  /** Cambios de domicilio por fecha (F-19), AAAA-MM-DD. */
+  const addressesByDate: { addressId: bigint; date: string; canceled: boolean }[] = [];
   const invitations: StoredInvitation[] = [];
   const routes: StoredRoute[] = [];
   const vehicles: StoredVehicle[] = [];
@@ -193,13 +224,65 @@ export function memoryRepositories() {
     };
   };
 
+  /** Sus vínculos de familia vigentes: quitado, o con el pasajero dado de baja, no cuenta. */
+  const activeFamily = (userId: bigint, companyId: bigint) =>
+    familyRoles.filter(
+      (f) =>
+        f.userId === userId &&
+        f.companyId === companyId &&
+        f.active &&
+        passengers.find((p) => p.id === f.passengerId)!.deactivatedAt === null,
+    );
+
+  const passengerRecord = ({ companyId: _companyId, destinationId, ...row }: StoredPassenger): PassengerRecord => ({
+    ...row,
+    destination: { id: destinationId, name: destinations.find((d) => d.id === destinationId)?.name ?? 'Colegio' },
+  });
+  const scopedPassenger = (scope: { companyId: bigint }, passengerId: bigint) =>
+    passengers.find((p) => p.id === passengerId && p.companyId === scope.companyId);
+
+  const scopedAddress = (scope: { companyId: bigint }, addressId: bigint) =>
+    addresses.find(
+      (a) =>
+        a.id === addressId &&
+        a.active &&
+        families.some((family) => family.id === a.familyId && family.companyId === scope.companyId),
+    );
+  const pointOf = ({ addressLine, lat, lng }: AddressLocation) => ({ addressLine, lat, lng });
+  const addressRecord = (row: StoredAddress): AddressRecord => {
+    const change = addressChanges.filter((c) => c.addressId === row.id && c.status === 'PENDING').at(-1);
+    return {
+      id: row.id,
+      familyId: row.familyId,
+      shortName: row.shortName,
+      ...pointOf(row),
+      status: row.status,
+      pendingChange: change ? { id: change.id, ...pointOf(change) } : null,
+      createdAt: row.createdAt,
+    };
+  };
+  const pendingChanges = (scope: { companyId: bigint }) =>
+    addressChanges.filter((c) => c.status === 'PENDING' && scopedAddress(scope, c.addressId));
+  const changeRecord = (change: StoredAddressChange): PendingChangeRecord => {
+    const address = addresses.find((a) => a.id === change.addressId)!;
+    const family = families.find((f) => f.id === address.familyId)!;
+    return {
+      id: change.id,
+      requested: pointOf(change),
+      requestedBy: person(change.requestedBy),
+      family: { id: family.id, name: family.name },
+      address: addressRecord(address),
+      createdAt: change.createdAt,
+    };
+  };
+
   /** Roles activos del usuario en la empresa, sin mirar el estado de la empresa. */
   const rolesIn = (userId: bigint, companyId: bigint): CompanyRole[] => [
     ...new Set<CompanyRole>([
       ...members
         .filter((m) => m.userId === userId && m.companyId === companyId && m.status === 'ACTIVE')
         .map((m) => m.role),
-      ...familyRoles.filter((f) => f.userId === userId && f.companyId === companyId && f.active).map((f) => f.role),
+      ...activeFamily(userId, companyId).map((f) => f.role),
     ]),
   ];
 
@@ -220,6 +303,11 @@ export function memoryRepositories() {
       members,
       familyRoles,
       passengers,
+      families,
+      addresses,
+      addressChanges,
+      weeklyPlans,
+      assignments,
       invitations,
       routes,
       vehicles,
@@ -728,13 +816,25 @@ export function memoryRepositories() {
         invitations.push(invitation);
         return invitationRecord(invitation);
       },
-      async list(scope, { status, invitedBy, page, pageSize }, now) {
+      async findOpenForFamily(scope, familyId) {
+        const open = invitations.filter(
+          (i) =>
+            i.companyId === scope.companyId &&
+            i.role === 'GUARDIAN' &&
+            !i.usedAt &&
+            !i.canceledAt &&
+            passengers.find((p) => p.id === i.passengerId)!.familyId === familyId,
+        );
+        return open.length > 0 ? invitationRecord(open.at(-1)!) : null;
+      },
+      async list(scope, { status, invitedBy, passengerId, page, pageSize }, now) {
         const all = invitations
           .filter(
             (i) =>
               i.companyId === scope.companyId &&
               statusMatches(i, status, now) &&
-              (invitedBy === undefined || i.invitedBy === invitedBy),
+              (invitedBy === undefined || i.invitedBy === invitedBy) &&
+              (passengerId === undefined || i.passengerId === passengerId),
           )
           .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || byId(b, a));
         return { data: all.slice((page - 1) * pageSize, page * pageSize).map(invitationRecord), total: all.length };
@@ -769,14 +869,149 @@ export function memoryRepositories() {
 
     passengers: {
       async findById(scope, passengerId) {
-        const passenger = passengers.find((p) => p.id === passengerId && p.companyId === scope.companyId);
-        return passenger
-          ? { id: passenger.id, firstName: passenger.firstName, lastName: passenger.lastName, status: passenger.status }
-          : null;
+        const passenger = scopedPassenger(scope, passengerId);
+        return passenger ? passengerRecord(passenger) : null;
+      },
+      async list(scope, { status, destinationId, ids, page, pageSize }) {
+        const rows = passengers
+          .filter(
+            (p) =>
+              p.companyId === scope.companyId &&
+              (status === undefined || p.status === status) &&
+              (destinationId === undefined || p.destinationId === destinationId) &&
+              (ids === undefined || ids.includes(p.id)),
+          )
+          .sort(
+            (a, b) =>
+              a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName) || Number(a.id - b.id),
+          );
+        return { data: rows.slice((page - 1) * pageSize, page * pageSize).map(passengerRecord), total: rows.length };
+      },
+      listByFamily: async (scope, familyId) =>
+        passengers.filter((p) => p.companyId === scope.companyId && p.familyId === familyId).map(passengerRecord),
+      create: async (scope, data, now) => passengerRecord(addPassenger(scope.companyId, { ...data, createdAt: now })),
+      async update(scope, passengerId, changes) {
+        const { documentNumber } = changes;
+        const taken = passengers.some(
+          (p) => p.companyId === scope.companyId && p.id !== passengerId && p.documentNumber === documentNumber,
+        );
+        if (documentNumber && taken) return 'DOCUMENT_TAKEN';
+        return passengerRecord(Object.assign(scopedPassenger(scope, passengerId)!, changes));
+      },
+      async leaveRoutes(_scope, passengerId, now) {
+        const mine = assignments.filter((a) => a.passengerId === passengerId && a.deactivatedAt === null);
+        for (const assignment of mine) assignment.deactivatedAt = now;
+        return mine.length;
+      },
+    },
+
+    families: {
+      async findById(scope, familyId) {
+        const family = families.find((f) => f.id === familyId && f.companyId === scope.companyId);
+        return family ? { id: family.id, name: family.name } : null;
+      },
+      async create(scope, name) {
+        const family = { id: id(), companyId: scope.companyId, name };
+        families.push(family);
+        return { id: family.id, name };
+      },
+      isAssigned: async (scope, familyId, today) =>
+        assignments.some((a) => {
+          const passenger = scopedPassenger(scope, a.passengerId);
+          return (
+            passenger?.familyId === familyId && a.deactivatedAt === null && (a.endDate === null || a.endDate >= today)
+          );
+        }),
+    },
+
+    addresses: {
+      listByFamily: async (scope, familyId) =>
+        addresses.filter((a) => a.familyId === familyId && scopedAddress(scope, a.id)).map(addressRecord),
+      async findById(scope, addressId) {
+        const address = scopedAddress(scope, addressId);
+        return address ? addressRecord(address) : null;
+      },
+      async create(_scope, familyId, data, now) {
+        const address: StoredAddress = { id: id(), familyId, ...data, active: true, createdAt: now };
+        addresses.push(address);
+        return addressRecord(address);
+      },
+      update: async (scope, addressId, changes) =>
+        addressRecord(Object.assign(scopedAddress(scope, addressId)!, changes)),
+      isInUse: async (_scope, addressId, today) =>
+        weeklyPlans.some((plan) => plan.entries.some((entry) => entry.addressId === addressId)) ||
+        addressesByDate.some((day) => day.addressId === addressId && !day.canceled && day.date >= today),
+      async requestChange(_scope, addressId, location, requestedBy, now) {
+        addressChanges.push({
+          id: id(),
+          addressId,
+          ...location,
+          requestedBy,
+          status: 'PENDING',
+          resolvedBy: null,
+          resolvedAt: null,
+          createdAt: now,
+        });
+      },
+      async listPendingChanges(scope, { page, pageSize }) {
+        const rows = pendingChanges(scope);
+        return { data: rows.slice((page - 1) * pageSize, page * pageSize).map(changeRecord), total: rows.length };
+      },
+      async findPendingChange(scope, changeId) {
+        const change = pendingChanges(scope).find((c) => c.id === changeId);
+        return change ? changeRecord(change) : null;
+      },
+      async resolveChange(scope, changeId, result) {
+        const change = pendingChanges(scope).find((c) => c.id === changeId);
+        if (change) Object.assign(change, result);
+        return change !== undefined;
+      },
+    },
+
+    weeklyPlans: {
+      async list(_scope, passengerId) {
+        const entries = weeklyPlans.find((plan) => plan.passengerId === passengerId)?.entries ?? [];
+        return [...entries]
+          .sort((a, b) => a.weekday - b.weekday || a.direction.localeCompare(b.direction))
+          .map(({ weekday, direction, addressId, destinationId }) => ({
+            weekday,
+            direction,
+            address: { id: addressId, shortName: addresses.find((a) => a.id === addressId)!.shortName },
+            destination: {
+              id: destinationId,
+              name: destinations.find((d) => d.id === destinationId)?.name ?? 'Colegio',
+            },
+          }));
+      },
+      async replace(_scope, passengerId, entries) {
+        const plan = weeklyPlans.find((one) => one.passengerId === passengerId);
+        if (plan) plan.entries = entries;
+        else weeklyPlans.push({ passengerId, entries });
       },
     },
 
     familyMembers: {
+      activeLinks: async (scope, userId) =>
+        activeFamily(userId, scope.companyId).map((f) => ({ passengerId: f.passengerId, type: f.role })),
+      listActive: async (scope, passengerIds) =>
+        familyRoles
+          .filter((f) => f.companyId === scope.companyId && f.active && passengerIds.includes(f.passengerId))
+          .sort((a, b) => b.role.localeCompare(a.role) || byId(a, b))
+          .map((f) => {
+            const user = find(f.userId)!;
+            return {
+              id: f.id,
+              userId: f.userId,
+              passengerId: f.passengerId,
+              type: f.role,
+              firstName: user.firstName,
+              lastName: user.lastName,
+              phone: user.phone,
+            };
+          }),
+      async deactivate(scope, linkId) {
+        familyRoles.find((f) => f.id === linkId && f.companyId === scope.companyId)!.active = false;
+      },
       isActiveGuardian: async (scope, userId, passengerId) =>
         familyRoles.some(
           (f) =>
@@ -815,14 +1050,29 @@ export function memoryRepositories() {
     },
   };
 
+  /** Una familia de la empresa, sin nadie todavía. */
+  function addFamilyGroup(companyId: bigint, name = 'Familia Pérez') {
+    const family: StoredFamily = { id: id(), companyId, name };
+    families.push(family);
+    return family;
+  }
+
   /** Un pasajero de la empresa (E-04). */
   function addPassenger(companyId: bigint, data: Partial<Omit<StoredPassenger, 'id' | 'companyId'>> = {}) {
     const passenger: StoredPassenger = {
       id: id(),
       companyId,
+      familyId: data.familyId ?? addFamilyGroup(companyId).id,
       firstName: 'Tomás',
       lastName: 'Pérez',
+      documentNumber: null,
       status: 'WAITING_FOR_FAMILY',
+      destinationId: 0n,
+      ridesOutbound: true,
+      ridesReturn: true,
+      activatedAt: null,
+      deactivatedAt: data.status === 'INACTIVE' ? new Date('2026-12-10T12:00:00Z') : null,
+      createdAt: new Date('2026-12-01T12:00:00Z'),
       ...data,
     };
     passengers.push(passenger);
@@ -886,6 +1136,53 @@ export function memoryRepositories() {
     },
     createCompany,
     addPassenger,
+    addFamilyGroup,
+    passengers,
+    families,
+    addresses,
+    addressChanges,
+    weeklyPlans,
+    assignments,
+    addressesByDate,
+    /** Un destino activo de la empresa (R-14). */
+    addDestination(companyId: bigint, name = 'Colegio', active = true) {
+      const destination: StoredDestination = {
+        id: id(),
+        companyId,
+        name,
+        addressLine: 'Calle 1',
+        lat: -34.9,
+        lng: -56.16,
+        active,
+        createdAt: new Date('2026-12-01T12:00:00Z'),
+      };
+      destinations.push(destination);
+      return destination;
+    },
+    /** Un domicilio aceptado de la familia (E-05). */
+    addAddress(familyId: bigint, data: Partial<StoredAddress> = {}) {
+      const address: StoredAddress = {
+        id: id(),
+        familyId,
+        shortName: 'Casa',
+        addressLine: 'Rivera 2100',
+        lat: -34.9001,
+        lng: -56.1605,
+        status: 'ACCEPTED',
+        active: true,
+        createdBy: 0n,
+        createdAt: new Date('2026-12-01T12:00:00Z'),
+        ...data,
+      };
+      addresses.push(address);
+      return address;
+    },
+    /** Suma al pasajero a un recorrido, sin fin o hasta `endDate` inclusive (R-04). */
+    assign(passengerId: bigint, endDate: string | null = null) {
+      const assignment: StoredAssignment = { id: id(), passengerId, endDate, deactivatedAt: null };
+      assignments.push(assignment);
+      return assignment;
+    },
     familyRoles,
     invitations,
     /** Hace a esa persona responsable o autorizado de un pasajero. */

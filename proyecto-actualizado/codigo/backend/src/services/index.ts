@@ -5,6 +5,11 @@ import type { Mailer } from '../lib/mailer';
 import type { PlaceFinder } from '../lib/places';
 import { createAccessTokens } from '../lib/tokens';
 import type { Repositories } from '../repositories';
+import { createAddressService, type AddressService } from './address.service';
+import { createFamilyAccess } from './family-access';
+import { createFamilyService, type FamilyService } from './family.service';
+import { createPassengerService, type PassengerService } from './passenger.service';
+import { createWeeklyPlanService, type WeeklyPlanService } from './weekly-plan.service';
 import { createUserService, type UserService } from './user.service';
 import { createAuthService, type AuthService } from './auth.service';
 import { createChangeLogService, type ChangeLogService } from './change-log.service';
@@ -38,6 +43,10 @@ export interface Services {
   vehicles: VehicleService;
   destinations: DestinationService;
   places: PlaceService;
+  passengers: PassengerService;
+  weeklyPlans: WeeklyPlanService;
+  families: FamilyService;
+  addresses: AddressService;
 }
 
 export interface ServiceDeps {
@@ -109,6 +118,8 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     userService,
     clock: deps.clock,
   });
+  // Lo que comparten los services de pasajeros, familias y domicilios.
+  const shared = { ...repositories, familyAccess: createFamilyAccess(repositories), changeLog, clock: deps.clock };
   const members = createMemberService({ members: repositories.members, changeLog, clock: deps.clock });
   return {
     health: createHealthService(repositories.health),
@@ -147,5 +158,9 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
       clock: deps.clock,
     }),
     places: createPlaceService({ companies: repositories.companies, places: deps.places }),
+    passengers: createPassengerService({ ...shared, invitationService: invitations }),
+    weeklyPlans: createWeeklyPlanService(shared),
+    families: createFamilyService(shared),
+    addresses: createAddressService(shared),
   };
 }

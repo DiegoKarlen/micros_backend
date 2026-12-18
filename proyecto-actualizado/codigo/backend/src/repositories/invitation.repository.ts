@@ -48,6 +48,8 @@ export interface InvitationFilter {
   status?: InvitationStatus;
   /** Solo las que mandó esa persona. */
   invitedBy?: bigint;
+  /** Solo las de ese pasajero (E-15). */
+  passengerId?: bigint;
   page: number;
   pageSize: number;
 }
@@ -57,6 +59,8 @@ export interface InvitationRepository {
   /** Las de la empresa activa, de la más nueva a la más vieja. `now` decide cuáles están vencidas. */
   list(scope: CompanyScope, filter: InvitationFilter, now: Date): Promise<{ data: InvitationRecord[]; total: number }>;
   findById(scope: CompanyScope, id: bigint, tx?: Tx): Promise<InvitationRecord | null>;
+  /** La última invitación a un responsable de esa familia sin aceptar ni cancelar, aunque haya vencido (E-06). */
+  findOpenForFamily(scope: CompanyScope, familyId: bigint, tx?: Tx): Promise<InvitationRecord | null>;
   /** Por el hash del token, de cualquier empresa: la usa quien todavía no tiene empresa activa. */
   findByTokenHash(tokenHash: string, tx?: Tx): Promise<InvitationWithCompany | null>;
   /** Le pone un token y un vencimiento nuevos: el link anterior deja de servir. */
@@ -117,10 +121,11 @@ export function createInvitationRepository(prisma: PrismaClient): InvitationRepo
       return toRecord(row);
     },
 
-    async list(scope, { status, invitedBy, page, pageSize }, now) {
+    async list(scope, { status, invitedBy, passengerId, page, pageSize }, now) {
       const where = companyWhere(scope, {
         ...(status && statusWhere(status, now)),
         ...(invitedBy !== undefined && { invitedBy }),
+        ...(passengerId !== undefined && { passengerId }),
       });
       const [rows, total] = await Promise.all([
         prisma.invitation.findMany({
@@ -138,6 +143,20 @@ export function createInvitationRepository(prisma: PrismaClient): InvitationRepo
     async findById(scope, id, tx) {
       const row = await dbOf(prisma, tx).invitation.findFirst({ where: companyWhere(scope, { id }), select });
       return row ? toRecord(row) : null;
+    },
+
+    async findOpenForFamily(scope, familyId, tx) {
+      const row = await dbOf(prisma, tx).invitation.findFirst({
+        where: companyWhere(scope, {
+          role: 'GUARDIAN' as const,
+          usedAt: null,
+          canceledAt: null,
+          passenger: { familyId },
+        }),
+        select,
+        orderBy: { id: 'desc' },
+      });
+      return row && toRecord(row);
     },
 
     async findByTokenHash(tokenHash, tx) {
