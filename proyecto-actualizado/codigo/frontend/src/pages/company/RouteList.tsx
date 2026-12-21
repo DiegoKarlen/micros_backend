@@ -2,7 +2,7 @@ import type { Route, RouteStatus } from '@micros/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiMap } from 'react-icons/fi';
+import { FiMap, FiPlus } from 'react-icons/fi';
 import { Link } from 'react-router';
 import { routesApi } from '../../api/routes';
 import { EmptyState } from '../../components/Feedback';
@@ -40,10 +40,20 @@ export function RouteList() {
     </button>
   );
 
+  const create = (
+    <Link className="btn btn-primary" to="/routes/new">
+      <FiPlus aria-hidden />
+      {t('routes.create')}
+    </Link>
+  );
+  // Sin ninguno, el botón va en el medio, con la explicación: una sola acción principal (UX-01).
+  const none = !status && (routes.isPending || routes.data?.total === 0);
+
   return (
     <>
       <header className="page-header">
         <h1>{t('routes.title')}</h1>
+        {!none && create}
       </header>
       <div className="list-toolbar">
         <div className="filters filters-wrap" role="group" aria-label={t('common.show')}>
@@ -59,6 +69,7 @@ export function RouteList() {
         empty={
           <EmptyState icon={<FiMap />} title={status ? t('routes.noResults') : t('routes.emptyTitle')}>
             {!status && <p>{t('routes.empty')}</p>}
+            {!status && create}
           </EmptyState>
         }
         columns={[

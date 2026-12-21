@@ -7,7 +7,7 @@ import {
   type WeeklyPlan as Plan,
 } from '@micros/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiArrowLeft, FiEdit2, FiPlus, FiTrash2 } from 'react-icons/fi';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -21,6 +21,7 @@ import { ErrorAlert, Loading, LoadError } from '../../components/Feedback';
 import { SelectField, TextField } from '../../components/Field';
 import { ConfirmDialog } from '../../components/Modal';
 import { Section } from '../../components/Section';
+import { StepFooter, StepsBar, StepTitle } from '../../components/Steps';
 import { WeeklyPlan } from '../../components/WeeklyPlan';
 import { enumerate, fullName } from '../../lib/format';
 import { cellKey, daysOf, everyDay, isEveryDay, toDraft, toEntries, type Direction } from '../../lib/plan-draft';
@@ -106,42 +107,10 @@ function Steps({ passenger, family }: { passenger: Passenger; family: Family }) 
   };
   return (
     <>
-      <div className="steps-bar" aria-hidden>
-        {Array.from({ length: total }, (_, number) => (
-          <span key={number} className={number <= index ? 'done' : undefined} />
-        ))}
-      </div>
-      <p className="steps-count">{t('load.step', { step: index + 1, steps: total })}</p>
+      <StepsBar step={index + 1} steps={total} />
       {/* La clave hace que cada paso arranque de cero, con lo que ya está guardado. */}
       <div key={index}>{step()}</div>
     </>
-  );
-}
-
-/** El título del paso. Recibe el foco: quien usa lector de pantalla se entera de que cambió. */
-function StepTitle({ children }: { children: string }) {
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current!.focus(), []);
-  return (
-    <h1 ref={title} tabIndex={-1} className="steps-title">
-      {children}
-    </h1>
-  );
-}
-
-function StepFooter({ onBack, sending, next }: { onBack?: () => void; sending?: boolean; next?: string }) {
-  const { t } = useTranslation();
-  return (
-    <footer className="steps-footer">
-      {onBack && (
-        <button type="button" className="btn btn-secondary" onClick={onBack} disabled={sending}>
-          {t('common.back')}
-        </button>
-      )}
-      <button type="submit" className="btn btn-primary" disabled={sending}>
-        {sending ? t('common.saving') : (next ?? t('load.next'))}
-      </button>
-    </footer>
   );
 }
 
