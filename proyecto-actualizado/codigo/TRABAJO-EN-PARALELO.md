@@ -34,7 +34,7 @@ Lo mismo para una persona que para su asistente de IA (Claude Code, Copilot, Cur
    - **Doc 6** (requerimientos): cada criterio de aceptación es un test.
    - **Doc 5** (reglas y decisiones D-xx) antes de mostrar o esconder algo según una regla.
    - **Doc 8** (diseño de la API): qué endpoint usar y quién lo puede usar (columna «Quién»).
-6. **El boceto de la pantalla** en «MICROS · Diseño de pantallas y flujos» (sección 9 dice cuál) y la guía visual de MediGest (`docs/guia-diseno.md` del repositorio `micros_frontend`, ver «Diseño» en `frontend/AGENTS.md`).
+6. **El boceto de la pantalla** en [`../documentacion/bocetos/`](../documentacion/bocetos/README.md) (sección 9 dice cuál) y la guía visual de MediGest (`docs/guia-diseno.md` del repositorio `micros_frontend`, ver «Diseño» en `frontend/AGENTS.md`).
 
 **Para el asistente de IA:** Claude Code lee solo los `AGENTS.md` (por los `CLAUDE.md`) y Copilot lee `.github/copilot-instructions.md`. Igual, al empezar cada tarea pedile que lea esta guía y el `AGENTS.md` de la carpeta, y decile cuál es la tarea de la sección 9. La raíz del repositorio es la versión 1: no se toma como modelo.
 
@@ -72,7 +72,8 @@ Para ver que todo anda: `pnpm lint`, `pnpm typecheck` y `pnpm test`.
 - **PRs chicos:** una pantalla por PR. Si pasa de ~400 líneas cambiadas, probablemente conviene partirlo.
 - **Plantilla:** se completa la de `.github/pull_request_template.md`, en español. Se citan los requerimientos que implementa (por ejemplo `E-01`); el job `traceability` falla si no hay ninguno.
 - **Antes de subir**, desde `codigo/`: `pnpm lint`, `pnpm format:check`, `pnpm typecheck` y `pnpm test:coverage`.
-- **El check que manda es `ci-v2`.** Un PR se mergea solo con `ci-v2` en verde y revisado por la otra persona. **Mergea Diego, nadie más.**
+- **El check que manda es `ci-v2`.** Un PR se mergea solo con `ci-v2` en verde y revisado. **Mergea Diego, nadie más.**
+- **La revisión es manual, por acuerdo entre Diego y Fernando:** Diego revisa cada PR, o le pide a la otra persona que lo valide. No hay `CODEOWNERS` ni revisión obligatoria en GitHub.
 - **Antes de pedir revisión, traé `main` a tu rama** (`git merge origin/main`) y resolvé los conflictos vos. Así el que revisa ve el cambio contra lo último.
 - No se usa `--force` sobre `main`, no se borran ramas ajenas y no se reescribe historia que ya subió otro.
 
@@ -148,20 +149,20 @@ Son cuatro pantallas cuya parte del servidor ya está hecha y probada. Cada una 
 
 #### 1 · Datos de la empresa (E-01)
 
-- **Boceto:** `emp-datos` en «MICROS · Diseño de pantallas y flujos».
+- **Boceto:** [`emp-datos`](../documentacion/bocetos/imagenes/emp-datos.png).
 - **Endpoints:** `GET /companies/current` y `PATCH /companies/current` (nombre, contacto, país y zona horaria). Esquemas: `companySchema` y `updateCompanyRequestSchema` en `shared/src/companies.ts`.
 - **Quién:** la edita el administrador de la empresa. La web hoy es solo para el administrador.
 - **Ojo:** el país y la zona horaria usan los valores de `countrySchema` y `timeZoneSchema`. Si cambia la empresa activa, se vuelve a pedir (las claves de React Query empiezan con el id de la empresa).
 
 #### 2 · Registro de cambios (E-09)
 
-- **Boceto:** `emp-registro-cambios`.
+- **Boceto:** [`emp-registro-cambios`](../documentacion/bocetos/imagenes/emp-registro-cambios.png).
 - **Endpoint:** `GET /change-log` con los filtros `entity`, `entityId`, `passengerId`, `from` y `to` (días de la empresa, los dos incluidos). Esquemas: `listChangeLogQuerySchema` y `changeLogListSchema` en `shared/src/change-log.ts`.
 - **Ojo:** lo que hizo el sistema solo viene con `author: 'Sistema'` y `user: null`; lo que hizo el administrador del sistema viene marcado con `user.isSystemAdmin` (D-45). Se muestra el antes y el después de cada cambio. La ficha del pasajero puede enlazar a este registro filtrado por `passengerId` (se puede dejar para otro PR). Detalle en «Registro de cambios (E-09)» de `backend/AGENTS.md`.
 
 #### 3 · Invitaciones (E-08)
 
-- **Boceto:** `emp-invitaciones`.
+- **Boceto:** [`emp-invitaciones`](../documentacion/bocetos/imagenes/emp-invitaciones.png).
 - **Endpoints:** `GET /invitations?status=` (pendientes, aceptadas, vencidas o canceladas, D-46), `POST /invitations/:id/resend` y `DELETE /invitations/:id`. Esquemas en `shared/src/invitations.ts`.
 - **Ojo:**
   - el link solo llega al crear o reenviar: se muestra en ese momento con `components/Invitation.tsx` y no se guarda (RN-02);
@@ -171,7 +172,7 @@ Son cuatro pantallas cuya parte del servidor ya está hecha y probada. Cada una 
 
 #### 4 · Equipo: administradores y conductores (E-02)
 
-- **Boceto:** `emp-equipo`.
+- **Boceto:** [`emp-equipo`](../documentacion/bocetos/imagenes/emp-equipo.png).
 - **Endpoints:**
   - `GET /members?role=` (administradores o conductores, paginado) y `GET /members/:id` (con sus recorridos);
   - `PATCH /members/:id` (cambiar el rol o pasarlo a activo o inactivo, `updateMemberRequestSchema`) y `DELETE /members/:id` (baja lógica);
@@ -186,7 +187,7 @@ Son cuatro pantallas cuya parte del servidor ya está hecha y probada. Cada una 
 
 La app (`app/`, Expo SDK 58) hoy es solo el esqueleto. Antes de arrancar, acordamos con Diego la base: navegación, sesión y cliente de la API (con la cola sin señal de `app/AGENTS.md`). Esa base es el primer PR de la etapa.
 
-**Conductor** (bocetos `cond-*`; flujos C1 a C3 y pantallas 1 y 5 del doc 4):
+**Conductor** (bocetos `cond-*` en `../documentacion/bocetos/`; flujos C1 a C3 y pantallas 1 y 5 del doc 4):
 
 | Parte                                                        | Endpoints                                                                                                                           | Servidor                       |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
