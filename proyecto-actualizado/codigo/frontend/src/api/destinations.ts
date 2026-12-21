@@ -11,6 +11,9 @@ export type Point = { lat: number; lng: number };
 export const destinationsApi = {
   list: (filters: { search: string; active: boolean; page: number }) =>
     request('GET', `/destinations${query(filters)}`, { schema: destinationListSchema }),
+  /** Los activos, para elegir uno. */
+  options: () =>
+    request('GET', `/destinations${query({ active: true, pageSize: 100 })}`, { schema: destinationListSchema }),
   create: (body: CreateDestinationRequest) => request('POST', '/destinations', { body, schema: destinationSchema }),
   update: (id: string, body: CreateDestinationRequest) =>
     request('PATCH', `/destinations/${id}`, { body, schema: destinationSchema }),

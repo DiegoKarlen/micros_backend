@@ -1,4 +1,14 @@
-import type { Destination, MeResponse, MyCompany, Vehicle } from '@micros/shared';
+import type {
+  Address,
+  Destination,
+  Invitation,
+  InvitationLinkResponse,
+  MeResponse,
+  MyCompany,
+  Passenger,
+  PassengerDetail,
+  Vehicle,
+} from '@micros/shared';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -107,6 +117,72 @@ export const destination = (id: string, name: string, extra: Partial<Destination
   active: true,
   createdAt: '2026-12-01T12:00:00.000Z',
   ...extra,
+});
+
+/** Esperando a la familia, salvo que se diga otra cosa. */
+export const passenger = (
+  id: string,
+  firstName: string,
+  lastName: string,
+  extra: Partial<Passenger> = {},
+): Passenger => ({
+  id,
+  familyId: '100',
+  firstName,
+  lastName,
+  status: 'WAITING_FOR_FAMILY',
+  destination: { id: '8', name: 'Colegio Sur' },
+  ridesOutbound: true,
+  ridesReturn: true,
+  documentNumber: null,
+  deactivatedAt: null,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  ...extra,
+});
+
+/** La ficha, sin domicilios, familia ni invitaciones, salvo los que se pasen. */
+export const passengerDetail = (data: Passenger, extra: Partial<PassengerDetail> = {}): PassengerDetail => ({
+  ...data,
+  addresses: [],
+  familyMembers: [],
+  invitations: [],
+  ...extra,
+});
+
+export const address = (id: string, shortName: string, extra: Partial<Address> = {}): Address => ({
+  id,
+  familyId: '100',
+  shortName,
+  addressLine: 'Av. Brasil 3000',
+  lat: -34.9,
+  lng: -56.14,
+  status: 'ACCEPTED',
+  pendingChange: null,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  ...extra,
+});
+
+/** Una invitación de Laura Gómez como responsable, pendiente. */
+export const invitation = (id: string, extra: Partial<Invitation> = {}): Invitation => ({
+  id,
+  role: 'GUARDIAN',
+  name: 'Laura Gómez',
+  mobilePhone: '+598 99 123 456',
+  email: null,
+  passenger: { id: '5', firstName: 'Tomás', lastName: 'López' },
+  invitedBy: { id: '7', firstName: 'Laura', lastName: 'Gómez' },
+  status: 'PENDING',
+  expiresAt: '2026-12-25T15:00:00.000Z',
+  usedAt: null,
+  canceledAt: null,
+  createdAt: '2026-12-18T15:00:00.000Z',
+  ...extra,
+});
+
+export const invitationLink = (sent: Invitation): InvitationLinkResponse => ({
+  invitation: sent,
+  link: 'https://micros.test/invitation?token=abc',
+  whatsappText: `Hola, ${sent.name}.\nhttps://micros.test/invitation?token=abc`,
 });
 
 export const driver = (userId: string, firstName: string, lastName: string) => ({

@@ -131,16 +131,18 @@ export function Destinations() {
   );
 }
 
-function DestinationForm({
+export function DestinationForm({
   destination,
   near,
   queryKey,
+  onSaved,
   onClose,
 }: {
   destination: Destination | undefined;
   /** Otro destino de la empresa: se busca primero por esa zona. */
   near: Point | undefined;
   queryKey: string[];
+  onSaved?(destination: Destination): void;
   onClose(): void;
 }) {
   const { t } = useTranslation();
@@ -151,6 +153,7 @@ function DestinationForm({
   const form = useForm(createDestinationRequestSchema, async (body) => {
     const saved = await (destination ? destinationsApi.update(destination.id, body) : destinationsApi.create(body));
     toast.success(t(destination ? 'destinations.updated' : 'destinations.created', { name: saved.name }));
+    onSaved?.(saved);
     onClose();
     await queryClient.invalidateQueries({ queryKey });
   });

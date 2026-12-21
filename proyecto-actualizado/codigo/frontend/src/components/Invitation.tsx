@@ -1,0 +1,211 @@
+import {
+  createInvitationRequestSchema,
+  type Invitation,
+  type InvitationLinkResponse,
+  type Passenger,
+} from '@micros/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { FaWhatsapp } from 'react-icons/fa';
+import { FiCopy } from 'react-icons/fi';
+import { Link } from 'react-router';
+import { toast } from 'react-toastify';
+import { invitationsApi, passengersApi } from '../api/passengers';
+import { whatsappLink } from '../lib/format';
+import { messageOf, useForm } from '../lib/use-form';
+import { useCompany } from '../session/session';
+import { ErrorAlert, Loading } from './Feedback';
+import { SelectField, TextField } from './Field';
+import { FormFooter, Modal } from './Modal';
+
+/** El link recién creado, para mandarlo por WhatsApp o copiarlo (E-06). */
+export function InvitationLink({ sent }: { sent: InvitationLinkResponse }) {
+  const { t } = useTranslation();
+  const { name, mobilePhone } = sent.invitation;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(sent.link);
+      toast.success(t('invitations.copied'));
+    } catch {
+      // Sin permiso para copiar, el link igual está a la vista.
+      toast.error(t('invitations.copyFailed'));
+    }
+  };
+  return (
+    <>
+      <a
+        className="btn btn-primary btn-block"
+        href={whatsappLink(sent.whatsappText, mobilePhone)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <FaWhatsapp aria-hidden />
+        {t('invitations.whatsapp', { name })}
+      </a>
+      <div className="copy-link">
+        <TextField label={t('invitations.link')} readOnly value={sent.link} help={t('invitations.linkHelp')} />
+        <button type="button" className="btn btn-secondary" onClick={copy}>
+          <FiCopy aria-hidden />
+          {t('invitations.copy')}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Todavía se puede mandar un link nuevo (E-08). */
+export const isOpen = ({ status }: Invitation) => status === 'PENDING' || status === 'EXPIRED';
+
+/** Reenviar el link a la familia (E-12). Si no se dice cuál es la invitación, la busca. */
+export function ResendDialog({
+  passenger,
+  invitation,
+  onClose,
+}: {
+  passenger: Passenger;
+  invitation?: Invitation;
+  onClose(): void;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const queryKey = [useCompany().id, 'passengers'];
+  const [sent, setSent] = useState<InvitationLinkResponse>();
+  const [error, setError] = useState<string>();
+  const [sending, setSending] = useState(false);
+  const detail = useQuery({
+    queryKey: [...queryKey, 'detail', passenger.id],
+    queryFn: () => passengersApi.get(passenger.id),
+    enabled: !invitation,
+  });
+  const target = invitation ?? detail.data?.invitations?.find((one) => one.role === 'GUARDIAN' && isOpen(one));
+
+  const resend = async (id: string) => {
+    setSending(true);
+    setError(undefined);
+    try {
+      setSent(await invitationsApi.resend(id));
+      await queryClient.invalidateQueries({ queryKey });
+    } catch (failure) {
+      setError(messageOf(failure));
+    }
+    setSending(false);
+  };
+
+  const content = () => {
+    if (sent) return <InvitationLink sent={sent} />;
+    if (target) {
+      return (
+        <>
+          <p>{t('invitations.resendHelp', { name: target.name, phone: target.mobilePhone })}</p>
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            disabled={sending}
+            onClick={() => resend(target.id)}
+          >
+            {t('invitations.newLink')}
+          </button>
+        </>
+      );
+    }
+    if (detail.isPending) return <Loading />;
+    if (detail.isError) return <ErrorAlert>{messageOf(detail.error)}</ErrorAlert>;
+    return (
+      <>
+        <p>{t(detail.data.familyMembers?.length ? 'invitations.alreadyIn' : 'invitations.nothingToResend')}</p>
+        <Link className="btn btn-primary btn-block" to={`/passengers/${passenger.id}`} onClick={onClose}>
+          {t('passengers.open')}
+        </Link>
+      </>
+    );
+  };
+
+  return (
+    <Modal title={t('invitations.resendTitle', { name: passenger.firstName })} small onClose={onClose}>
+      <div className="modal-body">
+        <ErrorAlert>{error}</ErrorAlert>
+        {content()}
+      </div>
+    </Modal>
+  );
+}
+
+/** Invitar a otro responsable o a un autorizado de un pasajero (E-06, RN-03). */
+export function InviteDialog({ passenger, onClose }: { passenger: Passenger; onClose(): void }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const queryKey = [useCompany().id, 'passengers'];
+  const [role, setRole] = useState('GUARDIAN');
+  const [name, setName] = useState('');
+  const [mobilePhone, setMobilePhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState<InvitationLinkResponse>();
+  const form = useForm(createInvitationRequestSchema, async (body) => {
+    setSent(await invitationsApi.create(body));
+    await queryClient.invalidateQueries({ queryKey });
+  });
+
+  return (
+    <Modal title={t('invitations.inviteTitle', { name: passenger.firstName })} small onClose={onClose}>
+      {sent ? (
+        <div className="modal-body">
+          <InvitationLink sent={sent} />
+        </div>
+      ) : (
+        <form
+          noValidate
+          onSubmit={form.submit({
+            role,
+            name,
+            mobilePhone,
+            email: email.trim() || undefined,
+            passengerId: passenger.id,
+          })}
+        >
+          <div className="modal-body">
+            <ErrorAlert>{form.message}</ErrorAlert>
+            <SelectField
+              label={t('invitations.role')}
+              help={t(`invitations.roleHelp.${role}`)}
+              value={role}
+              onChange={(event) => setRole(event.target.value)}
+            >
+              {['GUARDIAN', 'AUTHORIZED'].map((one) => (
+                <option key={one} value={one}>
+                  {t(`company.roles.${one}`)}
+                </option>
+              ))}
+            </SelectField>
+            <TextField
+              label={t('invitations.name')}
+              autoComplete="off"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              error={form.errors.name}
+            />
+            <TextField
+              label={t('invitations.phone')}
+              help={t('invitations.phoneHelp')}
+              type="tel"
+              autoComplete="off"
+              value={mobilePhone}
+              onChange={(event) => setMobilePhone(event.target.value)}
+              error={form.errors.mobilePhone}
+            />
+            <TextField
+              label={t('invitations.email')}
+              help={t('invitations.emailHelp')}
+              type="email"
+              autoComplete="off"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              error={form.errors.email}
+            />
+          </div>
+          <FormFooter sending={form.sending} onClose={onClose} submit={t('invitations.invite')} />
+        </form>
+      )}
+    </Modal>
+  );
+}

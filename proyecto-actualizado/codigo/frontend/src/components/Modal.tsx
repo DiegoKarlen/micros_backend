@@ -115,7 +115,7 @@ export function ConfirmDialog({
 }
 
 /** Los botones de abajo de un formulario en un diálogo. */
-export function FormFooter({ sending, onClose }: { sending: boolean; onClose(): void }) {
+export function FormFooter({ sending, onClose, submit }: { sending: boolean; onClose(): void; submit?: string }) {
   const { t } = useTranslation();
   return (
     <footer className="modal-footer">
@@ -123,7 +123,7 @@ export function FormFooter({ sending, onClose }: { sending: boolean; onClose(): 
         {t('common.cancel')}
       </button>
       <button type="submit" className="btn btn-primary" disabled={sending}>
-        {sending ? t('common.saving') : t('common.save')}
+        {sending ? t('common.saving') : (submit ?? t('common.save'))}
       </button>
     </footer>
   );
