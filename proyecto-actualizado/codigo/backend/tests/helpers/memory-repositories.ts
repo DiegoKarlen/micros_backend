@@ -4,6 +4,7 @@ import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../
 import type { FamilyRecord } from '../../src/repositories/family.repository';
 import type { RouteChanges, RouteRecord } from '../../src/repositories/route.repository';
 import type { MarkRecord, NewMark, TripRecord } from '../../src/repositories/trip.repository';
+import type { LocationRecord } from '../../src/repositories/location.repository';
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
@@ -213,6 +214,8 @@ export function memoryRepositories() {
   const fullTrips: (TripRecord & { companyId: bigint; routeId: bigint })[] = [];
   /** Las marcas de los viajes (RN-42), con a qué viaje van. */
   const marks: (MarkRecord & NewMark & { tripId: bigint })[] = [];
+  /** Los puntos del GPS (V-12), con a qué viaje van y cuándo llegaron. */
+  const locations: (LocationRecord & { tripId: bigint; receivedAt: Date })[] = [];
   /** El histórico que borra la retención (RN-70): viajes (con lo que cuelga de ellos) y avisos. */
   const history: { trips: { id: bigint; startedAt: Date }[]; notifications: { id: bigint; createdAt: Date }[] } = {
     trips: [],
@@ -1183,6 +1186,29 @@ export function memoryRepositories() {
       },
     },
 
+    locations: {
+      async save(tripId, points, receivedAt) {
+        // Como el índice único (trip_id, captured_at): un punto repetido no se guarda dos veces.
+        const fresh = points.filter(
+          (point, index) =>
+            !locations.some(
+              (one) => one.tripId === tripId && one.capturedAt.getTime() === point.capturedAt.getTime(),
+            ) && points.findIndex((other) => other.capturedAt.getTime() === point.capturedAt.getTime()) === index,
+        );
+        locations.push(...fresh.map((point) => ({ ...point, tripId, receivedAt })));
+        return fresh.length;
+      },
+      path: async (scope, tripId) =>
+        locations
+          .filter(
+            (one) =>
+              one.tripId === tripId &&
+              fullTrips.some((trip) => trip.id === tripId && trip.companyId === scope.companyId),
+          )
+          .sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime())
+          .map(({ tripId: _trip, receivedAt: _received, ...point }) => point),
+    },
+
     routes: {
       async list(scope, { status, destinationId, driverId, weekday, page, pageSize }) {
         const rows = routes
@@ -1519,6 +1545,7 @@ export function memoryRepositories() {
     stops,
     absences,
     marks,
+    locations,
     vehicles,
     destinations,
     changeLog,

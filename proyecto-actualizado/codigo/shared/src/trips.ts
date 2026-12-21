@@ -158,3 +158,45 @@ export type TripStopActionRequest = z.infer<typeof tripStopActionRequestSchema>;
 export type CancelTripRequest = z.infer<typeof cancelTripRequestSchema>;
 export type TripMarksResult = z.infer<typeof tripMarksResultSchema>;
 export type TripPending = z.infer<typeof tripPendingSchema>;
+
+const latSchema = z.number({ error: 'La latitud tiene que ser un número.' }).min(-90).max(90);
+const lngSchema = z.number({ error: 'La longitud tiene que ser un número.' }).min(-180).max(180);
+
+/**
+ * POST /trips/:id/locations: un lote de puntos del GPS (V-12). Sin señal, el celular los guarda y
+ * los manda después, en orden (V-13). Un punto con un `capturedAt` ya guardado no se guarda de nuevo.
+ */
+export const tripLocationsRequestSchema = z
+  .object({
+    points: z
+      .array(
+        z.object({
+          lat: latSchema,
+          lng: lngSchema,
+          accuracyM: z.number().min(0).optional().describe('Precisión en metros'),
+          speed: z.number().min(0).max(999).optional().describe('Velocidad en km/h'),
+          heading: z.number().min(0).max(360).optional().describe('Rumbo en grados'),
+          capturedAt: z.iso.datetime({ error: 'Falta cuándo se tomó el punto.' }),
+        }),
+        { error: 'Mandá los puntos en una lista.' },
+      )
+      .min(1, 'Mandá al menos un punto.')
+      .max(500, 'Mandá hasta 500 puntos por vez.'),
+  })
+  .meta({ id: 'TripLocationsRequest' });
+
+/** Cuántos puntos del lote quedaron guardados: los repetidos o los de después de terminar no cuentan. */
+export const tripLocationsResultSchema = z.object({ saved: z.number().int() }).meta({ id: 'TripLocationsResult' });
+
+/** GET /trips/:id/locations: el camino recorrido, en orden, con kilómetros y duración (H-01). */
+export const tripPathSchema = z
+  .object({
+    points: z.array(z.object({ lat: z.number(), lng: z.number(), capturedAt: z.iso.datetime() })),
+    distanceKm: z.number().describe('Kilómetros recorridos, con un decimal'),
+    durationMinutes: z.number().int().describe('Desde que empezó hasta que terminó (o hasta ahora, si sigue)'),
+  })
+  .meta({ id: 'TripPath' });
+
+export type TripLocationsRequest = z.infer<typeof tripLocationsRequestSchema>;
+export type TripLocationsResult = z.infer<typeof tripLocationsResultSchema>;
+export type TripPath = z.infer<typeof tripPathSchema>;

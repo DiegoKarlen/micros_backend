@@ -385,4 +385,38 @@ describe('trips against MySQL', () => {
     const left = await sur.http.post(`/trips/${tripId}/stops/${school}/depart`);
     expect(left.body.stops.find((one: { id: string }) => one.id === school).departedAt).toBe(now.toISOString());
   });
+
+  it('[V-12] [V-13] [H-01] GPS points against MySQL: a repeated one is saved once, the path comes in order, and only for its company', async () => {
+    const sur = await company();
+    const other = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const at = (second: number) => `2026-12-16T12:00:${String(second).padStart(2, '0')}.250Z`;
+    const points = [
+      { lat: -34.92, lng: -56.16, accuracyM: 8, speed: 32.5, heading: 270, capturedAt: at(10) },
+      { lat: -34.9, lng: -56.16, capturedAt: at(0) },
+    ];
+    expect((await sur.http.post(`/trips/${trip.id}/locations`, { points })).body).toEqual({ saved: 2 });
+    // Lo mismo otra vez, desde la cola: no se guarda dos veces (índice único de trip_id y captured_at).
+    const again = { points: [...points, { lat: -34.91, lng: -56.16, capturedAt: at(5) }] };
+    expect((await sur.http.post(`/trips/${trip.id}/locations`, again)).body).toEqual({ saved: 1 });
+
+    expect(await repositories.locations.path(sur.scope, BigInt(trip.id))).toEqual([
+      { lat: -34.9, lng: -56.16, accuracyM: null, speed: null, heading: null, capturedAt: new Date(at(0)) },
+      { lat: -34.91, lng: -56.16, accuracyM: null, speed: null, heading: null, capturedAt: new Date(at(5)) },
+      { lat: -34.92, lng: -56.16, accuracyM: 8, speed: 32.5, heading: 270, capturedAt: new Date(at(10)) },
+    ]);
+    const stored = await client.location.findFirstOrThrow({
+      where: { tripId: BigInt(trip.id), capturedAt: new Date(at(0)) },
+    });
+    expect(stored.receivedAt).toEqual(now);
+    expect((await sur.http.get(`/trips/${trip.id}/locations`)).body).toMatchObject({
+      distanceKm: 2.2,
+      durationMinutes: 0,
+    });
+
+    // Otra empresa: ni el repository ni la API le dan el camino (RN-08).
+    expect(await repositories.locations.path(other.scope, BigInt(trip.id))).toEqual([]);
+    expect((await other.http.get(`/trips/${trip.id}/locations`)).status).toBe(404);
+    expect((await other.http.post(`/trips/${trip.id}/locations`, { points })).status).toBe(404);
+  });
 });
