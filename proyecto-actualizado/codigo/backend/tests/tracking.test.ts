@@ -128,7 +128,9 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
     expect(body.trip.timeline[1]).toMatchObject({ type: 'HOME', passedAt: at(2) });
     expect(body.trip.timeline[2]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 1 });
     await world.mark([['Sol', 'BOARDED', 4]]);
-    expect((await world.view()).trip.timeline[2]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 2 });
+    const all = await world.view();
+    expect(all.trip.timeline[2]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 2 });
+    expect(all.trip.timeline[1]).toMatchObject({ type: 'HOME', passedAt: at(2) }); // la marca de Sol no es la suya
     // Nada de los otros pasajeros llega al celular (RN-26).
     const text = JSON.stringify(body);
     for (const other of ['Leo', 'Sol', 'Casa B', 'Calle B', 'Casa C', 'Calle C', 'Club']) {
@@ -166,8 +168,11 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
     const world = await following('RETURN');
     await world.start();
     await world.gps(-34.95, 1);
-    // En la vuelta un destino ajeno pasó cuando el micro sale de ahí («Salí de»).
-    expect((await world.view()).trip.timeline[1]).toEqual({ type: 'OTHER_STOPS', count: 1, passed: 0 });
+    // En la vuelta un destino ajeno pasó cuando el micro sale de ahí («Salí de»), y una casa ajena,
+    // cuando nadie tiene que bajar ahí: tampoco quien todavía no subió.
+    const start = (await world.view()).trip.timeline;
+    expect(start[1]).toEqual({ type: 'OTHER_STOPS', count: 1, passed: 0 });
+    expect(start[3]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 0 });
     await world.mark([['Sol', 'NO_SHOW', 1]]);
     await world.action('depart', 'Club', 1);
     expect((await world.view()).trip.timeline[1]).toEqual({ type: 'OTHER_STOPS', count: 1, passed: 1 });
