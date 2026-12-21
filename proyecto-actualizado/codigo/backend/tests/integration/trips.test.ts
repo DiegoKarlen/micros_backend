@@ -479,4 +479,31 @@ describe('trips against MySQL', () => {
     expect(page.body.data[0].passengers).toEqual({ boarded: 1, noShow: 0, notRiding: 0, unmarked: 1 });
     expect(await repositories.trips.list(other.scope, { page: 1, pageSize: 50 })).toEqual({ rows: [], total: 0 });
   });
+
+  it('[RN-45] closing stale trips against MySQL: candidates from every company with their time zone, closed once', async () => {
+    const sur = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const id = BigInt(trip.id);
+    expect(await repositories.trips.findInProgressBefore('2026-12-16')).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
+    expect(await repositories.trips.findInProgressBefore('2026-12-17')).toContainEqual({
+      id,
+      companyId: sur.id,
+      date: '2026-12-16',
+      timeZone: 'America/Montevideo',
+    });
+    const at = new Date('2026-12-17T04:00:00.000Z');
+    expect(await repositories.trips.autoClose({ companyId: sur.id + 1000n }, id, at)).toBe(false);
+    expect(await repositories.trips.autoClose(sur.scope, id, at)).toBe(true);
+    expect(await repositories.trips.autoClose(sur.scope, id, at)).toBe(false);
+    const stored = await client.trip.findUniqueOrThrow({ where: { id } });
+    expect(stored).toMatchObject({ status: 'AUTO_CLOSED', finishedAt: at, inProgressRouteId: null });
+    expect(await repositories.trips.findInProgressBefore('2026-12-17')).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
+    // El recorrido quedó libre: se puede iniciar otro viaje.
+    const again = await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() });
+    expect(again.status).toBe(201);
+  });
 });
