@@ -17,7 +17,7 @@ export const changeLogActionSchema = z.enum([
 export const dayFilterSchema = (message: string) =>
   z
     .string({ error: message })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, message)
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { message, abort: true })
     // Un día que existe: 2026-02-30 no.
     .refine((value) => {
       const day = new Date(`${value}T00:00:00Z`);

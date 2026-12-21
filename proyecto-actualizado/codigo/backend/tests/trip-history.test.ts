@@ -37,7 +37,15 @@ async function history() {
   }
   const trips = {
     today: started.body.id as string,
-    yesterday: copy({ date: '2026-12-15', startedAt: new Date('2026-12-15T12:00:00Z') }),
+    yesterday: copy({
+      date: '2026-12-15',
+      startedAt: new Date('2026-12-15T12:00:00Z'),
+      // Ana ya bajó, Leo quedó sin marcar y Sol no viajaba.
+      passengers: original.passengers.map((one, index) => ({
+        ...one,
+        status: (['DROPPED_OFF', 'PENDING', 'NOT_RIDING'] as const)[index]!,
+      })),
+    }),
     yesterdayLater: copy({ date: '2026-12-15', startedAt: new Date('2026-12-15T19:00:00Z') }),
     byOther: copy({
       date: '2026-12-10',
@@ -80,6 +88,7 @@ describe('historial de viajes (V-16, H-07)', () => {
       vehicle: { id: world.vehicle.id.toString(), licensePlate: world.vehicle.licensePlate },
       passengers: { boarded: 1, noShow: 1, notRiding: 1, unmarked: 0 },
     });
+    expect(all.data[2].passengers).toEqual({ boarded: 1, noShow: 0, notRiding: 1, unmarked: 1 });
   });
 
   it('[H-07] filters by dates (both included), route, destination and driver', async () => {
