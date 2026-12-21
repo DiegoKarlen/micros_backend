@@ -1,4 +1,5 @@
 import {
+  assignPassengersRequestSchema,
   setRouteDestinationsRequestSchema,
   updateRouteRequestSchema,
   type Destination,
@@ -345,6 +346,9 @@ function PassengerChoice({
   const [sending, setSending] = useState(false);
   const [adding, setAdding] = useState(false);
   const [resending, setResending] = useState<Passenger>();
+  // Para los que se suman ahora; vacías: desde hoy y sin fin (R-08).
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const ready = candidates.filter(({ status }) => status === 'READY');
   const waiting = candidates.filter(({ status }) => status === 'WAITING_FOR_FAMILY');
   // Asignados que ya no están en las listas (cambió su destino): se ven igual, para poder sacarlos.
@@ -371,12 +375,21 @@ function PassengerChoice({
     setSending(true);
     try {
       if (added.length > 0) {
-        await routesApi.assign(route.id, added).catch((error: unknown) => {
+        const dates = { startDate: startDate || null, endDate: endDate || null };
+        const checked = assignPassengersRequestSchema.safeParse({ passengerIds: added, ...dates });
+        if (!checked.success) {
+          const found: Record<string, string> = {};
+          for (const issue of checked.error.issues) found[issue.path.join('.')] ??= issue.message;
+          setErrors(found);
+          throw new ApiError(400, 'VALIDATION', t('wizard.checkDates'));
+        }
+        await routesApi.assign(route.id, { passengerIds: added, ...dates }).catch((error: unknown) => {
           // La API dice el motivo de cada uno por su lugar en la lista (RN-22).
           if (error instanceof ApiError) {
             const found: Record<string, string> = {};
             for (const [key, text] of Object.entries(error.fields)) {
-              const id = added[Number(key.split('.')[1])];
+              // Las fechas van en su campo; lo demás, debajo de cada pasajero.
+              const id = key.startsWith('passengerIds.') ? added[Number(key.split('.')[1])] : key;
               if (id) found[id] = text;
             }
             setErrors(found);
@@ -447,6 +460,26 @@ function PassengerChoice({
           </button>
         </div>
         <p className="form-help">{t('wizard.chosen', { count: checked.size })}</p>
+        <fieldset className="form-group">
+          <legend className="form-label">{t('wizard.dates')}</legend>
+          <p className="form-help">{t('routes.datesHelp')}</p>
+          <div className="form-row">
+            <TextField
+              label={t('routes.startDate')}
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              error={errors.startDate}
+            />
+            <TextField
+              label={t('routes.endDate')}
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+              error={errors.endDate}
+            />
+          </div>
+        </fieldset>
         <StepFooter onBack={onBack} sending={sending} />
       </form>
       {adding && <NewPassenger onClose={() => setAdding(false)} />}

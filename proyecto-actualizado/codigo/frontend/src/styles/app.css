@@ -864,7 +864,8 @@ tbody tr:hover {
   margin-top: 14px;
 }
 
-.notice .row-actions {
+.notice .row-actions,
+.actions-wrap {
   flex-wrap: wrap;
 }
 

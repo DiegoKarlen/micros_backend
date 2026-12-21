@@ -1,8 +1,10 @@
-import type { RouteDay, RouteDetail as Detail } from '@micros/shared';
+import type { RouteAssignmentList, RouteDay, RouteDetail as Detail } from '@micros/shared';
+
+type RouteAssignment = RouteAssignmentList['data'][number];
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiArrowLeft, FiCheckCircle, FiEdit2, FiSlash, FiTrash2 } from 'react-icons/fi';
+import { FiArrowLeft, FiCalendar, FiCheckCircle, FiEdit2, FiMapPin, FiSlash, FiTrash2 } from 'react-icons/fi';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'react-toastify';
 import { routesApi } from '../../api/routes';
@@ -10,10 +12,11 @@ import { Loading, LoadError } from '../../components/Feedback';
 import type { Pin } from '../../components/map/Map';
 import { ConfirmDialog } from '../../components/Modal';
 import { RouteStatusBadge } from '../../components/Route';
+import { datesText, DatesDialog, NewStopDialog } from '../../components/RouteDialogs';
 import { Occupancy, RouteMap, RoutePoint, RouteStops } from '../../components/RouteStops';
 import { Section } from '../../components/Section';
 import { enumerate, fullName } from '../../lib/format';
-import { addDays, describeDays, destinationBadge, isoDate } from '../../lib/routes';
+import { addDays, dayLabel, describeDays, destinationBadge, isoDate } from '../../lib/routes';
 import { messageOf } from '../../lib/use-form';
 import { useCompany } from '../../session/session';
 
@@ -39,9 +42,6 @@ export function RouteDetail() {
     </>
   );
 }
-
-/** «21/12/2026» */
-const dayLabel = (iso: string) => iso.split('-').reverse().map(Number).join('/');
 
 function Record({ route }: { route: Detail }) {
   const { t } = useTranslation();
@@ -124,7 +124,14 @@ function Record({ route }: { route: Detail }) {
         )}
       </div>
 
-      {date ? <Day route={route} date={date} /> : <RouteStops route={route} />}
+      {date ? (
+        <Day route={route} date={date} />
+      ) : (
+        <>
+          <RouteStops route={route} />
+          <Assignments route={route} />
+        </>
+      )}
       <More route={route} />
     </>
   );
@@ -199,12 +206,65 @@ function dayPins(points: RouteDay['points']): Pin[] {
 }
 
 /** Desactivar, activar y borrar (R-17, RN-32). */
+/** Quiénes viajan y desde y hasta cuándo; las fechas se cambian acá (R-08). */
+function Assignments({ route }: { route: Detail }) {
+  const { t } = useTranslation();
+  const companyId = useCompany().id;
+  const [editing, setEditing] = useState<RouteAssignment>();
+  const assignments = useQuery({
+    queryKey: [companyId, 'routes', 'assignments', route.id],
+    queryFn: () => routesApi.passengers(route.id),
+  });
+  const content = () => {
+    if (assignments.isPending) return <Loading />;
+    if (assignments.isError) {
+      return <LoadError error={assignments.error} onRetry={() => void assignments.refetch()} />;
+    }
+    if (assignments.data.data.length === 0) return <p className="form-help">{t('routes.noStops')}</p>;
+    return (
+      <ul className="detail-list">
+        {assignments.data.data.map((one) => (
+          <li key={one.passenger.id}>
+            <span className="stop-text">
+              <Link to={`/passengers/${one.passenger.id}`}>{fullName(one.passenger)}</Link>
+              <small>{datesText(one.startDate, one.endDate)}</small>
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-label={t('routes.changeDatesOf', { name: fullName(one.passenger) })}
+              onClick={() => setEditing(one)}
+            >
+              <FiCalendar aria-hidden />
+              {t('routes.changeDates')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+  return (
+    <Section title={t('routes.passengers')}>
+      {content()}
+      {editing && (
+        <DatesDialog
+          routeId={route.id}
+          passenger={editing.passenger}
+          startDate={editing.startDate}
+          endDate={editing.endDate}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+    </Section>
+  );
+}
+
 function More({ route }: { route: Detail }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const queryKey = [useCompany().id, 'routes'];
-  const [asking, setAsking] = useState<'deactivate' | 'delete'>();
+  const [asking, setAsking] = useState<'deactivate' | 'delete' | 'stop'>();
   const [sending, setSending] = useState(false);
   const name = route.name;
 
@@ -227,7 +287,11 @@ function More({ route }: { route: Detail }) {
 
   return (
     <Section title={t('routes.more')}>
-      <div className="row-actions">
+      <div className="row-actions actions-wrap">
+        <button type="button" className="btn btn-secondary" onClick={() => setAsking('stop')}>
+          <FiMapPin aria-hidden />
+          {t('routes.newStop')}
+        </button>
         {/* El borrador sigue desde el aviso de arriba, por donde iba. */}
         {route.status !== 'DRAFT' && (
           <Link className="btn btn-secondary" to={`/routes/${route.id}/edit?step=1`}>
@@ -252,6 +316,7 @@ function More({ route }: { route: Detail }) {
           {t('routes.delete')}
         </button>
       </div>
+      {asking === 'stop' && <NewStopDialog route={route} onClose={() => setAsking(undefined)} />}
       {asking === 'deactivate' && (
         <ConfirmDialog
           title={t('routes.deactivateQuestion', { name })}

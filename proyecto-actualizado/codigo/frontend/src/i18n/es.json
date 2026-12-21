@@ -240,7 +240,8 @@
     "deactivateHelp": "Sale de sus recorridos y la familia deja de verlo. Sigue contando para tu plan hasta que termine el período. Lo podés reactivar cuando quieras.",
     "deactivated": "Diste de baja a {{name}}",
     "activate": "Reactivar",
-    "activated": "Reactivaste a {{name}}. Sumalo de nuevo a sus recorridos."
+    "activated": "Reactivaste a {{name}}. Sumalo de nuevo a sus recorridos.",
+    "noRoutes": "Todavía no está en ningún recorrido."
   },
   "invitations": {
     "title": "Invitaciones",
@@ -441,7 +442,35 @@
     "deleted": "Borraste {{name}}",
     "create": "Crear recorrido",
     "editWizard": "Editar con el asistente",
-    "continueDraft": "Seguir armándolo"
+    "continueDraft": "Seguir armándolo",
+    "datesBoth": "Desde el {{start}} hasta el {{end}}",
+    "datesFrom": "Desde el {{start}}, sin fin",
+    "datesUntil": "Hasta el {{end}}",
+    "datesNone": "Sin fechas: viaja siempre",
+    "datesTitle": "Fechas de {{name}}",
+    "startDate": "Desde",
+    "endDate": "Hasta",
+    "datesHelp": "Las dos son opcionales. Sin «desde», viaja desde hoy; sin «hasta», no tiene fin. Fuera de esas fechas no aparece en los viajes.",
+    "datesSaved": "Guardaste las fechas de {{name}}",
+    "changeDates": "Cambiar fechas",
+    "changeDatesOf": "Cambiar las fechas de {{name}}",
+    "changeDatesIn": "Cambiar las fechas en {{name}}",
+    "changeStop": "Cambiar",
+    "changeStopOf": "Cambiar {{name}}",
+    "stopTitle": "Cambiar {{name}}",
+    "stopName": "Nombre de la parada",
+    "stopNameExample": "Por ejemplo: Rivera y Soca",
+    "stopTime": "Hora estimada",
+    "stopTimeHelp": "La calcula el sistema; cambiala si sabés que pasa a otra hora.",
+    "stopSaved": "Guardaste {{name}}",
+    "removeStop": "Borrar la parada",
+    "stopRemoved": "Borraste {{name}}",
+    "newStop": "Agregar una parada a mano",
+    "searchCorner": "Buscá la esquina o la dirección",
+    "stopMap": "Lugar de la parada",
+    "whoGetsOn": "¿Quiénes suben ahí?",
+    "whoGetsOnHelp": "Dejan su parada de siempre y pasan a esta.",
+    "stopCreated": "Agregaste {{name}}"
   },
   "wizard": {
     "backToRoute": "Volver al recorrido",
@@ -489,6 +518,8 @@
     "confirm": "Confirmar el recorrido",
     "done": "Listo",
     "confirmed": "Confirmaste {{name}}: ya sale.",
-    "saved": "Guardaste los cambios de {{name}}"
+    "saved": "Guardaste los cambios de {{name}}",
+    "dates": "Fechas para los que sumás ahora",
+    "checkDates": "Revisá las fechas."
   }
 }

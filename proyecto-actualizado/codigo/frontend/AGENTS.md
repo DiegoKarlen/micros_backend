@@ -63,6 +63,9 @@ Decidido por Diego (18/12/2026):
 - El primer paso crea el borrador (con su vuelta si es ida y vuelta) y la API copia a la vuelta lo que se cambia en la ida mientras las dos son borrador; solo la hora de la vuelta se manda aparte, en el paso 3.
 - Sin salir del asistente se puede crear un destino, sumar un pasajero, reenviar el link de uno que espera a la familia y agregar una camioneta: son los mismos diálogos de sus pantallas. Los pasos comparten `components/Steps.tsx` con «Cargar los datos yo» y la lista de paradas (`components/RouteStops.tsx`) con la ficha.
 - Un recorrido confirmado se edita igual, pero el último paso no confirma: vuelve a la ficha.
+- **Cada parada** tiene «Cambiar»: su nombre y su hora estimada (R-06). Se manda solo lo que cambió. Una parada a mano también se puede borrar; si alguien sube ahí, la API no deja.
+- **La parada a mano** (R-16) se agrega desde «Más» en la ficha, fuera del asistente: se marca en el mapa (o se busca la esquina) y se tildan los pasajeros del recorrido que suben ahí, que dejan su parada de siempre.
+- **Las fechas de cada pasajero** (R-08), desde y hasta, son opcionales: vacías, viaja desde hoy y sin fin. Se ven y se cambian en la sección «Pasajeros» de la ficha del recorrido y en «Recorridos» de la ficha del pasajero (`components/RouteDialogs.tsx`). En el paso 2 del asistente se pueden poner para los que se suman. Las fechas se muestran sin pasar por la hora (`dayLabel`), para que no cambie el día por la zona horaria.
 
 ## Cómo sumar una pantalla
 
