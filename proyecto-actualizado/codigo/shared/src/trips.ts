@@ -274,3 +274,28 @@ export const tripListSchema = z
 export type ListTripsQuery = z.infer<typeof listTripsQuerySchema>;
 export type TripSummary = z.infer<typeof tripSummarySchema>;
 export type TripList = z.infer<typeof tripListSchema>;
+
+/** La última posición del vehículo, del GPS del conductor (V-12). */
+export const tripPositionSchema = z
+  .object({
+    lat: z.number(),
+    lng: z.number(),
+    speed: z.number().nullable().describe('km/h'),
+    heading: z.number().int().nullable().describe('Grados'),
+    capturedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'TripPosition' });
+
+/** GET /trips/in-progress: la flota en vivo de la empresa (E-10), cada viaje con su progreso y su posición. */
+export const fleetSchema = z
+  .object({
+    data: z.array(
+      tripSummarySchema.extend({
+        position: tripPositionSchema.nullable().describe('null: todavía no llegó ningún punto del GPS'),
+      }),
+    ),
+  })
+  .meta({ id: 'Fleet' });
+
+export type TripPosition = z.infer<typeof tripPositionSchema>;
+export type Fleet = z.infer<typeof fleetSchema>;

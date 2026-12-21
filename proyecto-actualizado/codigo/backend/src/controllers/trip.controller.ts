@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
   cancelTripRequestSchema,
+  fleetSchema,
   idSchema,
   listTripsQuerySchema,
   startTripRequestSchema,
@@ -43,6 +44,10 @@ export function createTripController(deps: { trips: TripService; marks: MarkServ
     },
 
     get: (req: Request, res: Response) => send(res, trips.get(getAccess(res), param(req))),
+
+    async fleet(_req: Request, res: Response) {
+      res.json(fleetSchema.parse(await trips.fleet(getAccess(res))));
+    },
 
     async list(req: Request, res: Response) {
       const query = listTripsQuerySchema.parse(req.query);

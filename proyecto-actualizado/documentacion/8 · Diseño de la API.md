@@ -313,6 +313,8 @@ Historial (21/12): `GET /trips` filtra por `from` y `to` (la fecha del viaje en 
 
 Cierre solo (21/12): `closeStaleTripsJob` corre cada hora y cierra como `AUTO_CLOSED` los viajes que siguen en curso de una fecha anterior al día de hoy de su empresa, en su zona horaria (RN-45). La hora de cierre es la de la tarea. El recorrido queda libre para otro viaje, el viaje no acepta más marcas (409 `TRIP_CLOSED`) y, como uno terminado, acepta los puntos del GPS atrasados de la cola. Se puede correr dos veces: la segunda no encuentra nada.
 
+Flota en vivo (21/12): `GET /trips/in-progress` devuelve los viajes en curso de la empresa, del más nuevo al más viejo, con lo mismo que el historial (recorrido, conductor, vehículo y cuántos pasajeros quedaron en cada estado) más `position`: el último punto del GPS por hora de toma, o `null` si todavía no llegó ninguno (E-10). Por ahora la web lo vuelve a pedir cada tanto; los eventos en vivo por la sala `company:{id}` llegan con el módulo de avisos.
+
 ### 13. Seguimiento · `/tracking`
 
 Vista de la familia. Solo devuelve lo que la familia puede ver: el micro, su parada, su destino, la línea de tiempo con las paradas ajenas agrupadas y cuánto falta. Fuera de la ventana de seguimiento no devuelve ubicación.

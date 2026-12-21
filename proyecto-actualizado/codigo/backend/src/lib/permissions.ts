@@ -98,6 +98,7 @@ export const PERMISSIONS = {
   'trip.start': company('DRIVER'),
   'trip.read': company('ADMIN', 'DRIVER'),
   'trip.list': company('ADMIN', 'DRIVER'),
+  'trip.fleet': company('ADMIN'),
   'trip.mark': company('DRIVER'),
   'trip.arrive': company('DRIVER'),
   'trip.depart': company('DRIVER'),

@@ -1107,6 +1107,7 @@ export function memoryRepositories() {
               (!filters.to || trip.date <= filters.to) &&
               (!filters.routeId || trip.routeId === filters.routeId) &&
               (!filters.driverId || trip.driver.id === filters.driverId) &&
+              (!filters.status || trip.status === filters.status) &&
               (!filters.destinationId || trip.stops.some((stop) => stop.destinationId === filters.destinationId)),
           )
           .sort(
@@ -1254,6 +1255,14 @@ export function memoryRepositories() {
           )
           .sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime())
           .map(({ tripId: _trip, receivedAt: _received, ...point }) => point),
+      async latest(scope, tripIds) {
+        const result = new Map<bigint, LocationRecord>();
+        for (const tripId of tripIds) {
+          const points = await repositories.locations.path(scope, tripId);
+          if (points.length > 0) result.set(tripId, points.at(-1)!);
+        }
+        return result;
+      },
     },
 
     routes: {

@@ -65,6 +65,7 @@ export interface TripFilters {
   routeId?: bigint;
   destinationId?: bigint;
   driverId?: bigint;
+  status?: TripStatus;
   page: number;
   pageSize: number;
 }
@@ -232,6 +233,7 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
       }),
       ...(filters.routeId && { routeId: filters.routeId }),
       ...(filters.driverId && { driverId: filters.driverId }),
+      ...(filters.status && { status: filters.status }),
       ...(filters.destinationId && { tripStops: { some: { destinationId: filters.destinationId } } }),
     });
     const [rows, total] = await Promise.all([

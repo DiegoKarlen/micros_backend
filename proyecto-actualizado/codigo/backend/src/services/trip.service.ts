@@ -1,5 +1,6 @@
 import type {
   CancelTripRequest,
+  Fleet,
   ListTripsQuery,
   StartTripRequest,
   TodayTrips,
@@ -12,6 +13,7 @@ import { addDays, dateInZone, weekdayOf } from '../lib/dates';
 import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions } from '../repositories/transaction';
 import type { NewTrip, TripRecord, TripRepository, TripSummaryRecord } from '../repositories/trip.repository';
+import type { LocationRepository } from '../repositories/location.repository';
 import { isAdmin } from './family-access';
 import type { DayPlanService } from './day-plan.service';
 import { companyScopeOf, type Access } from './permission.service';
@@ -34,6 +36,8 @@ export interface TripService {
   get(access: Access, id: bigint): Promise<Trip>;
   /** El historial con filtros (V-16, H-07). El conductor ve solo los suyos; la empresa, todos. */
   list(access: Access, query: ListTripsQuery): Promise<TripList>;
+  /** La flota en vivo: los viajes en curso de la empresa, con su progreso y su última posición (E-10). */
+  fleet(access: Access): Promise<Fleet>;
   /** Lo que quedó sin marcar, para la confirmación de terminar (V-09, RN-44, RN-47). */
   pending(access: Access, id: bigint): Promise<TripPending>;
   /** Termina el viaje. Si ya estaba terminado, lo deja como está (V-09). */
@@ -46,6 +50,9 @@ export interface TripService {
    */
   closeStale(): Promise<{ closed: number }>;
 }
+
+/** Más viajes a la vez de los que tiene en curso cualquier empresa. */
+const FLEET_MAX = 1000;
 
 const toSummaryDto = (trip: TripSummaryRecord): TripList['data'][number] => {
   const count = (...statuses: TripSummaryRecord['statuses']) =>
@@ -109,12 +116,13 @@ export function pendingOf(trip: TripRecord): TripPending {
 export function createTripService(deps: {
   routes: RouteRepository;
   trips: TripRepository;
+  locations: LocationRepository;
   transactions: Transactions;
   routeEditor: RouteEditor;
   dayPlans: DayPlanService;
   clock: () => Date;
 }): TripService {
-  const { routes, trips, transactions, routeEditor, dayPlans, clock } = deps;
+  const { routes, trips, locations, transactions, routeEditor, dayPlans, clock } = deps;
 
   /** Quién va y quién no ese día, contando a cada uno una vez (en su casa). */
   const countsOf = (points: Awaited<ReturnType<DayPlanService['getDay']>>['points']) => {
@@ -250,6 +258,32 @@ export function createTripService(deps: {
         driverId: isAdmin(access) ? id(query.driverId) : access.userId,
       });
       return { data: rows.map(toSummaryDto), total };
+    },
+
+    async fleet(access) {
+      const scope = companyScopeOf(access);
+      const { rows } = await trips.list(scope, { status: 'IN_PROGRESS', page: 1, pageSize: FLEET_MAX });
+      const positions = await locations.latest(
+        scope,
+        rows.map((row) => row.id),
+      );
+      return {
+        data: rows.map((row) => {
+          const point = positions.get(row.id);
+          return {
+            ...toSummaryDto(row),
+            position: point
+              ? {
+                  lat: point.lat,
+                  lng: point.lng,
+                  speed: point.speed,
+                  heading: point.heading,
+                  capturedAt: point.capturedAt.toISOString(),
+                }
+              : null,
+          };
+        }),
+      };
     },
 
     pending: async (access, id) => pendingOf(await findTrip(trips, access, id, { driverOnly: true })),
