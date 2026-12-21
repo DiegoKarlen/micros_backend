@@ -38,10 +38,8 @@ const canonical = (timeZone: string): string | undefined => {
  * (America/Argentina/Buenos_Aires y America/Buenos_Aires son la misma).
  */
 export const isTimeZoneOf = (code: string, timeZone: string): boolean => {
-  const zones = timeZonesOf(code);
-  if (zones.includes(timeZone)) return true;
   const same = canonical(timeZone);
-  return same !== undefined && zones.some((zone) => canonical(zone) === same);
+  return timeZonesOf(code).some((zone) => canonical(zone) === same);
 };
 
 export const countryMessages = {

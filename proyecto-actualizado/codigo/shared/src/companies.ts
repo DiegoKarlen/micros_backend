@@ -41,8 +41,8 @@ export const timeZoneSchema = z
   .refine(isTimeZone, 'Elegí la zona horaria de la lista.');
 
 /**
- * La zona horaria tiene que ser del país (P-04). Si el país o la zona ya tienen su propio error,
- * no se suma otro.
+ * La zona horaria tiene que ser del país (P-04). Si falta uno de los dos (al editar) o ya tiene
+ * su propio error, no se suma otro.
  */
 const timeZoneOfCountry = (country: unknown, timeZone: unknown) =>
   !countrySchema.safeParse(country).success ||
@@ -88,14 +88,10 @@ export const updateCompanyRequestSchema = z
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'Mandá al menos un dato para cambiar.',
   })
-  .refine(
-    (body) =>
-      body.country === undefined || body.timeZone === undefined || timeZoneOfCountry(body.country, body.timeZone),
-    {
-      message: countryMessages.timeZoneOfCountry,
-      path: ['timeZone'],
-    },
-  )
+  .refine((body) => timeZoneOfCountry(body.country, body.timeZone), {
+    message: countryMessages.timeZoneOfCountry,
+    path: ['timeZone'],
+  })
   .meta({ id: 'UpdateCompanyRequest' });
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
