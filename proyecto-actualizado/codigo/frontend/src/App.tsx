@@ -13,6 +13,7 @@ import { PassengerDetail } from './pages/company/PassengerDetail';
 import { Passengers } from './pages/company/Passengers';
 import { RouteDetail } from './pages/company/RouteDetail';
 import { RouteList } from './pages/company/RouteList';
+import { RouteWizard } from './pages/company/RouteWizard';
 import { Vehicles } from './pages/company/Vehicles';
 import { Login } from './pages/public/Login';
 import { ForgotPassword, ResetPassword } from './pages/public/Recovery';
@@ -49,7 +50,9 @@ export function App() {
             <Route element={<CompanyAdmin />}>
               <Route index element={<Navigate to="/vehicles" replace />} />
               <Route path="/routes" element={<RouteList />} />
+              <Route path="/routes/new" element={<RouteWizard />} />
               <Route path="/routes/:id" element={<RouteDetail />} />
+              <Route path="/routes/:id/edit" element={<RouteWizard />} />
               <Route path="/passengers" element={<Passengers />} />
               <Route path="/passengers/:id" element={<PassengerDetail />} />
               <Route path="/passengers/:id/details" element={<LoadDetails />} />

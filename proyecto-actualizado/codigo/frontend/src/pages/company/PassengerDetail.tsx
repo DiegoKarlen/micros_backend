@@ -2,7 +2,7 @@ import type { FamilyMember, Invitation, PassengerDetail as Detail } from '@micro
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiArrowLeft, FiCheckCircle, FiEdit2, FiHome, FiSend, FiUserPlus, FiUserX } from 'react-icons/fi';
+import { FiArrowLeft, FiCalendar, FiCheckCircle, FiEdit2, FiHome, FiSend, FiUserPlus, FiUserX } from 'react-icons/fi';
 import { Link, useParams } from 'react-router';
 import { toast } from 'react-toastify';
 import { invitationsApi, passengersApi } from '../../api/passengers';
@@ -11,6 +11,7 @@ import { InviteDialog, isOpen, ResendDialog } from '../../components/Invitation'
 import { Map } from '../../components/map/Map';
 import { ConfirmDialog } from '../../components/Modal';
 import { PassengerStatusBadge, Rides } from '../../components/Passenger';
+import { datesText, DatesDialog } from '../../components/RouteDialogs';
 import { Section } from '../../components/Section';
 import { WeeklyPlan } from '../../components/WeeklyPlan';
 import { fullName, shortDate } from '../../lib/format';
@@ -126,6 +127,7 @@ function Record({ passenger }: { passenger: Detail }) {
           <WeeklyPlan passenger={passenger} />
         </Section>
         <Addresses addresses={passenger.addresses ?? []} />
+        <PassengerRoutes passenger={passenger} />
         <Section
           title={t('passengers.family')}
           action={
@@ -320,5 +322,54 @@ function Family({ members, onRemove }: { members: FamilyMember[]; onRemove?: (me
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Sus recorridos, con su parada y desde y hasta cuándo viaja; las fechas se cambian acá (R-08). */
+function PassengerRoutes({ passenger }: { passenger: Detail }) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState<NonNullable<Detail['routes']>[number]>();
+  const routes = passenger.routes ?? [];
+  return (
+    <Section title={t('routes.title')}>
+      {routes.length === 0 ? (
+        <p className="form-help">{t('passengers.noRoutes')}</p>
+      ) : (
+        <ul className="detail-list">
+          {routes.map((one) => (
+            <li key={one.id}>
+              <span className="stop-text">
+                <Link to={`/routes/${one.id}`}>{one.name}</Link>
+                <small>
+                  {[
+                    t(`routes.direction.${one.direction}`),
+                    ...one.stops.map(({ name, position }) => t('routes.stopOf', { number: position, name })),
+                    datesText(one.startDate, one.endDate),
+                  ].join(' · ')}
+                </small>
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label={t('routes.changeDatesIn', { name: one.name })}
+                onClick={() => setEditing(one)}
+              >
+                <FiCalendar aria-hidden />
+                {t('routes.changeDates')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && (
+        <DatesDialog
+          routeId={editing.id}
+          passenger={passenger}
+          startDate={editing.startDate}
+          endDate={editing.endDate}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+    </Section>
   );
 }

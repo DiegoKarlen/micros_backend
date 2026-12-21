@@ -109,13 +109,15 @@ export function Vehicles() {
   );
 }
 
-function VehicleForm({
+export function VehicleForm({
   vehicle,
   queryKey,
+  onSaved,
   onClose,
 }: {
   vehicle: Vehicle | undefined;
   queryKey: string[];
+  onSaved?(vehicle: Vehicle): void;
   onClose(): void;
 }) {
   const { t } = useTranslation();
@@ -128,6 +130,7 @@ function VehicleForm({
   const form = useForm(createVehicleRequestSchema, async (body) => {
     const saved = await (vehicle ? vehiclesApi.update(vehicle.id, body) : vehiclesApi.create(body));
     toast.success(t(vehicle ? 'vehicles.updated' : 'vehicles.created', { plate: saved.licensePlate }));
+    onSaved?.(saved);
     onClose();
     await queryClient.invalidateQueries({ queryKey });
   });

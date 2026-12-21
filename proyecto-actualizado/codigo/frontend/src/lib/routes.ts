@@ -12,6 +12,9 @@ export function describeDays(days: number[]): string {
 }
 
 /** Los destinos van con letra: A, B, C… */
+/** «21/12/2026», sin pasar por la hora: la fecha es la misma en cualquier zona. */
+export const dayLabel = (iso: string) => iso.split('-').reverse().map(Number).join('/');
+
 export const destinationBadge = (index: number) => String.fromCharCode(65 + index);
 
 /** «2026-12-21», el día de la compu, que es el de la empresa (no se mira la hora del servidor). */
