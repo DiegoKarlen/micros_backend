@@ -116,10 +116,12 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
       { type: 'OTHER_STOPS', count: 1, passed: 0 },
     ]);
 
+    // Leo subió y Ana y Sol todavía esperan: de las dos casas ajenas, pasó una.
+    await world.mark([['Leo', 'BOARDED', 1]]);
+    expect((await world.view()).trip.timeline[2]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 1 });
     await world.mark([
       ['Ana', 'NO_SHOW', 1],
       ['Ana', 'BOARDED', 2],
-      ['Leo', 'BOARDED', 3],
     ]);
     const body = await world.view();
     expect(body.phrase).toBe('Ana subió.');
@@ -164,6 +166,11 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
     const world = await following('RETURN');
     await world.start();
     await world.gps(-34.95, 1);
+    // En la vuelta un destino ajeno pasó cuando el micro sale de ahí («Salí de»).
+    expect((await world.view()).trip.timeline[1]).toEqual({ type: 'OTHER_STOPS', count: 1, passed: 0 });
+    await world.mark([['Sol', 'NO_SHOW', 1]]);
+    await world.action('depart', 'Club', 1);
+    expect((await world.view()).trip.timeline[1]).toEqual({ type: 'OTHER_STOPS', count: 1, passed: 1 });
     const waiting = await world.view();
     expect(waiting.phrase).toBe('El micro todavía no salió de Escuela.');
     expect(waiting.trip).toMatchObject({ inWindow: false, position: null });
@@ -176,7 +183,7 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
     await world.action('depart', 'Escuela', 2);
     const riding = await world.view();
     expect(riding.phrase).toBe('Ana va camino a casa.');
-    // Leo va arriba y Sol todavía no subió en el club: ninguna de sus casas pasó; Ana no bajó todavía.
+    // Leo va arriba y Sol no estaba en el club: su casa ya no espera a nadie; Ana no bajó todavía.
     expect(riding.trip.timeline.map((item: { type: string }) => item.type)).toEqual([
       'START',
       'OTHER_STOPS',
@@ -184,7 +191,7 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
       'OTHER_STOPS',
       'HOME',
     ]);
-    expect(riding.trip.timeline[3]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 0 });
+    expect(riding.trip.timeline[3]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 1 });
     expect(riding.trip.timeline[4]).toMatchObject({ type: 'HOME', passedAt: null });
     expect(riding.trip).toMatchObject({ inWindow: true, position: { lat: -34.95 } });
     expect(riding.trip.timeline.find((item: { type: string }) => item.type === 'DESTINATION')).toMatchObject({
@@ -300,18 +307,60 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
       expect((await world.view()).trip.remaining).toBeNull();
     });
 
-    it('[F-07] a skipped stop behind the bus does not count, and a home where nobody waits is not a stop', async () => {
+    it('[F-07] a stop skipped behind the bus does not count, whether the next one got on or was not there', async () => {
+      for (const sol of ['BOARDED', 'NO_SHOW']) {
+        const world = await following();
+        await world.start();
+        await world.gps(-34.95, 1);
+        const school = world.trip().stops.find((one) => one.name === 'Escuela')!;
+        // Ana subió; en la casa C pasaron por Sol sin parar en la de Leo: la B quedó atrás.
+        await world.mark([
+          ['Ana', 'BOARDED', 2],
+          ['Sol', sol, 3],
+        ]);
+        world.distances.requests.length = 0;
+        await world.view();
+        expect(world.distances.requests, sol).toEqual([[{ lat: -34.95, lng: -56.16 }, point(school)]]);
+      }
+    });
+
+    it('[F-07] on the way to a later destination, the bus goes through the destinations it has not done yet', async () => {
       const world = await following();
+      const solFamily = await world.family([world.sol.id]);
       await world.start();
       await world.gps(-34.95, 1);
-      const stops = world.trip().stops;
-      const at = (name: string) => point(stops.find((one) => one.name === name)!);
-      // Sol subió en la casa C sin que pasaran por la de Leo: la B quedó atrás.
-      await world.mark([['Sol', 'BOARDED', 2]]);
+      const at = (name: string) => point(world.trip().stops.find((one) => one.name === name)!);
+      await world.mark([
+        ['Ana', 'BOARDED', 2],
+        ['Leo', 'BOARDED', 3],
+        ['Sol', 'BOARDED', 4],
+      ]);
       world.distances.requests.length = 0;
-      const sister = await world.family([world.ana.id]);
-      await world.view(sister);
-      expect(world.distances.requests).toEqual([[{ lat: -34.95, lng: -56.16 }, at('Casa A')]]);
+      expect((await world.view(solFamily, world.sol.id)).trip.remaining).toEqual({
+        meters: 2000,
+        minutes: 10,
+        to: 'DESTINATION',
+      });
+      expect(world.distances.requests).toEqual([[{ lat: -34.95, lng: -56.16 }, at('Escuela'), at('Club')]]);
+    });
+
+    it('[F-07] on the way back, a home skipped behind the last one where someone got off does not count', async () => {
+      const world = await following('RETURN');
+      await world.start();
+      await world.gps(-34.95, 1);
+      await world.mark([['Sol', 'BOARDED', 1]]);
+      await world.action('depart', 'Club', 1);
+      await world.mark([
+        ['Ana', 'BOARDED', 2],
+        ['Leo', 'BOARDED', 2],
+      ]);
+      await world.action('depart', 'Escuela', 3);
+      // Leo bajó en la casa B sin que pasaran por la de Sol, que sigue arriba.
+      await world.mark([['Leo', 'DROPPED_OFF', 4]]);
+      world.distances.requests.length = 0;
+      await world.view();
+      const home = world.trip().stops.find((one) => one.name === 'Casa A')!;
+      expect(world.distances.requests).toEqual([[{ lat: -34.95, lng: -56.16 }, point(home)]]);
     });
 
     it('[F-07] on the way back, to her home through the homes where someone still gets off', async () => {

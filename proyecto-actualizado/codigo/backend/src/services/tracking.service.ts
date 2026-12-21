@@ -1,6 +1,7 @@
 import type { Tracking, TrackingTimelineItem } from '@micros/shared';
 import type { Clock } from '../lib/clock';
 import type { Point, RouteDistances } from '../lib/route-distances';
+import { createTtlCache } from '../lib/ttl-cache';
 import type { FamilyMemberRepository } from '../repositories/family-member.repository';
 import type { LocationRepository } from '../repositories/location.repository';
 import type { MarkRecord, TripPassengerRecord, TripRecord, TripRepository } from '../repositories/trip.repository';
@@ -152,25 +153,20 @@ export function createTrackingService(deps: {
 }): TrackingService {
   const { familyAccess, familyMembers, trips, locations, users, routeEditor, distances, clock } = deps;
   /**
-   * La última cuenta de cada viaje y pasajero: se reusa 30 s mientras las paradas por hacer sean las
-   * mismas, aunque el micro se haya movido, para no pedirle al proveedor con cada punto del GPS.
+   * Las cuentas de cada viaje, por las paradas que faltan: se reusan 30 s aunque el micro se haya
+   * movido, para no pedirle al proveedor con cada punto del GPS. Dos hermanos con el mismo camino comparten la cuenta.
    */
-  const cache = new Map<string, { key: string; until: number; meters: number; minutes: number }>();
+  const cache = createTtlCache<{ meters: number; minutes: number }>(REMAINING_CACHE_MS, clock);
 
   async function remainingOf(trip: TripRecord, one: One, from: Point) {
     const { to, points } = remainingRoute(trip, one, from);
-    const id = `${trip.id}:${one.id}`;
-    const key = JSON.stringify(points.slice(1));
-    const now = clock().getTime();
-    const cached = cache.get(id);
-    if (cached && cached.key === key && cached.until > now)
-      return { to, meters: cached.meters, minutes: cached.minutes };
-    // Lo vencido se va, así el mapa no crece con los viajes de días anteriores.
-    for (const [other, entry] of cache) if (entry.until <= now) cache.delete(other);
+    const key = `${trip.id}:${JSON.stringify(points.slice(1))}`;
+    const cached = cache.get(key);
+    if (cached) return { to, ...cached };
     const legs = await distances.legs(points);
     const meters = Math.round(legs.reduce((sum, leg) => sum + leg.meters, 0));
     const minutes = Math.round(legs.reduce((sum, leg) => sum + leg.seconds, 0) / 60);
-    cache.set(id, { key, until: now + REMAINING_CACHE_MS, meters, minutes });
+    cache.set(key, { meters, minutes });
     return { to, meters, minutes };
   }
 
