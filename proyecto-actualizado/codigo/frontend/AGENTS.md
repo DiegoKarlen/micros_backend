@@ -59,6 +59,10 @@ Decidido por Diego (18/12/2026):
 - **Ver un día** pide `GET /routes/:id/day`: solo lo de ese día, con quién no viaja y cuántos van en cada tramo (R-15). Hoy y mañana son los de la compu.
 - **La ocupación** se avisa en rojo si no entran, pero no impide nada (R-10, RN-34).
 - El mapa recibe `pins` con `badge` (número o letra) y `line` para unir los puntos en orden.
+- **El asistente** (`RouteWizard.tsx`, R-04) crea (`/routes/new`) y edita (`/routes/:id/edit`) con los mismos 5 pasos: destinos, pasajeros, días y horarios, camioneta y conductor, y revisar. Cada paso se guarda al seguir; en un borrador además se guarda `wizardStep`, así «Seguir armándolo» vuelve al mismo paso. El paso va en la dirección (`?step=`).
+- El primer paso crea el borrador (con su vuelta si es ida y vuelta) y la API copia a la vuelta lo que se cambia en la ida mientras las dos son borrador; solo la hora de la vuelta se manda aparte, en el paso 3.
+- Sin salir del asistente se puede crear un destino, sumar un pasajero, reenviar el link de uno que espera a la familia y agregar una camioneta: son los mismos diálogos de sus pantallas. Los pasos comparten `components/Steps.tsx` con «Cargar los datos yo» y la lista de paradas (`components/RouteStops.tsx`) con la ficha.
+- Un recorrido confirmado se edita igual, pero el último paso no confirma: vuelve a la ficha.
 
 ## Cómo sumar una pantalla
 

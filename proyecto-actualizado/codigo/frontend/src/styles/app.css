@@ -1362,3 +1362,51 @@ tbody tr:hover {
     padding-left: 42px;
   }
 }
+
+/* Asistente de recorridos */
+.choice-list,
+.check-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice-card {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.choice-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.choice-check {
+  align-items: flex-start;
+}
+
+.radio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.day-chip {
+  text-transform: capitalize;
+}
+
+.steps-add .form-group {
+  flex: 1 1 260px;
+  margin-bottom: 0;
+}
+
+.steps-add {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}

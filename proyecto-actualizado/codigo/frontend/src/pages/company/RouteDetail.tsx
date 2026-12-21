@@ -1,18 +1,19 @@
 import type { RouteDay, RouteDetail as Detail } from '@micros/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiArrowDown, FiArrowLeft, FiArrowUp, FiCheckCircle, FiSlash, FiTrash2 } from 'react-icons/fi';
+import { FiArrowLeft, FiCheckCircle, FiEdit2, FiSlash, FiTrash2 } from 'react-icons/fi';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'react-toastify';
 import { routesApi } from '../../api/routes';
 import { Loading, LoadError } from '../../components/Feedback';
-import { Map, type Pin } from '../../components/map/Map';
+import type { Pin } from '../../components/map/Map';
 import { ConfirmDialog } from '../../components/Modal';
 import { RouteStatusBadge } from '../../components/Route';
+import { Occupancy, RouteMap, RoutePoint, RouteStops } from '../../components/RouteStops';
 import { Section } from '../../components/Section';
 import { enumerate, fullName } from '../../lib/format';
-import { addDays, describeDays, destinationBadge, isoDate, routePins } from '../../lib/routes';
+import { addDays, describeDays, destinationBadge, isoDate } from '../../lib/routes';
 import { messageOf } from '../../lib/use-form';
 import { useCompany } from '../../session/session';
 
@@ -83,6 +84,12 @@ function Record({ route }: { route: Detail }) {
       {route.status !== 'ACTIVE' && (
         <div className="alert alert-warning notice">
           <p>{t(route.status === 'DRAFT' ? 'routes.draftHelp' : 'routes.inactiveHelp')}</p>
+          {route.status === 'DRAFT' && (
+            <Link className="btn btn-primary btn-sm" to={`/routes/${route.id}/edit`}>
+              <FiEdit2 aria-hidden />
+              {t('routes.continueDraft')}
+            </Link>
+          )}
         </div>
       )}
 
@@ -117,94 +124,9 @@ function Record({ route }: { route: Detail }) {
         )}
       </div>
 
-      {date ? <Day route={route} date={date} /> : <Plan route={route} />}
+      {date ? <Day route={route} date={date} /> : <RouteStops route={route} />}
       <More route={route} />
     </>
-  );
-}
-
-/** Las paradas de siempre, que se ordenan con flechas (R-01). */
-function Plan({ route }: { route: Detail }) {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const companyId = useCompany().id;
-  const [saving, setSaving] = useState(false);
-
-  const move = async (index: number, delta: number) => {
-    const ids = route.stops.map(({ id }) => id);
-    [ids[index], ids[index + delta]] = [ids[index + delta]!, ids[index]!];
-    setSaving(true);
-    try {
-      const saved = await routesApi.setStopOrder(route.id, ids);
-      queryClient.setQueryData([companyId, 'routes', 'detail', route.id], saved);
-      toast.success(t('routes.orderSaved'));
-      // La vuelta en borrador se acomoda sola (D-48), y la lista muestra otros datos.
-      await queryClient.invalidateQueries({ queryKey: [companyId, 'routes'] });
-    } catch (error) {
-      toast.error(messageOf(error));
-    }
-    setSaving(false);
-  };
-
-  const stops = route.stops.map((stop, index) => (
-    <Point
-      key={stop.id}
-      badge={String(index + 1)}
-      name={stop.name}
-      detail={[
-        enumerate(stop.passengers.map(({ firstName }) => firstName)),
-        t('routes.around', { time: stop.estimatedTime }),
-      ]}
-    >
-      <div className="row-actions">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          aria-label={t('routes.moveUpOf', { name: stop.name })}
-          disabled={saving || index === 0}
-          onClick={() => void move(index, -1)}
-        >
-          <FiArrowUp aria-hidden />
-          {t('routes.moveUp')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          aria-label={t('routes.moveDownOf', { name: stop.name })}
-          disabled={saving || index === route.stops.length - 1}
-          onClick={() => void move(index, 1)}
-        >
-          <FiArrowDown aria-hidden />
-          {t('routes.moveDown')}
-        </button>
-      </div>
-    </Point>
-  ));
-  const destinations = route.destinations.map((destination, index) => (
-    <Point
-      key={destination.id}
-      badge={destinationBadge(index)}
-      destination
-      name={destination.name}
-      detail={[t('routes.around', { time: destination.estimatedTime })]}
-    />
-  ));
-  const without = route.withoutStop.map(({ firstName }) => firstName);
-
-  return (
-    <div className="detail-grid">
-      <Section title={t('routes.stops')}>
-        {route.stops.length === 0 && <p className="form-help">{t('routes.noStops')}</p>}
-        <ol className="stop-list">{route.direction === 'OUTBOUND' ? [stops, destinations] : [destinations, stops]}</ol>
-        <Occupancy occupancy={route.occupancy} />
-        {without.length > 0 && (
-          <div className="alert alert-warning">
-            <p>{t('routes.withoutStop', { names: enumerate(without) })}</p>
-          </div>
-        )}
-      </Section>
-      <RouteMap name={route.name} pins={routePins(route)} />
-    </div>
   );
 }
 
@@ -234,7 +156,7 @@ function Day({ route, date }: { route: Detail; date: string }) {
         {!points.some(({ type }) => type === 'STOP') && <p>{t('routes.nobodyThatDay')}</p>}
         <ol className="stop-list">
           {points.map((point, index) => (
-            <Point
+            <RoutePoint
               key={pins[index]!.id}
               badge={pins[index]!.badge!}
               destination={point.type === 'DESTINATION'}
@@ -276,60 +198,6 @@ function dayPins(points: RouteDay['points']): Pin[] {
   });
 }
 
-function Point({
-  badge,
-  destination,
-  name,
-  detail,
-  children,
-}: {
-  badge: string;
-  destination?: boolean;
-  name: string;
-  detail: string[];
-  children?: ReactNode;
-}) {
-  return (
-    <li>
-      <span className={destination ? 'stop-badge stop-badge-destination' : 'stop-badge'} aria-hidden>
-        {badge}
-      </span>
-      <span className="stop-text">
-        <strong>{name}</strong>
-        <small>{detail.filter(Boolean).join(' · ')}</small>
-      </span>
-      {children}
-    </li>
-  );
-}
-
-/** Cuántos van en el tramo más cargado; si no entran, en rojo, pero se puede guardar igual (R-10). */
-function Occupancy({ occupancy: { peak, seats, overCapacity } }: { occupancy: Detail['occupancy'] }) {
-  const { t } = useTranslation();
-  if (overCapacity) {
-    return (
-      <div className="alert alert-danger" role="alert">
-        <p>{t('routes.overCapacity', { peak, seats })}</p>
-      </div>
-    );
-  }
-  return (
-    <p className="form-help">
-      {seats === null ? t('routes.occupancyNoSeats', { count: peak }) : t('routes.occupancy', { peak, seats })}
-    </p>
-  );
-}
-
-function RouteMap({ name, pins }: { name: string; pins: Pin[] }) {
-  const { t } = useTranslation();
-  const label = t('routes.mapOf', { name });
-  return (
-    <div className="card detail-section route-map">
-      <Map label={label} pins={pins} line />
-    </div>
-  );
-}
-
 /** Desactivar, activar y borrar (R-17, RN-32). */
 function More({ route }: { route: Detail }) {
   const { t } = useTranslation();
@@ -360,6 +228,13 @@ function More({ route }: { route: Detail }) {
   return (
     <Section title={t('routes.more')}>
       <div className="row-actions">
+        {/* El borrador sigue desde el aviso de arriba, por donde iba. */}
+        {route.status !== 'DRAFT' && (
+          <Link className="btn btn-secondary" to={`/routes/${route.id}/edit?step=1`}>
+            <FiEdit2 aria-hidden />
+            {t('routes.editWizard')}
+          </Link>
+        )}
         {route.status === 'ACTIVE' && (
           <button type="button" className="btn btn-secondary" onClick={() => setAsking('deactivate')}>
             <FiSlash aria-hidden />
