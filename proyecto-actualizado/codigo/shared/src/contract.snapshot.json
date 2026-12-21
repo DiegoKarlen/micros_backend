@@ -1190,8 +1190,7 @@
   },
   "countrySchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "type": "string",
-    "pattern": "^[A-Z]{2}$"
+    "type": "string"
   },
   "createAddressRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4717,8 +4716,7 @@
             "maxLength": 120
           },
           "country": {
-            "type": "string",
-            "pattern": "^[A-Z]{2}$"
+            "type": "string"
           },
           "timeZone": {
             "type": "string",
@@ -7981,8 +7979,7 @@
             "maxLength": 120
           },
           "country": {
-            "type": "string",
-            "pattern": "^[A-Z]{2}$"
+            "type": "string"
           },
           "timeZone": {
             "type": "string",
