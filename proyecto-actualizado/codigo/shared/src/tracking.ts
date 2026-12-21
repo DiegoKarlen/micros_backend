@@ -42,6 +42,16 @@ export const trackingSchema = z
         driver: z.object({ firstName: z.string(), lastName: z.string(), phone: z.string() }),
         vehicle: z.object({ licensePlate: z.string() }),
         position: tripPositionSchema.nullable().describe('null fuera de la ventana o sin puntos del GPS todavía'),
+        remaining: z
+          .object({
+            meters: z.number().int(),
+            minutes: z.number().int(),
+            to: z.enum(['HOME', 'DESTINATION']).describe('Hasta su parada o hasta su destino'),
+          })
+          .nullable()
+          .describe(
+            'Cuánto falta por las calles, en el orden del recorrido y con las paradas que faltan antes (F-07). null fuera de la ventana o sin posición',
+          ),
         timeline: z.array(trackingTimelineItemSchema),
       })
       .nullable()
