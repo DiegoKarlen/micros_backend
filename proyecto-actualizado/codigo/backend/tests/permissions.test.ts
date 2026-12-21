@@ -16,6 +16,16 @@ const ENDPOINTS: {
   /** El service lo rechaza aunque la matriz lo deje, por una regla propia. */
   refusedFor?: Role;
 }[] = [
+  // Antes de member.driveMyself, que le suma el rol de conductor al administrador.
+  { method: 'get', path: '/trips/today', action: 'trip.today', doc8: ['DRIVER'] },
+  {
+    method: 'post',
+    path: '/trips',
+    action: 'trip.start',
+    doc8: ['DRIVER'],
+    body: { routeId: ':route', clientId: '0b5c7f4e-8d1a-4c2b-9e3f-1a2b3c4d5e6f' },
+  },
+  { method: 'get', path: '/trips/:trip', action: 'trip.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'get', path: '/companies/current', action: 'company.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'patch', path: '/companies/current', action: 'company.update', doc8: ['ADMIN'], body: { name: 'Sur' } },
   { method: 'get', path: '/members', action: 'member.list', doc8: ['ADMIN'] },
@@ -326,12 +336,33 @@ describe('matriz de permisos (A-11)', () => {
       };
     };
 
+    /** Un viaje en curso del conductor, de un recorrido nuevo. */
+    const freshTrip = async () => {
+      const route = memory.addRoute(world.company.id, driverId, 'Ida', { vehicleId: vehicle.id });
+      const created = await memory.repositories.trips.create(
+        { companyId: world.company.id },
+        {
+          routeId: route.id,
+          date: '2026-12-16',
+          direction: 'OUTBOUND',
+          driverId,
+          vehicleId: vehicle.id,
+          clientId: crypto.randomUUID(),
+          startedAt: new Date(),
+          stops: [],
+          passengers: [],
+        },
+      );
+      return created as bigint;
+    };
+
     const results: string[] = [];
     for (const endpoint of ENDPOINTS) {
       for (const role of ROLES) {
         const child = Object.entries({
           ...(await freshChild(role)),
-          ...(endpoint.path.startsWith('/routes') && freshRoute()),
+          ...((endpoint.path.startsWith('/routes') || endpoint.path.startsWith('/trips')) && freshRoute()),
+          ...(endpoint.path.includes(':trip') && { ':trip': await freshTrip() }),
         });
         const fill = (text: string) => child.reduce((done, [key, id]) => done.replace(key, id.toString()), text);
         const path = fill(endpoint.path)

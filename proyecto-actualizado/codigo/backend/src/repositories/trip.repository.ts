@@ -1,0 +1,213 @@
+import type { RouteDirection, TripPassengerStatus, TripStatus } from '@micros/shared';
+import type { PrismaClient } from '../generated/prisma/client';
+import { fromDbDate, fromDbTime, toDbDate, toDbTime } from '../lib/dates';
+import { companyData, companyWhere, type CompanyScope } from './company-scope';
+import { dbOf, type Tx } from './transaction';
+
+type Person = { id: bigint; firstName: string; lastName: string };
+
+export interface TripStopRecord {
+  id: bigint;
+  type: 'ADDRESS' | 'DESTINATION';
+  stopId: bigint | null;
+  destinationId: bigint | null;
+  name: string;
+  addressLine: string;
+  lat: number;
+  lng: number;
+  estimatedTime: string | null;
+  arrivedAt: Date | null;
+  departedAt: Date | null;
+}
+
+export interface TripPassengerRecord {
+  id: bigint;
+  passenger: Person;
+  homeStopId: bigint;
+  destinationStopId: bigint;
+  status: TripPassengerStatus;
+}
+
+/** Un viaje con su foto: paradas en orden y pasajeros (RN-41). */
+export interface TripRecord {
+  id: bigint;
+  route: { id: bigint; name: string };
+  date: string;
+  direction: RouteDirection;
+  status: TripStatus;
+  clientId: string;
+  startedAt: Date;
+  finishedAt: Date | null;
+  driver: Person;
+  vehicle: { id: bigint; licensePlate: string; seats: number };
+  stops: TripStopRecord[];
+  passengers: TripPassengerRecord[];
+}
+
+/** Lo que se copia al iniciar. Cada pasajero dice su parada y su destino por su lugar en `stops`. */
+export interface NewTrip {
+  routeId: bigint;
+  date: string;
+  direction: RouteDirection;
+  driverId: bigint;
+  vehicleId: bigint;
+  clientId: string;
+  startedAt: Date;
+  stops: Omit<TripStopRecord, 'id' | 'arrivedAt' | 'departedAt'>[];
+  passengers: { passengerId: bigint; homeStop: number; destinationStop: number; status: 'PENDING' | 'NOT_RIDING' }[];
+}
+
+export interface TripRepository {
+  findById(scope: CompanyScope, id: bigint, tx?: Tx): Promise<TripRecord | null>;
+  findByClientId(scope: CompanyScope, clientId: string, tx?: Tx): Promise<TripRecord | null>;
+  /** El viaje en curso de cada recorrido que tiene uno (RN-40). */
+  inProgress(scope: CompanyScope, routeIds: bigint[], tx?: Tx): Promise<Map<bigint, bigint>>;
+  /**
+   * Crea el viaje con su foto; va en una transacción. Los índices únicos de `in_progress_route_id` y
+   * `client_id` no dejan dos en curso del mismo recorrido ni dos con el mismo `clientId`, aunque
+   * lleguen a la vez (V-03): en los dos casos, TAKEN.
+   */
+  create(scope: CompanyScope, trip: NewTrip, tx?: Tx): Promise<bigint | 'TAKEN'>;
+}
+
+const person = { select: { id: true, firstName: true, lastName: true } } as const;
+
+const select = {
+  id: true,
+  date: true,
+  direction: true,
+  status: true,
+  clientId: true,
+  startedAt: true,
+  finishedAt: true,
+  route: { select: { id: true, name: true } },
+  driver: person,
+  vehicle: { select: { id: true, licensePlate: true, seats: true } },
+  tripStops: {
+    orderBy: { sortOrder: 'asc' },
+    select: {
+      id: true,
+      type: true,
+      stopId: true,
+      destinationId: true,
+      name: true,
+      addressLine: true,
+      lat: true,
+      lng: true,
+      estimatedTime: true,
+      arrivedAt: true,
+      departedAt: true,
+    },
+  },
+  tripPassengers: {
+    orderBy: { id: 'asc' },
+    select: { id: true, homeStopId: true, destinationStopId: true, status: true, passenger: person },
+  },
+} as const;
+
+type Row = NonNullable<Awaited<ReturnType<PrismaClient['trip']['findFirst']>>> & {
+  route: { id: bigint; name: string };
+  driver: Person;
+  vehicle: { id: bigint; licensePlate: string; seats: number };
+  tripStops: (Omit<TripStopRecord, 'lat' | 'lng' | 'estimatedTime'> & {
+    lat: { toNumber(): number };
+    lng: { toNumber(): number };
+    estimatedTime: Date | null;
+  })[];
+  tripPassengers: (Omit<TripPassengerRecord, 'passenger'> & { passenger: Person })[];
+};
+
+const toRecord = (row: Row): TripRecord => ({
+  id: row.id,
+  route: row.route,
+  date: fromDbDate(row.date),
+  direction: row.direction,
+  status: row.status,
+  clientId: row.clientId,
+  startedAt: row.startedAt,
+  finishedAt: row.finishedAt,
+  driver: row.driver,
+  vehicle: row.vehicle,
+  stops: row.tripStops.map((stop) => ({
+    ...stop,
+    lat: stop.lat.toNumber(),
+    lng: stop.lng.toNumber(),
+    estimatedTime: stop.estimatedTime && fromDbTime(stop.estimatedTime),
+  })),
+  passengers: row.tripPassengers,
+});
+
+const isUniqueViolation = (error: unknown) =>
+  typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
+
+export function createTripRepository(prisma: PrismaClient): TripRepository {
+  async function findOne(scope: CompanyScope, where: object, tx?: Tx) {
+    const row = await dbOf(prisma, tx).trip.findFirst({ where: companyWhere(scope, where), select });
+    return row ? toRecord(row as unknown as Row) : null;
+  }
+
+  return {
+    findById: (scope, id, tx) => findOne(scope, { id }, tx),
+    findByClientId: (scope, clientId, tx) => findOne(scope, { clientId }, tx),
+
+    async inProgress(scope, routeIds, tx) {
+      const rows = await dbOf(prisma, tx).trip.findMany({
+        where: companyWhere(scope, { status: 'IN_PROGRESS' as const, routeId: { in: routeIds } }),
+        select: { id: true, routeId: true },
+      });
+      return new Map(rows.map((row) => [row.routeId, row.id]));
+    },
+
+    async create(scope, trip, tx) {
+      const db = dbOf(prisma, tx);
+      try {
+        const { id } = await db.trip.create({
+          data: companyData(scope, {
+            routeId: trip.routeId,
+            date: toDbDate(trip.date),
+            direction: trip.direction,
+            status: 'IN_PROGRESS' as const,
+            inProgressRouteId: trip.routeId,
+            driverId: trip.driverId,
+            vehicleId: trip.vehicleId,
+            clientId: trip.clientId,
+            startedAt: trip.startedAt,
+          }),
+          select: { id: true },
+        });
+        const stopIds: bigint[] = [];
+        for (const [sortOrder, stop] of trip.stops.entries()) {
+          const created = await db.tripStop.create({
+            data: {
+              tripId: id,
+              sortOrder,
+              type: stop.type,
+              stopId: stop.stopId,
+              destinationId: stop.destinationId,
+              name: stop.name,
+              addressLine: stop.addressLine,
+              lat: stop.lat,
+              lng: stop.lng,
+              estimatedTime: stop.estimatedTime && toDbTime(stop.estimatedTime),
+            },
+            select: { id: true },
+          });
+          stopIds.push(created.id);
+        }
+        await db.tripPassenger.createMany({
+          data: trip.passengers.map((one) => ({
+            tripId: id,
+            passengerId: one.passengerId,
+            homeStopId: stopIds[one.homeStop]!,
+            destinationStopId: stopIds[one.destinationStop]!,
+            status: one.status,
+          })),
+        });
+        return id;
+      } catch (error) {
+        if (isUniqueViolation(error)) return 'TAKEN';
+        throw error;
+      }
+    },
+  };
+}

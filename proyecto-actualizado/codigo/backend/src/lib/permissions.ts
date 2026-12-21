@@ -93,6 +93,10 @@ export const PERMISSIONS = {
   'route.activate': company('ADMIN'),
   'route.deactivate': company('ADMIN'),
   'route.delete': company('ADMIN'),
+  // 12. Viajes (V-01 a V-19). El conductor ve solo los suyos (trip.service).
+  'trip.today': company('DRIVER'),
+  'trip.start': company('DRIVER'),
+  'trip.read': company('ADMIN', 'DRIVER'),
   // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
   'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)

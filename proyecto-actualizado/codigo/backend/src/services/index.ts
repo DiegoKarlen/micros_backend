@@ -25,6 +25,7 @@ import { createMembershipService, type MembershipService } from './membership.se
 import { createPlaceService, type PlaceService } from './place.service';
 import { createRetentionService, type RetentionService } from './retention.service';
 import { createDayPlanService, type DayPlanService } from './day-plan.service';
+import { createTripService, type TripService } from './trip.service';
 import { createRouteAssignmentService, type RouteAssignmentService } from './route-assignment.service';
 import { createRouteEditor } from './route-editor';
 import { createRouteService, type RouteService } from './route.service';
@@ -58,6 +59,7 @@ export interface Services {
   stops: StopService;
   routeAssignments: RouteAssignmentService;
   dayPlans: DayPlanService;
+  trips: TripService;
 }
 
 export interface ServiceDeps {
@@ -140,6 +142,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     clock: deps.clock,
   };
   const routeEditor = createRouteEditor(shared);
+  const dayPlans = createDayPlanService({ ...shared, routeEditor, distances: deps.distances });
   const members = createMemberService({ members: repositories.members, changeLog, clock: deps.clock });
   return {
     health: createHealthService(repositories.health),
@@ -180,6 +183,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     routes: createRouteService({ ...shared, routeEditor }),
     stops: createStopService({ ...shared, routeEditor }),
     routeAssignments: createRouteAssignmentService({ ...shared, routeEditor }),
-    dayPlans: createDayPlanService({ ...shared, routeEditor, distances: deps.distances }),
+    dayPlans,
+    trips: createTripService({ ...shared, routeEditor, dayPlans }),
   };
 }

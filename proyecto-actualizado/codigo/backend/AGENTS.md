@@ -129,6 +129,13 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Horas por las calles (R-06):** `lib/route-distances.ts` define `RouteDistances`, con Google Routes u OSRM según `ROUTES_PROVIDER` (`auto`: Google si hay `GOOGLE_MAPS_API_KEY`; si no, OSRM si hay `OSRM_URL`). Si falla, o no hay ninguno, se estima en línea recta a 20 km/h. En producción la API no arranca sin un proveedor de calles (D-48; cuál, está pendiente). Se le pregunta después de la transacción, para no tener la base bloqueada; si el camino cambió mientras tanto, esas horas se descartan. Los tests usan `MemoryRouteDistances` (`testServices().distances`).
 - **Transacciones:** van en `READ COMMITTED`, para que quien esperó un bloqueo lea lo que dejó el otro.
 
+## Viajes (V-01 a V-19)
+
+- **`TripService`** (doc 8, módulo 12): `today` lista los recorridos activos del conductor que salen hoy en la zona de la empresa (`routeEditor.todayIn`), y `start` inicia el viaje. Los dos usan `DayPlanService.getDay`, así el viaje copia exactamente lo que la empresa ve en «Ver un día»: paradas, destinos, horas y quién no viaja (RN-41). Lo que cambie después en el recorrido no toca el viaje.
+- **Uno en curso por recorrido (V-03, RN-40):** lo asegura el índice único de `trip.in_progress_route_id` (vale el id del recorrido mientras está en curso, y nulo después). `trips.create` devuelve `'TAKEN'` si choca con él o con `client_id`; el service busca entonces el viaje por `clientId`: si es el mismo pedido repetido, lo devuelve (200); si no, 409.
+- **Solo el conductor del recorrido** inicia su viaje, aunque además sea administrador. La empresa ve cualquier viaje; el conductor, solo los suyos (404 para el resto).
+- Los avisos (N-01 y los demás) todavía no salen: llegan con el módulo de avisos.
+
 ## Cómo crear un endpoint nuevo
 
 Con `GET /api/v1/health` de ejemplo (RNF-16):

@@ -12,3 +12,4 @@ export * from './places';
 export * from './routes';
 export * from './passengers';
 export * from './families';
+export * from './trips';

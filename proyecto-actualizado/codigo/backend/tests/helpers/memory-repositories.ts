@@ -3,6 +3,7 @@ import type { Repositories } from '../../src/repositories';
 import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../src/repositories/address.repository';
 import type { FamilyRecord } from '../../src/repositories/family.repository';
 import type { RouteChanges, RouteRecord } from '../../src/repositories/route.repository';
+import type { TripRecord } from '../../src/repositories/trip.repository';
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
@@ -208,6 +209,8 @@ export function memoryRepositories() {
   const vehicles: StoredVehicle[] = [];
   const destinations: StoredDestination[] = [];
   const trips: { companyId: bigint | null; driverId: bigint }[] = [];
+  /** Los viajes con su foto (módulo 12). */
+  const fullTrips: (TripRecord & { companyId: bigint; routeId: bigint })[] = [];
   /** El histórico que borra la retención (RN-70): viajes (con lo que cuelga de ellos) y avisos. */
   const history: { trips: { id: bigint; startedAt: Date }[]; notifications: { id: bigint; createdAt: Date }[] } = {
     trips: [],
@@ -315,6 +318,9 @@ export function memoryRepositories() {
 
   const scopedRoute = (scope: { companyId: bigint }, routeId: bigint) =>
     routes.find((route) => route.id === routeId && route.companyId === scope.companyId);
+  /** Una copia, para que el service no cambie lo guardado sin pasar por el repository. */
+  const tripRecord = ({ companyId: _companyId, routeId: _routeId, ...trip }: (typeof fullTrips)[number]): TripRecord =>
+    structuredClone(trip);
   const ownRoute = (scope: { companyId: bigint }, routeId: bigint) => {
     const route = scopedRoute(scope, routeId);
     if (!route) throw new Error('route not in company');
@@ -531,7 +537,9 @@ export function memoryRepositories() {
           .filter((m) => activeAdmins(m.companyId).every((other) => other.userId === userId))
           .map((m) => m.companyId);
       },
-      hasTripInProgress: async (userId) => trips.some((trip) => trip.driverId === userId),
+      hasTripInProgress: async (userId) =>
+        trips.some((trip) => trip.driverId === userId) ||
+        fullTrips.some((trip) => trip.status === 'IN_PROGRESS' && trip.driver.id === userId),
       async accessibleCompanyIds(userId) {
         return companies
           .filter((company) => OPEN_COMPANY_STATUSES.includes(company.status))
@@ -691,7 +699,10 @@ export function memoryRepositories() {
           .sort((a, b) => a.name.localeCompare(b.name));
       },
       hasTripInProgress: async (scope, userId) =>
-        trips.some((trip) => trip.companyId === scope.companyId && trip.driverId === userId),
+        trips.some((trip) => trip.companyId === scope.companyId && trip.driverId === userId) ||
+        fullTrips.some(
+          (trip) => trip.companyId === scope.companyId && trip.status === 'IN_PROGRESS' && trip.driver.id === userId,
+        ),
       withCompanyLock: (_scope, work) => transaction(work),
       countOtherActiveAdmins: async (scope, exceptId) =>
         activeAdmins(scope.companyId).filter((m) => m.id !== exceptId).length,
@@ -1069,6 +1080,62 @@ export function memoryRepositories() {
         const change = pendingChanges(scope).find((c) => c.id === changeId);
         if (change) Object.assign(change, result);
         return change !== undefined;
+      },
+    },
+
+    trips: {
+      async findById(scope, tripId) {
+        const trip = fullTrips.find((one) => one.companyId === scope.companyId && one.id === tripId);
+        return trip ? tripRecord(trip) : null;
+      },
+      async findByClientId(scope, clientId) {
+        const trip = fullTrips.find((one) => one.companyId === scope.companyId && one.clientId === clientId);
+        return trip ? tripRecord(trip) : null;
+      },
+      async inProgress(scope, routeIds) {
+        return new Map(
+          fullTrips
+            .filter((trip) => trip.companyId === scope.companyId && trip.status === 'IN_PROGRESS')
+            .filter((trip) => routeIds.includes(trip.routeId))
+            .map((trip) => [trip.routeId, trip.id]),
+        );
+      },
+      async create(scope, trip) {
+        if (fullTrips.some((one) => one.clientId === trip.clientId)) return 'TAKEN';
+        if (fullTrips.some((one) => one.routeId === trip.routeId && one.status === 'IN_PROGRESS')) return 'TAKEN';
+        const route = ownRoute(scope, trip.routeId);
+        const driver = find(trip.driverId)!;
+        const vehicle = vehicles.find((one) => one.id === trip.vehicleId)!;
+        const stopsOfTrip = trip.stops.map((stop) => ({ ...stop, id: id(), arrivedAt: null, departedAt: null }));
+        const tripId = id();
+        fullTrips.push({
+          id: tripId,
+          companyId: scope.companyId,
+          routeId: trip.routeId,
+          route: { id: route.id, name: route.name },
+          date: trip.date,
+          direction: trip.direction,
+          status: 'IN_PROGRESS',
+          clientId: trip.clientId,
+          startedAt: trip.startedAt,
+          finishedAt: null,
+          driver: { id: driver.id, firstName: driver.firstName, lastName: driver.lastName },
+          vehicle: { id: vehicle.id, licensePlate: vehicle.licensePlate, seats: vehicle.seats },
+          stops: stopsOfTrip,
+          passengers: trip.passengers.map((one) => {
+            const passenger = passengers.find((p) => p.id === one.passengerId)!;
+            return {
+              id: id(),
+              passenger: { id: passenger.id, firstName: passenger.firstName, lastName: passenger.lastName },
+              homeStopId: stopsOfTrip[one.homeStop]!.id,
+              destinationStopId: stopsOfTrip[one.destinationStop]!.id,
+              status: one.status,
+            };
+          }),
+        });
+        // Un recorrido con viajes ya no se borra (RN-32).
+        route.used = true;
+        return tripId;
       },
     },
 
