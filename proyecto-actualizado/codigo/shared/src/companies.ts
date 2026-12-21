@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { authTokensSchema } from './auth';
 import { meResponseSchema } from './account';
+import { countryMessages, countryOf, isTimeZoneOf } from './countries';
 
 /** Estado de una empresa (P-02). */
 export const companyStatusSchema = z.enum(['TRIAL', 'ACTIVE', 'SUSPENDED', 'INACTIVE']);
@@ -16,12 +17,12 @@ const text = (missing: string, max: number, tooLong: string) =>
 
 const companyNameSchema = text('Escribí el nombre de la empresa.', 120, 'El nombre es demasiado largo.');
 
-/** País en código ISO 3166-1 de dos letras (UY, AR…). */
+/** País de la lista `countries` (código ISO 3166-1 de dos letras: UY, AR…). */
 export const countrySchema = z
   .string({ error: 'Elegí el país.' })
   .trim()
   .toUpperCase()
-  .regex(/^[A-Z]{2}$/, 'Elegí el país de la lista.');
+  .refine((code) => countryOf(code) !== undefined, countryMessages.notInList);
 
 const isTimeZone = (value: string) => {
   try {
@@ -38,6 +39,15 @@ export const timeZoneSchema = z
   .trim()
   .max(50, 'Elegí la zona horaria de la lista.')
   .refine(isTimeZone, 'Elegí la zona horaria de la lista.');
+
+/**
+ * La zona horaria tiene que ser del país (P-04). Si falta uno de los dos (al editar) o ya tiene
+ * su propio error, no se suma otro.
+ */
+const timeZoneOfCountry = (country: unknown, timeZone: unknown) =>
+  !countrySchema.safeParse(country).success ||
+  !timeZoneSchema.safeParse(timeZone).success ||
+  isTimeZoneOf(country as string, timeZone as string);
 
 const contactSchema = {
   contactName: text('Escribí el nombre del contacto de la empresa.', 120, 'El nombre del contacto es demasiado largo.'),
@@ -59,6 +69,10 @@ const contactSchema = {
  */
 export const registerCompanyRequestSchema = z
   .object({ name: companyNameSchema, country: countrySchema, timeZone: timeZoneSchema, ...contactSchema })
+  .refine((body) => timeZoneOfCountry(body.country, body.timeZone), {
+    message: countryMessages.timeZoneOfCountry,
+    path: ['timeZone'],
+  })
   .meta({ id: 'RegisterCompanyRequest' });
 
 /** PATCH /companies/current: nombre, contacto, país y zona horaria (E-01). */
@@ -73,6 +87,10 @@ export const updateCompanyRequestSchema = z
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'Mandá al menos un dato para cambiar.',
+  })
+  .refine((body) => timeZoneOfCountry(body.country, body.timeZone), {
+    message: countryMessages.timeZoneOfCountry,
+    path: ['timeZone'],
   })
   .meta({ id: 'UpdateCompanyRequest' });
 

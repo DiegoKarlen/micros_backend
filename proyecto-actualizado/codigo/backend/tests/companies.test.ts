@@ -132,6 +132,33 @@ describe('datos de la empresa (E-01)', () => {
     });
   });
 
+  it('[P-04] the time zone has to be of the country, counting what the company already has', async () => {
+    const world = companyWorld();
+    const admin = await world.userWith(['ADMIN']);
+    const patch = (body: object) =>
+      world.api().patch('/api/v1/companies/current').set(world.bearer(admin.token)).send(body);
+    const refused = {
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Revisá los datos marcados y probá de nuevo.',
+        fields: { timeZone: 'Elegí una zona horaria de ese país.' },
+      },
+    };
+    const logged = world.memory.changeLog.length;
+
+    // Uruguay con la hora de Buenos Aires, o Argentina con la de Montevideo: no.
+    expect((await patch({ timeZone: 'America/Buenos_Aires' })).body).toEqual(refused);
+    expect((await patch({ country: 'AR' })).body).toEqual(refused);
+    expect((await patch({ country: 'AR', timeZone: 'America/Montevideo' })).body).toEqual(refused);
+    expect(world.memory.changeLog).toHaveLength(logged);
+
+    // Una empresa vieja con datos que no cierran igual cambia el nombre.
+    const stored = world.memory.addCompany(admin.userId, { id: world.company.id, roles: ['ADMIN'] });
+    stored.timeZone = 'Asia/Tokyo';
+    expect((await patch({ name: 'Sur' })).body).toMatchObject({ name: 'Sur', country: 'UY', timeZone: 'Asia/Tokyo' });
+    expect((await patch({ timeZone: 'America/Montevideo' })).body).toMatchObject({ timeZone: 'America/Montevideo' });
+  });
+
   it('[E-01] asks for at least one field', async () => {
     const world = companyWorld();
     const admin = await world.userWith(['ADMIN']);
