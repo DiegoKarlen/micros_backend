@@ -124,6 +124,13 @@ export interface TripRepository {
     data: { status: 'FINISHED' | 'CANCELED'; finishedAt: Date; cancellationReason: string | null },
     tx: Tx,
   ): Promise<void>;
+  /**
+   * De toda la base, sin empresa (solo para `closeStaleTripsJob`): los viajes en curso de una fecha
+   * anterior a `before`, con la zona horaria de su empresa (RN-45).
+   */
+  findInProgressBefore(before: string): Promise<{ id: bigint; companyId: bigint; date: string; timeZone: string }[]>;
+  /** Lo cierra solo (AUTO_CLOSED) si sigue en curso. Falso si ya no lo estaba (lo cerró el conductor u otro servidor). */
+  autoClose(scope: CompanyScope, id: bigint, finishedAt: Date): Promise<boolean>;
 }
 
 export interface MarkRecord {
@@ -380,6 +387,28 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
         where: companyWhere(scope, { id }),
         data: { ...data, inProgressRouteId: null },
       });
+    },
+
+    async findInProgressBefore(before) {
+      const rows = await prisma.trip.findMany({
+        where: { status: 'IN_PROGRESS', date: { lt: toDbDate(before) } },
+        select: { id: true, companyId: true, date: true, company: { select: { timeZone: true } } },
+        orderBy: { id: 'asc' },
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        companyId: row.companyId,
+        date: fromDbDate(row.date),
+        timeZone: row.company.timeZone,
+      }));
+    },
+
+    async autoClose(scope, id, finishedAt) {
+      const { count } = await prisma.trip.updateMany({
+        where: companyWhere(scope, { id, status: 'IN_PROGRESS' as const }),
+        data: { status: 'AUTO_CLOSED', finishedAt, inProgressRouteId: null },
+      });
+      return count > 0;
     },
   };
 }

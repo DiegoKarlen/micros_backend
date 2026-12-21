@@ -1216,6 +1216,21 @@ export function memoryRepositories() {
       async close(scope, tripId, data) {
         Object.assign(ownTrip(scope, tripId), data);
       },
+      findInProgressBefore: async (before) =>
+        fullTrips
+          .filter((trip) => trip.status === 'IN_PROGRESS' && trip.date < before)
+          .map((trip) => ({
+            id: trip.id,
+            companyId: trip.companyId,
+            date: trip.date,
+            timeZone: companies.find((company) => company.id === trip.companyId)!.timeZone,
+          })),
+      async autoClose(scope, tripId, finishedAt) {
+        const trip = ownTrip(scope, tripId);
+        if (trip.status !== 'IN_PROGRESS') return false;
+        Object.assign(trip, { status: 'AUTO_CLOSED', finishedAt });
+        return true;
+      },
     },
 
     locations: {

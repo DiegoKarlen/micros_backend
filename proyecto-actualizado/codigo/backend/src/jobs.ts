@@ -22,5 +22,11 @@ export function createJobs(services: Services, config: Pick<Config, 'JOBS_TIME_Z
       nextRun: hourly(),
       run: () => services.membership.endTrials(),
     },
+    {
+      // Cada hora: un viaje de ayer que quedó en curso se cierra al empezar el día de su empresa (RN-45).
+      name: 'closeStaleTripsJob',
+      nextRun: hourly(),
+      run: () => services.trips.closeStale(),
+    },
   ];
 }

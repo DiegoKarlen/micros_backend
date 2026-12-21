@@ -8,7 +8,7 @@ import type {
   TripPending,
 } from '@micros/shared';
 import { AppError, notFound } from '../lib/errors';
-import { weekdayOf } from '../lib/dates';
+import { addDays, dateInZone, weekdayOf } from '../lib/dates';
 import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions } from '../repositories/transaction';
 import type { NewTrip, TripRecord, TripRepository, TripSummaryRecord } from '../repositories/trip.repository';
@@ -40,6 +40,11 @@ export interface TripService {
   finish(access: Access, id: bigint): Promise<Trip>;
   /** Cancela el viaje, con motivo opcional. Si ya estaba cancelado, lo deja como está (V-10). */
   cancel(access: Access, id: bigint, input: CancelTripRequest): Promise<Trip>;
+  /**
+   * `closeStaleTripsJob`: cierra solos los viajes que quedaron en curso de un día anterior, en la zona
+   * horaria de su empresa (RN-45). Se puede correr dos veces: la segunda no encuentra nada.
+   */
+  closeStale(): Promise<{ closed: number }>;
 }
 
 const toSummaryDto = (trip: TripSummaryRecord): TripList['data'][number] => {
@@ -252,5 +257,18 @@ export function createTripService(deps: {
     finish: (access, id) => close(access, id, 'FINISHED', null),
 
     cancel: (access, id, { reason }) => close(access, id, 'CANCELED', reason || null),
+
+    async closeStale() {
+      const now = clock();
+      // Ninguna zona va más de un día adelantada de UTC: se piden los de antes de mañana en UTC y
+      // después se mira cada uno en el día de su empresa (RNF-19).
+      const candidates = await trips.findInProgressBefore(addDays(dateInZone(now, 'UTC'), 1));
+      let closed = 0;
+      for (const trip of candidates) {
+        if (trip.date >= dateInZone(now, trip.timeZone)) continue;
+        if (await trips.autoClose({ companyId: trip.companyId }, trip.id, now)) closed++;
+      }
+      return { closed };
+    },
   };
 }
