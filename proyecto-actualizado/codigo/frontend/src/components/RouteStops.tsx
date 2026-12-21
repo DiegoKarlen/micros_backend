@@ -2,7 +2,7 @@ import type { RouteDetail as Detail } from '@micros/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiArrowDown, FiArrowUp } from 'react-icons/fi';
+import { FiArrowDown, FiArrowUp, FiEdit2 } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import { routesApi } from '../api/routes';
 import { enumerate } from '../lib/format';
@@ -10,6 +10,7 @@ import { destinationBadge, routePins } from '../lib/routes';
 import { messageOf } from '../lib/use-form';
 import { useCompany } from '../session/session';
 import { Map, type Pin } from './map/Map';
+import { StopDialog } from './RouteDialogs';
 import { Section } from './Section';
 
 /** Las paradas de siempre, que se ordenan con flechas (R-01). */
@@ -18,6 +19,7 @@ export function RouteStops({ route }: { route: Detail }) {
   const queryClient = useQueryClient();
   const companyId = useCompany().id;
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<Detail['stops'][number]>();
 
   const move = async (index: number, delta: number) => {
     const ids = route.stops.map(({ id }) => id);
@@ -66,6 +68,15 @@ export function RouteStops({ route }: { route: Detail }) {
           <FiArrowDown aria-hidden />
           {t('routes.moveDown')}
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          aria-label={t('routes.changeStopOf', { name: stop.name })}
+          onClick={() => setEditing(stop)}
+        >
+          <FiEdit2 aria-hidden />
+          {t('routes.changeStop')}
+        </button>
       </div>
     </RoutePoint>
   ));
@@ -93,6 +104,7 @@ export function RouteStops({ route }: { route: Detail }) {
         )}
       </Section>
       <RouteMap name={route.name} pins={routePins(route)} />
+      {editing && <StopDialog route={route} stop={editing} onClose={() => setEditing(undefined)} />}
     </div>
   );
 }

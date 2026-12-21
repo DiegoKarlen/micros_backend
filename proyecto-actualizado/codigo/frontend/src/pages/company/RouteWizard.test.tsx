@@ -149,7 +149,9 @@ describe('the route wizard', () => {
     expect(await screen.findByText('Hay pasajeros que no se pueden sumar.')).toBeInTheDocument();
     const lucia = screen.getByRole('checkbox', { name: 'Lucía Ruiz Colegio Sur' }).closest('li')!;
     expect(within(lucia).getByText('Ningún día va a un destino de este recorrido.')).toBeInTheDocument();
-    expect(api.to('POST /routes/1/passengers').map(({ body }) => body)).toEqual([{ passengerIds: ['5', '6'] }]);
+    expect(api.to('POST /routes/1/passengers').map(({ body }) => body)).toEqual([
+      { passengerIds: ['5', '6'], startDate: null, endDate: null },
+    ]);
     expect(screen.getByText('Paso 2 de 5')).toBeInTheDocument();
   });
 
@@ -294,7 +296,7 @@ describe('the route wizard', () => {
       within(paradas)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['1CasaSofía · ~07:10SubirBajar', 'AColegio Sur~07:40']);
+    ).toEqual(['1CasaSofía · ~07:10SubirBajarCambiar', 'AColegio Sur~07:40']);
     expect(
       screen.getByText(
         'La vuelta se arma sola, en orden inverso y solo con los que vuelven. Podés cambiar el orden de cada una.',
@@ -308,7 +310,7 @@ describe('the route wizard', () => {
         within(screen.getByRole('region', { name: 'Paradas' }))
           .getAllByRole('listitem')
           .map((item) => item.textContent),
-      ).toEqual(['AColegio Sur~07:40', '1CasaSofía · ~13:20SubirBajar']),
+      ).toEqual(['AColegio Sur~07:40', '1CasaSofía · ~13:20SubirBajarCambiar']),
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar el recorrido' }));

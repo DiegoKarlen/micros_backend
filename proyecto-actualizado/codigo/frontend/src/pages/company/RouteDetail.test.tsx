@@ -23,6 +23,7 @@ function open(data: RouteDetail = detail, handlers: Parameters<typeof fakeApi>[0
     'GET /me': { body: me([company('1', 'Transporte Sol')]) },
     [`GET /routes/${data.id}`]: { body: data },
     'GET /routes': list([data]),
+    [`GET /routes/${data.id}/passengers`]: list([]),
     ...handlers,
   });
   return { api, user: openApp(`/routes/${data.id}`, tokensFor('1')) };
@@ -44,9 +45,9 @@ describe('a route', () => {
 
     const list = await section('Paradas');
     expect(items(list)).toEqual([
-      '1Casa de mamáTomás · ~07:12SubirBajar',
-      '2Rivera y SocaMateo y Lucía · ~07:20SubirBajar',
-      '3CasaSofía · ~07:26SubirBajar',
+      '1Casa de mamáTomás · ~07:12SubirBajarCambiar',
+      '2Rivera y SocaMateo y Lucía · ~07:20SubirBajarCambiar',
+      '3CasaSofía · ~07:26SubirBajarCambiar',
       'AEscuela A~07:40',
       'BEscuela B~07:40',
     ]);
@@ -65,7 +66,7 @@ describe('a route', () => {
         stops: [stop('21', 'Casa', '13:20', ['Sofía'])],
       }),
     );
-    expect(items(await section('Paradas'))).toEqual(['AColegio Sur~07:40', '1CasaSofía · ~13:20SubirBajar']);
+    expect(items(await section('Paradas'))).toEqual(['AColegio Sur~07:40', '1CasaSofía · ~13:20SubirBajarCambiar']);
     expect(screen.getByRole('link', { name: 'Ver la ida' })).toHaveAttribute('href', '/routes/1');
   });
 
@@ -92,8 +93,8 @@ describe('a route', () => {
     expect(await screen.findByText('Guardaste el orden. Las horas se calcularon de nuevo.')).toBeInTheDocument();
     expect(api.to('PUT /routes/1/stops/order')[0]!.body).toEqual({ stopIds: ['12', '11', '13'] });
     expect(items(list).slice(0, 2)).toEqual([
-      '1Rivera y SocaMateo y Lucía · ~07:15SubirBajar',
-      '2Casa de mamáTomás · ~07:21SubirBajar',
+      '1Rivera y SocaMateo y Lucía · ~07:15SubirBajarCambiar',
+      '2Casa de mamáTomás · ~07:21SubirBajarCambiar',
     ]);
 
     api.handlers['PUT /routes/1/stops/order'] = apiError(400, 'VALIDATION', 'Mandá las paradas en el orden nuevo.');
