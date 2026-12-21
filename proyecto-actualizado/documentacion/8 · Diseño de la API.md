@@ -311,6 +311,8 @@ GPS (21/12): `POST /trips/:id/locations` recibe de 1 a 500 puntos (`lat`, `lng`,
 
 Historial (21/12): `GET /trips` filtra por `from` y `to` (la fecha del viaje en la zona de la empresa, las dos incluidas), `routeId`, `destinationId` (los viajes que pasaron por ese destino) y `driverId`, de 50 en 50 (`page`, `pageSize`). Ordena del más nuevo al más viejo: por fecha y, en el mismo día, por hora de inicio. Cada viaje trae recorrido, sentido, estado, inicio y fin, conductor, vehículo y cuántos pasajeros subieron (también los que ya bajaron), no estaban, no viajaban o quedaron sin marcar. El conductor ve solo los que hizo él: para él, `driverId` no cambia nada (V-16).
 
+Cierre solo (21/12): `closeStaleTripsJob` corre cada hora y cierra como `AUTO_CLOSED` los viajes que siguen en curso de una fecha anterior al día de hoy de su empresa, en su zona horaria (RN-45). La hora de cierre es la de la tarea. El recorrido queda libre para otro viaje, el viaje no acepta más marcas (409 `TRIP_CLOSED`) y, como uno terminado, acepta los puntos del GPS atrasados de la cola. Se puede correr dos veces: la segunda no encuentra nada.
+
 ### 13. Seguimiento · `/tracking`
 
 Vista de la familia. Solo devuelve lo que la familia puede ver: el micro, su parada, su destino, la línea de tiempo con las paradas ajenas agrupadas y cuánto falta. Fuera de la ventana de seguimiento no devuelve ubicación.
