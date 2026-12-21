@@ -152,7 +152,7 @@ Son cuatro pantallas cuya parte del servidor ya está hecha y probada. Cada una 
 - **Boceto:** [`emp-datos`](../documentacion/bocetos/imagenes/emp-datos.png).
 - **Endpoints:** `GET /companies/current` y `PATCH /companies/current` (nombre, contacto, país y zona horaria). Esquemas: `companySchema` y `updateCompanyRequestSchema` en `shared/src/companies.ts`.
 - **Quién:** la edita el administrador de la empresa. La web hoy es solo para el administrador.
-- **Ojo:** el país y la zona horaria usan los valores de `countrySchema` y `timeZoneSchema`. Si cambia la empresa activa, se vuelve a pedir (las claves de React Query empiezan con el id de la empresa).
+- **Ojo:** el país se elige de `countries` (de `@micros/shared`, con su nombre en español) y la zona horaria de `timeZonesOf(país)`; `timeZoneLabel` da el nombre para mostrar. Si el país tiene una sola zona, se completa sola. Si cambia el país, se manda también la zona: la API revisa que sea de ese país. Si cambia la empresa activa, se vuelve a pedir (las claves de React Query empiezan con el id de la empresa).
 
 #### 2 · Registro de cambios (E-09)
 

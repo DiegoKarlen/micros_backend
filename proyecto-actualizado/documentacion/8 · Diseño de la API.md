@@ -134,6 +134,8 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 | GET | `/companies/current` | Datos de la empresa activa. | AE, CO | E-01 |
 | PATCH | `/companies/current` | Cambia nombre, contacto, país y zona horaria. | AE | E-01 |
 
+País y zona horaria (21/12): el país se elige de la lista `countries` de `@micros/shared` (código ISO 3166-1 de dos letras, con su nombre en español), y la zona horaria tiene que ser una de ese país (`timeZonesOf`). Al registrar la empresa, si el país tiene una sola zona, la pantalla la completa sola (P-01). Al cambiarlos (E-01), la API revisa el par contando lo que la empresa ya tenía: si cambia el país, hay que mandar también una zona de ese país. Si no, responde 400 `VALIDATION_ERROR` en `timeZone`.
+
 ### 5. Miembros · `/members`
 
 Administradores y conductores de la empresa (tabla `company_member`). Un solo controlador para los dos roles, con filtro por rol, para no duplicar "conductores" y "administradores".
