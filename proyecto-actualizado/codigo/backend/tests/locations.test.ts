@@ -21,7 +21,7 @@ async function liveTrip() {
   const started = await world.start(route.id);
   if (started.status !== 201) throw new Error(JSON.stringify(started.body));
   const id: string = started.body.id;
-  const send = (points: object[], as = world.driverClient) => as.post(`/trips/${id}/locations`, { points });
+  const send = (points: unknown[], as = world.driverClient) => as.post(`/trips/${id}/locations`, { points });
   const path = (as = world.client) => as.get(`/trips/${id}/locations`);
   return { ...world, id, send, path };
 }
@@ -146,7 +146,7 @@ describe('GPS del viaje (V-12, V-13, H-01)', () => {
 
   it('[V-12] a batch has from 1 to 500 points, each in range and with its time', async () => {
     const world = await liveTrip();
-    const fields = async (points: object[]) => (await world.send(points)).body.error.fields;
+    const fields = async (points: unknown[]) => (await world.send(points)).body.error.fields;
     expect(await fields([])).toEqual({ points: 'Mandá al menos un punto.' });
     expect(await fields(Array.from({ length: 501 }, (_, i) => point(0, 0, { capturedAt: at(0, i % 60) })))).toEqual({
       points: 'Mandá hasta 500 puntos por vez.',
