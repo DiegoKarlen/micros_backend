@@ -419,4 +419,64 @@ describe('trips against MySQL', () => {
     expect((await other.http.get(`/trips/${trip.id}/locations`)).status).toBe(404);
     expect((await other.http.post(`/trips/${trip.id}/locations`, { points })).status).toBe(404);
   });
+
+  it('[V-16] [H-07] the history against MySQL: filters, newest first, counts by status, and only its company', async () => {
+    const sur = await company();
+    const other = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const [ana] = trip.passengers.map((one: { id: string }) => one.id);
+    await sur.http.post(`/trips/${trip.id}/marks`, {
+      marks: [
+        { tripPassengerId: ana, status: 'BOARDED', clientId: crypto.randomUUID(), capturedAt: now.toISOString() },
+      ],
+    });
+    await sur.http.post(`/trips/${trip.id}/finish`);
+    // Uno de días antes, copiado del de hoy con otra fecha, y del mismo recorrido.
+    const stored = await client.trip.findUniqueOrThrow({ where: { id: BigInt(trip.id) } });
+    const older = await client.trip.create({
+      data: {
+        companyId: stored.companyId,
+        routeId: stored.routeId,
+        date: new Date('2026-12-09T00:00:00Z'),
+        direction: stored.direction,
+        status: 'CANCELED',
+        driverId: stored.driverId,
+        vehicleId: stored.vehicleId,
+        clientId: crypto.randomUUID(),
+        startedAt: new Date('2026-12-09T12:00:00Z'),
+        finishedAt: new Date('2026-12-09T12:05:00Z'),
+      },
+    });
+    const all = await repositories.trips.list(sur.scope, { page: 1, pageSize: 50 });
+    expect(all.total).toBe(2);
+    expect(all.rows.map((row) => row.id)).toEqual([BigInt(trip.id), older.id]);
+    expect(all.rows[0]).toEqual({
+      id: BigInt(trip.id),
+      route: { id: BigInt(sur.routeId), name: 'Ida' },
+      date: '2026-12-16',
+      direction: 'OUTBOUND',
+      status: 'FINISHED',
+      startedAt: now,
+      finishedAt: now,
+      driver: { id: sur.userId, firstName: expect.any(String), lastName: expect.any(String) },
+      vehicle: { id: sur.vehicle.id, licensePlate: sur.vehicle.licensePlate },
+      statuses: ['BOARDED', 'PENDING'],
+    });
+    const ids = async (filters: object) =>
+      (await repositories.trips.list(sur.scope, { page: 1, pageSize: 50, ...filters })).rows.map((row) => row.id);
+    expect(await ids({ from: '2026-12-10' })).toEqual([BigInt(trip.id)]);
+    expect(await ids({ to: '2026-12-09' })).toEqual([older.id]);
+    expect(await ids({ from: '2026-12-09', to: '2026-12-16' })).toHaveLength(2);
+    expect(await ids({ routeId: BigInt(sur.routeId) })).toHaveLength(2);
+    expect(await ids({ routeId: BigInt(other.routeId) })).toEqual([]);
+    expect(await ids({ destinationId: sur.school.id })).toEqual([BigInt(trip.id)]);
+    expect(await ids({ destinationId: other.school.id })).toEqual([]);
+    expect(await ids({ driverId: sur.userId })).toHaveLength(2);
+    expect(await ids({ driverId: other.userId })).toEqual([]);
+    expect(await ids({ pageSize: 1, page: 2 })).toEqual([older.id]);
+
+    const page = await sur.http.get('/trips?from=2026-12-16');
+    expect(page.body.data[0].passengers).toEqual({ boarded: 1, noShow: 0, notRiding: 0, unmarked: 1 });
+    expect(await repositories.trips.list(other.scope, { page: 1, pageSize: 50 })).toEqual({ rows: [], total: 0 });
+  });
 });

@@ -26,6 +26,7 @@ const ENDPOINTS: {
     body: { routeId: ':route', clientId: '0b5c7f4e-8d1a-4c2b-9e3f-1a2b3c4d5e6f' },
   },
   { method: 'get', path: '/trips/:trip', action: 'trip.read', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/trips', action: 'trip.list', doc8: ['ADMIN', 'DRIVER'] },
   {
     method: 'post',
     path: '/trips/:trip/marks',

@@ -1098,6 +1098,38 @@ export function memoryRepositories() {
     },
 
     trips: {
+      async list(scope, filters) {
+        const rows = fullTrips
+          .filter(
+            (trip) =>
+              trip.companyId === scope.companyId &&
+              (!filters.from || trip.date >= filters.from) &&
+              (!filters.to || trip.date <= filters.to) &&
+              (!filters.routeId || trip.routeId === filters.routeId) &&
+              (!filters.driverId || trip.driver.id === filters.driverId) &&
+              (!filters.destinationId || trip.stops.some((stop) => stop.destinationId === filters.destinationId)),
+          )
+          .sort(
+            (a, b) =>
+              b.date.localeCompare(a.date) || b.startedAt.getTime() - a.startedAt.getTime() || Number(b.id - a.id),
+          );
+        const start = (filters.page - 1) * filters.pageSize;
+        return {
+          rows: rows.slice(start, start + filters.pageSize).map((trip) => ({
+            id: trip.id,
+            route: trip.route,
+            date: trip.date,
+            direction: trip.direction,
+            status: trip.status,
+            startedAt: trip.startedAt,
+            finishedAt: trip.finishedAt,
+            driver: trip.driver,
+            vehicle: { id: trip.vehicle.id, licensePlate: trip.vehicle.licensePlate },
+            statuses: trip.passengers.map((one) => one.status),
+          })),
+          total: rows.length,
+        };
+      },
       async findById(scope, tripId) {
         const trip = fullTrips.find((one) => one.companyId === scope.companyId && one.id === tripId);
         return trip ? tripRecord(trip) : null;
@@ -1546,6 +1578,8 @@ export function memoryRepositories() {
     absences,
     marks,
     locations,
+    /** Los viajes con su foto, para armar un historial sin esperar días. */
+    fullTrips,
     vehicles,
     destinations,
     changeLog,

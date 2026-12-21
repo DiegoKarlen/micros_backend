@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { idSchema } from './companies';
+import { dayFilterSchema } from './change-log';
+import { pageSchema, pageSizeSchema } from './members';
 import { routeDirectionSchema } from './routes';
 
 /** IN_PROGRESS hasta terminar (V-09), cancelar (V-10) o que se cierre solo al otro día (RN-45). */
@@ -220,3 +222,55 @@ export const tripPathSchema = z
 export type TripLocationsRequest = z.infer<typeof tripLocationsRequestSchema>;
 export type TripLocationsResult = z.infer<typeof tripLocationsResultSchema>;
 export type TripPath = z.infer<typeof tripPathSchema>;
+
+/**
+ * GET /trips: el historial (V-16, H-07). Fechas del viaje (en la zona de la empresa), las dos incluidas.
+ * El conductor ve solo los suyos: para él, `driverId` no cambia nada.
+ */
+export const listTripsQuerySchema = z
+  .object({
+    from: dayFilterSchema('Revisá la fecha desde: tiene que ser AAAA-MM-DD.').optional(),
+    to: dayFilterSchema('Revisá la fecha hasta: tiene que ser AAAA-MM-DD.').optional(),
+    routeId: idSchema.optional(),
+    destinationId: idSchema.optional(),
+    driverId: idSchema.optional(),
+    page: pageSchema,
+    pageSize: pageSizeSchema,
+  })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, {
+    path: ['to'],
+    message: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.',
+  })
+  .meta({ id: 'ListTripsQuery' });
+
+/** Un viaje del historial: cuándo, quién y cuántos pasajeros quedaron en cada estado. */
+export const tripSummarySchema = z
+  .object({
+    id: z.string(),
+    route: z.object({ id: z.string(), name: z.string() }),
+    direction: routeDirectionSchema,
+    date: z.string().describe('AAAA-MM-DD, en la zona de la empresa'),
+    status: tripStatusSchema,
+    startedAt: z.iso.datetime(),
+    finishedAt: z.iso.datetime().nullable(),
+    driver: personSchema.describe('Aunque ya no esté en la empresa (RN-73)'),
+    vehicle: z.object({ id: z.string(), licensePlate: z.string() }),
+    passengers: z
+      .object({
+        boarded: z.number().int().describe('Subieron (también los que ya bajaron)'),
+        noShow: z.number().int().describe('No estaban'),
+        notRiding: z.number().int().describe('No viajaban (ausencia)'),
+        unmarked: z.number().int().describe('Quedaron sin marcar'),
+      })
+      .describe('Cuántos quedaron en cada estado'),
+  })
+  .meta({ id: 'TripSummary' });
+
+/** El historial, del más nuevo al más viejo, paginado. */
+export const tripListSchema = z
+  .object({ data: z.array(tripSummarySchema), total: z.number().int() })
+  .meta({ id: 'TripList' });
+
+export type ListTripsQuery = z.infer<typeof listTripsQuerySchema>;
+export type TripSummary = z.infer<typeof tripSummarySchema>;
+export type TripList = z.infer<typeof tripListSchema>;

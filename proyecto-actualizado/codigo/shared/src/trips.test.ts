@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  listTripsQuerySchema,
   tripLocationsRequestSchema,
   cancelTripRequestSchema,
   markStatusSchema,
@@ -109,5 +110,27 @@ describe('trip schemas (V-02, V-03, RN-42)', () => {
       ...point,
       ...edges,
     });
+  });
+
+  it('[H-07] [UX-09] the history filters: valid days, «to» not before «from», ids and pages', () => {
+    const issues = (query: object) =>
+      listTripsQuerySchema.safeParse(query).error?.issues.map((issue) => [issue.path.join('.'), issue.message]);
+    expect(listTripsQuerySchema.parse({})).toEqual({ page: 1, pageSize: 50 });
+    expect(listTripsQuerySchema.parse({ from: '2026-12-15', to: '2026-12-15', routeId: '3', page: '2' })).toEqual({
+      from: '2026-12-15',
+      to: '2026-12-15',
+      routeId: '3',
+      page: 2,
+      pageSize: 50,
+    });
+    expect(listTripsQuerySchema.parse({ from: '2026-12-16' })).toMatchObject({ from: '2026-12-16' });
+    expect(listTripsQuerySchema.parse({ to: '2026-12-01' })).toMatchObject({ to: '2026-12-01' });
+    expect(issues({ from: '2026-12-16', to: '2026-12-15' })).toEqual([
+      ['to', 'La fecha hasta tiene que ser igual o posterior a la fecha desde.'],
+    ]);
+    expect(issues({ from: '2026-02-30', to: '16/12/2026' })).toEqual([
+      ['from', 'Revisá la fecha desde: tiene que ser AAAA-MM-DD.'],
+      ['to', 'Revisá la fecha hasta: tiene que ser AAAA-MM-DD.'],
+    ]);
   });
 });

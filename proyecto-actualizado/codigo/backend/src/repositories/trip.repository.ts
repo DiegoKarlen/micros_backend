@@ -58,7 +58,34 @@ export interface NewTrip {
   passengers: { passengerId: bigint; homeStop: number; destinationStop: number; status: 'PENDING' | 'NOT_RIDING' }[];
 }
 
+/** Filtros del historial (V-16, H-07). Las fechas son las del viaje, las dos incluidas. */
+export interface TripFilters {
+  from?: string;
+  to?: string;
+  routeId?: bigint;
+  destinationId?: bigint;
+  driverId?: bigint;
+  page: number;
+  pageSize: number;
+}
+
+/** Un viaje del historial, con el estado de cada pasajero para contarlos. */
+export interface TripSummaryRecord {
+  id: bigint;
+  route: { id: bigint; name: string };
+  date: string;
+  direction: RouteDirection;
+  status: TripStatus;
+  startedAt: Date;
+  finishedAt: Date | null;
+  driver: Person;
+  vehicle: { id: bigint; licensePlate: string };
+  statuses: TripPassengerStatus[];
+}
+
 export interface TripRepository {
+  /** El historial, del más nuevo al más viejo: por fecha y, en el mismo día, por hora de inicio. */
+  list(scope: CompanyScope, filters: TripFilters): Promise<{ rows: TripSummaryRecord[]; total: number }>;
   findById(scope: CompanyScope, id: bigint, tx?: Tx): Promise<TripRecord | null>;
   findByClientId(scope: CompanyScope, clientId: string, tx?: Tx): Promise<TripRecord | null>;
   /** El viaje en curso de cada recorrido que tiene uno (RN-40). */
@@ -188,6 +215,49 @@ const isUniqueViolation = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 
 export function createTripRepository(prisma: PrismaClient): TripRepository {
+  async function list(scope: CompanyScope, filters: TripFilters) {
+    const where = companyWhere(scope, {
+      ...((filters.from || filters.to) && {
+        date: {
+          ...(filters.from && { gte: toDbDate(filters.from) }),
+          ...(filters.to && { lte: toDbDate(filters.to) }),
+        },
+      }),
+      ...(filters.routeId && { routeId: filters.routeId }),
+      ...(filters.driverId && { driverId: filters.driverId }),
+      ...(filters.destinationId && { tripStops: { some: { destinationId: filters.destinationId } } }),
+    });
+    const [rows, total] = await Promise.all([
+      prisma.trip.findMany({
+        where,
+        orderBy: [{ date: 'desc' }, { startedAt: 'desc' }, { id: 'desc' }],
+        skip: (filters.page - 1) * filters.pageSize,
+        take: filters.pageSize,
+        select: {
+          id: true,
+          date: true,
+          direction: true,
+          status: true,
+          startedAt: true,
+          finishedAt: true,
+          route: { select: { id: true, name: true } },
+          driver: person,
+          vehicle: { select: { id: true, licensePlate: true } },
+          tripPassengers: { select: { status: true } },
+        },
+      }),
+      prisma.trip.count({ where }),
+    ]);
+    return {
+      rows: rows.map(({ tripPassengers, date, ...row }) => ({
+        ...row,
+        date: fromDbDate(date),
+        statuses: tripPassengers.map((one) => one.status),
+      })),
+      total,
+    };
+  }
+
   /** Agrupa por estado: un update por estado, siempre dentro del viaje y de la empresa. */
   async function setStatuses(scope: CompanyScope, tripId: bigint, statuses: PassengerStatusChange[], tx?: Tx) {
     const byStatus = new Map<TripPassengerStatus, bigint[]>();
@@ -206,6 +276,8 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
   }
 
   return {
+    list,
+
     findById: (scope, id, tx) => findOne(scope, { id }, tx),
     findByClientId: (scope, clientId, tx) => findOne(scope, { clientId }, tx),
 
