@@ -125,6 +125,8 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
     expect(body.phrase).toBe('Ana subió.');
     expect(body.trip.timeline[1]).toMatchObject({ type: 'HOME', passedAt: at(2) });
     expect(body.trip.timeline[2]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 1 });
+    await world.mark([['Sol', 'BOARDED', 4]]);
+    expect((await world.view()).trip.timeline[2]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 2 });
     // Nada de los otros pasajeros llega al celular (RN-26).
     const text = JSON.stringify(body);
     for (const other of ['Leo', 'Sol', 'Casa B', 'Calle B', 'Casa C', 'Calle C', 'Club']) {
@@ -152,8 +154,10 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
     const withSister = await world.view(both);
     expect(withSister.trip).toMatchObject({ inWindow: true, position: { lat: -34.95 } });
 
+    expect(alone.trip.timeline[4]).toEqual({ type: 'OTHER_STOPS', count: 1, passed: 0 });
     await world.action('arrive', 'Club', 9);
     expect((await world.view(both)).trip).toMatchObject({ inWindow: false, position: null });
+    expect((await world.view()).trip.timeline[4]).toEqual({ type: 'OTHER_STOPS', count: 1, passed: 1 });
   });
 
   it('[F-05] [RN-50] on the way back the window opens at «Salí de» and closes when she gets off', async () => {
@@ -172,6 +176,16 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
     await world.action('depart', 'Escuela', 2);
     const riding = await world.view();
     expect(riding.phrase).toBe('Ana va camino a casa.');
+    // Leo va arriba y Sol todavía no subió en el club: ninguna de sus casas pasó; Ana no bajó todavía.
+    expect(riding.trip.timeline.map((item: { type: string }) => item.type)).toEqual([
+      'START',
+      'OTHER_STOPS',
+      'DESTINATION',
+      'OTHER_STOPS',
+      'HOME',
+    ]);
+    expect(riding.trip.timeline[3]).toEqual({ type: 'OTHER_STOPS', count: 2, passed: 0 });
+    expect(riding.trip.timeline[4]).toMatchObject({ type: 'HOME', passedAt: null });
     expect(riding.trip).toMatchObject({ inWindow: true, position: { lat: -34.95 } });
     expect(riding.trip.timeline.find((item: { type: string }) => item.type === 'DESTINATION')).toMatchObject({
       passedAt: at(2),
@@ -231,5 +245,22 @@ describe('seguimiento de la familia (F-04 a F-10)', () => {
     expect((await world.driverClient.get(`/tracking/passengers/${world.ana.id}`)).status).toBe(403);
     expect((await world.client.get(`/tracking/passengers/${world.ana.id}`)).status).toBe(403);
     expect((await world.mother.get('/tracking/passengers/abc')).status).toBe(400);
+  });
+
+  it('[F-04] with a finished trip and one in progress today, the family sees the one in progress', async () => {
+    const world = await following();
+    await world.start();
+    const live = world.memory.fullTrips.at(-1)!;
+    world.memory.fullTrips.push({
+      ...live,
+      id: 660_001n,
+      clientId: 'later-finished',
+      status: 'FINISHED',
+      startedAt: new Date('2026-12-16T12:05:00Z'),
+      finishedAt: new Date('2026-12-16T12:06:00Z'),
+    });
+    expect((await world.view()).trip).toMatchObject({ id: live.id.toString(), status: 'IN_PROGRESS' });
+    live.status = 'CANCELED';
+    expect((await world.view()).trip).toMatchObject({ id: '660001', status: 'FINISHED' });
   });
 });

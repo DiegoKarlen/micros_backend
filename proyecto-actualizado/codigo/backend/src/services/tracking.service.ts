@@ -52,10 +52,9 @@ export function phraseOf(trip: TripRecord, one: One): string {
  */
 export function timelineOf(trip: TripRecord, one: One, marks: MarkRecord[]): TrackingTimelineItem[] {
   const outbound = trip.direction === 'OUTBOUND';
-  // Su marca en su parada: en la ida, Subió o No está; en la vuelta, Bajó. La última vale.
+  // Su marca en su parada: en la ida, Subió o No está (las únicas que hay); en la vuelta, Bajó. La última vale.
   const homeMarks = marks.filter(
-    (mark) =>
-      mark.tripPassengerId === one.id && (outbound ? mark.status !== 'DROPPED_OFF' : mark.status === 'DROPPED_OFF'),
+    (mark) => mark.tripPassengerId === one.id && (outbound || mark.status === 'DROPPED_OFF'),
   );
   const homePassedAt = homeMarks.at(-1)?.capturedAt ?? null;
   const items: TrackingTimelineItem[] = [{ type: 'START', startedAt: trip.startedAt.toISOString() }];
@@ -76,12 +75,13 @@ export function timelineOf(trip: TripRecord, one: One, marks: MarkRecord[]): Tra
       items.push({ type: 'DESTINATION', ...place, passedAt: doneAt?.toISOString() ?? null });
       continue;
     }
-    // Una parada ajena ya pasó si nadie sigue esperando ahí: en la ida, que suba; en la vuelta, que baje.
-    const waiting = outbound ? 'PENDING' : 'BOARDED';
+    // Una casa ajena ya pasó si nadie sigue esperando ahí: en la ida, que suba; en la vuelta, que
+    // baje (también quien todavía no subió en su destino).
+    const waiting: One['status'][] = outbound ? ['PENDING'] : ['PENDING', 'BOARDED'];
     const passed =
       stop.type === 'DESTINATION'
         ? doneAt !== null
-        : !trip.passengers.some((other) => other.homeStopId === stop.id && other.status === waiting);
+        : !trip.passengers.some((other) => other.homeStopId === stop.id && waiting.includes(other.status));
     const last = items.at(-1)!;
     if (last.type === 'OTHER_STOPS') {
       last.count++;
