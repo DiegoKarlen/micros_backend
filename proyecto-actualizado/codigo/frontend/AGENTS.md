@@ -31,7 +31,7 @@ src/
 
 Decidido por Diego (18/12/2026):
 
-- **Qué muestra y cómo se ordena cada pantalla** (funciones, layout, textos) sale de los bocetos aprobados (versión B), la guía UX y el doc 4.
+- **Qué muestra y cómo se ordena cada pantalla** (funciones, layout, textos) sale de los bocetos aprobados (versión B, copiados en `../../documentacion/bocetos/`), la guía UX y el doc 4.
 - **Cómo se ve** es MediGest: su paleta, su tipografía (Plus Jakarta Sans) y sus componentes. La referencia es `docs/guia-diseno.md` y `src/estilos/app.css` de la web de la versión 1 (`micros_frontend`). Los colores y medidas están como variables al principio de `src/styles/app.css`; no se escriben colores sueltos en los componentes.
 - **Donde MediGest choca con las reglas UX, ganan las reglas UX:** la letra base es de 16 px, los textos cumplen el contraste AA (UX-04) y las acciones llevan texto, nunca un ícono solo (UX-03). Las únicas excepciones son cerrar el menú y achicarlo, que llevan nombre para el lector de pantalla.
 - En el celular el menú se abre desde arriba, las tablas pasan a ser tarjetas y los diálogos suben desde abajo.

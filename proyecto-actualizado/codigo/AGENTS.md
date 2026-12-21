@@ -42,6 +42,8 @@ codigo/
 
 Cada carpeta tiene su propio `AGENTS.md` con sus reglas. Leelo también.
 
+**Trabajo en paralelo:** quién es dueño de cada carpeta, qué archivos son compartidos, cómo pedir un cambio de la API y qué tarea tiene cada uno están en [TRABAJO-EN-PARALELO.md](TRABAJO-EN-PARALELO.md).
+
 ## Comandos
 
 Desde `codigo/`, con la versión de Node de `.nvmrc` y pnpm (`corepack enable`):
