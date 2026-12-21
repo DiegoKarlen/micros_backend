@@ -16,6 +16,10 @@ Salen de los 6 documentos y definen cómo se va a construir, sin código todaví
 7. **7 · Modelo de datos.md** y **7 · Modelo de datos.docx**: modelo de datos: las 43 tablas, sus campos y relaciones, con el MER general y uno por área (Mermaid).
 8. **8 · Diseño de la API.md** y **8 · Diseño de la API.docx**: diseño de la API: 19 módulos ordenados por recurso, con sus controladores, servicios y endpoints, tiempo real y tareas programadas.
 
+## Bocetos
+
+La carpeta **bocetos/** tiene las 98 pantallas del artefacto «MICROS · Diseño de pantallas y flujos», como imagen y como HTML navegable. Su `README.md` las ordena por persona. Si un boceto y un documento no coinciden, gana el documento.
+
 ## Antecedentes
 
 La carpeta **antecedentes/** guarda los documentos de trabajo que se usaron para llegar a los finales: el alcance inicial, los listados y flujos previos, la comparación VEC vs MICROS y la comparación con el listado de Fernando y sus decisiones. Quedan como referencia; los que valen son los 8 documentos de arriba.
