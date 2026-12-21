@@ -20,7 +20,7 @@ src/
 ├── api/           cliente (client.ts), tokens guardados y un archivo por recurso
 ├── session/       quién entró y con qué empresa (useSession, useCompany)
 ├── i18n/          los textos
-├── lib/           useForm, nombres y fechas (format.ts), el plan semanal en palabras
+├── lib/           useForm, nombres y fechas (format.ts), el plan semanal (weekly-plan, plan-draft)
 ├── components/    layout, campos, tabla, diálogos, buscador de lugares y map/
 ├── pages/         public/ (sin sesión) y company/ (el panel de la empresa)
 ├── styles/        app.css
@@ -49,6 +49,8 @@ Decidido por Diego (18/12/2026):
 - **El link de una invitación solo lo da la API al crearla o reenviarla** (RN-02): `components/Invitation.tsx` lo muestra en ese momento para mandarlo por WhatsApp o copiarlo, y no se guarda. Reenviar hace otro link y el anterior deja de servir, por eso primero se avisa.
 - **WhatsApp** se abre directo en la persona si el celular tiene el código del país (`+598…`); si no, pregunta a quién mandarlo. No se adivina el país.
 - **Un hermano** se suma desde la ficha: va a la misma familia, sin buscarla por el celular (D-47).
+- **«Cargar los datos yo»** (E-13, `LoadDetails.tsx`) usa los mismos pasos que la familia (F-16) y guarda cada uno al seguir. Confirmar vale para toda la familia: por eso pide también los datos de los hermanos que esperan. `lib/plan-draft.ts` es el plan semanal mientras se edita.
+- **Un domicilio que cambia la empresa vale en el momento** y cierra el cambio que la familia tenga pendiente (D-47): si solo cambió el nombre corto, no se manda la ubicación.
 - Las claves de React Query de los pasajeros empiezan con `[company.id, 'passengers']`: un cambio refresca la lista, los totales y la ficha.
 
 ## Cómo sumar una pantalla

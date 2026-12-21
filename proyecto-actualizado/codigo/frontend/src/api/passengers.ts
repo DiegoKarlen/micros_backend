@@ -8,6 +8,8 @@ import {
   type CreateInvitationRequest,
   type CreatePassengerRequest,
   type PassengerStatus,
+  type SetDocumentRequest,
+  type SetWeeklyPlanRequest,
   type UpdatePassengerRequest,
 } from '@micros/shared';
 import { query, request } from './client';
@@ -35,7 +37,12 @@ export const passengersApi = {
     request('PATCH', `/passengers/${id}`, { body, schema: passengerSchema }),
   deactivate: (id: string) => request('DELETE', `/passengers/${id}`),
   activate: (id: string) => request('POST', `/passengers/${id}/activate`, { schema: passengerSchema }),
+  setDocument: (id: string, body: SetDocumentRequest) =>
+    request('PUT', `/passengers/${id}/document`, { body, schema: passengerSchema }),
   weeklyPlan: (id: string) => request('GET', `/passengers/${id}/weekly-plan`, { schema: weeklyPlanSchema }),
+  /** Reemplaza el plan entero (R-09). */
+  setWeeklyPlan: (id: string, body: SetWeeklyPlanRequest) =>
+    request('PUT', `/passengers/${id}/weekly-plan`, { body, schema: weeklyPlanSchema }),
   removeFamilyMember: (id: string, userId: string) => request('DELETE', `/passengers/${id}/family-members/${userId}`),
 };
 

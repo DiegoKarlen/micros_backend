@@ -8,9 +8,8 @@ import { destinationsApi, type Point } from '../../api/destinations';
 import { EmptyState, ErrorAlert } from '../../components/Feedback';
 import { TextField } from '../../components/Field';
 import { ActiveFilter, DataTable, RowActions } from '../../components/List';
-import { Map } from '../../components/map/Map';
 import { FormFooter, Modal } from '../../components/Modal';
-import { PlaceSearch } from '../../components/PlaceSearch';
+import { PlacePicker } from '../../components/PlacePicker';
 import { useForm } from '../../lib/use-form';
 import { useCompany } from '../../session/session';
 
@@ -157,29 +156,25 @@ export function DestinationForm({
     onClose();
     await queryClient.invalidateQueries({ queryKey });
   });
-  const around = point ?? near;
 
   return (
     <Modal title={destination ? t('destinations.edit') : t('destinations.add')} onClose={onClose}>
       <form noValidate onSubmit={form.submit({ name, addressLine, ...point })}>
         <div className="modal-body">
           <ErrorAlert>{form.message}</ErrorAlert>
-          <PlaceSearch
-            near={around && { lat: around.lat, lng: around.lng }}
-            onPick={(place) => {
+          <PlacePicker
+            label={t('destinations.searchPlace')}
+            mapLabel={t('destinations.map')}
+            point={point}
+            near={near}
+            error={form.errors.lat}
+            onPlace={(place) => {
               // Al corregir el lugar de un destino, su nombre no cambia.
               if (!destination) setName(place.name);
               setAddressLine(place.addressLine);
-              setPoint({ lat: place.lat, lng: place.lng });
             }}
+            onPoint={setPoint}
           />
-          <Map label={t('destinations.map')} point={point} near={near} onPick={setPoint} />
-          {form.errors.lat && (
-            <p className="form-error" role="alert">
-              {form.errors.lat}
-            </p>
-          )}
-          <p className="form-help map-help">{t('destinations.mapHelp')}</p>
           <div className="form-row">
             <TextField
               label={t('destinations.name')}

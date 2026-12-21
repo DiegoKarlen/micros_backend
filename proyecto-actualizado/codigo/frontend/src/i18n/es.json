@@ -130,7 +130,6 @@
     "name": "Nombre",
     "address": "Dirección",
     "map": "Lugar en el mapa",
-    "mapHelp": "Si el punto no quedó bien, tocá el mapa en el lugar correcto.",
     "search": "Buscar un destino por nombre",
     "emptyTitle": "Todavía no cargaste ningún destino",
     "empty": "Un destino es la escuela o el club al que llevás a los pasajeros. Agregá el primero.",
@@ -141,13 +140,14 @@
     "deactivateQuestion": "¿Desactivar {{name}}?",
     "deactivateHelp": "No lo vas a poder elegir en recorridos nuevos. Lo que ya está armado no cambia y lo podés activar cuando quieras.",
     "deactivated": "Desactivaste {{name}}",
-    "activated": "Activaste {{name}}"
+    "activated": "Activaste {{name}}",
+    "searchPlace": "Buscá la escuela o el club"
   },
   "places": {
-    "label": "Buscá la escuela o el club",
     "example": "Nombre o dirección",
     "searching": "Buscando…",
-    "none": "No encontramos ese lugar. Probá con la dirección, o marcalo en el mapa."
+    "none": "No encontramos ese lugar. Probá con la dirección, o marcalo en el mapa.",
+    "mapHelp": "Si el punto no quedó bien, tocá el mapa en el lugar correcto."
   },
   "weekdays": {
     "1": "lunes",
@@ -166,7 +166,8 @@
     "none": "No viaja",
     "week": "de lunes a viernes",
     "days": "{{address}}: {{days}}",
-    "otherDestination": "{{address}} (va a {{destination}})"
+    "otherDestination": "{{address}} (va a {{destination}})",
+    "chooseAddress": "Elegí un domicilio"
   },
   "passengers": {
     "title": "Pasajeros",
@@ -280,5 +281,74 @@
     "cancelHelp": "El link que le mandaste deja de servir.",
     "cancelConfirm": "Cancelar la invitación",
     "canceled": "Cancelaste la invitación"
+  },
+  "addresses": {
+    "add": "Agregar un domicilio",
+    "addOther": "Agregar otro domicilio",
+    "edit": "Cambiar el domicilio",
+    "change": "Cambiar",
+    "changeOf": "Cambiar {{name}}",
+    "remove": "Quitar",
+    "removeOf": "Quitar {{name}}",
+    "removeQuestion": "¿Quitar {{name}}?",
+    "removeHelp": "Nadie de la familia lo va a poder elegir más.",
+    "search": "Buscá la dirección",
+    "map": "Domicilio en el mapa",
+    "addressLine": "Dirección",
+    "shortName": "Nombre corto",
+    "shortNameHelp": "Por ejemplo, «Casa de mamá»."
+  },
+  "load": {
+    "open": "Cargar los datos yo",
+    "change": "Cambiar documento, domicilios o plan",
+    "back": "Volver a la ficha",
+    "inactive": "Está dado de baja. Reactivalo para cargar sus datos.",
+    "step": "Paso {{step}} de {{steps}}",
+    "next": "Siguiente",
+    "documentTitle": "¿Cuál es el documento de {{name}}?",
+    "documentHelp": "No puede estar repetido en tu empresa.",
+    "documentTaken": "Ese documento ya lo tiene otro pasajero de tu empresa. Revisá el número. Si es la misma persona y está dada de baja, reactivá ese pasajero.",
+    "addressesTitle": "¿Dónde lo buscan y lo dejan?",
+    "addressesHelp": "Agregá todos los domicilios que usa la familia. Los hermanos comparten los mismos.",
+    "addressMissing": "Agregá al menos un domicilio para seguir.",
+    "planTitle": "¿Qué domicilio usa {{name}}?",
+    "same": "¿Es igual todos los días?",
+    "sameYes": "Sí, igual de lunes a viernes",
+    "sameNo": "No",
+    "gridHelp": "Elegí desde dónde sale y a dónde vuelve cada día.",
+    "OUTBOUND": "Ida (lo buscan)",
+    "RETURN": "Vuelta (lo dejan)",
+    "goesTo": "Ese día va a {{destination}}.",
+    "reviewTitle": "Revisá que esté todo bien",
+    "documentIs": "Documento: {{document}}",
+    "confirm": "Confirmar los datos",
+    "done_one": "{{names}} ya está listo para asignar",
+    "done_other": "{{names}} ya están listos para asignar",
+    "updated": "Guardaste los datos de {{name}}"
+  },
+  "changes": {
+    "title": "Cambios de domicilio",
+    "waiting_one": "Hay un cambio de domicilio que espera que lo aceptes.",
+    "waiting_other": "Hay {{count}} cambios de domicilio que esperan que los aceptes.",
+    "review": "Revisar",
+    "reviewOf": "Revisar el cambio de {{name}}",
+    "emptyTitle": "No hay cambios para revisar",
+    "empty": "Cuando una familia agregue o cambie un domicilio de un pasajero que ya está en un recorrido, lo vas a ver acá.",
+    "changed": "{{family}} cambió «{{name}}»",
+    "added": "{{family}} agregó «{{name}}»",
+    "map": "«{{name}}» de {{family}} en el mapa",
+    "before": "Antes",
+    "new": "Nuevo",
+    "requestedBy": "Lo pidió {{name}} el {{date}}.",
+    "help": "La parada no se mueve hasta que lo aceptes. Al aceptarlo pueden cambiar el orden y los horarios del recorrido.",
+    "helpNew": "La familia no lo puede usar hasta que lo aceptes.",
+    "accept": "Aceptar el cambio",
+    "acceptNew": "Aceptar el domicilio",
+    "accepted": "Aceptaste «{{name}}» de {{family}}",
+    "reject": "No aceptar",
+    "rejectQuestion": "¿No aceptar «{{name}}»?",
+    "rejectHelp": "Sigue valiendo la dirección de antes. Contale a la familia por qué.",
+    "rejectHelpNew": "Ese domicilio no se va a usar. Contale a la familia por qué.",
+    "rejected": "No aceptaste «{{name}}» de {{family}}"
   }
 }

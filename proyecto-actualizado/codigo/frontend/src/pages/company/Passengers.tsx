@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { FiPlus, FiSend, FiUsers } from 'react-icons/fi';
 import { Link } from 'react-router';
 import { destinationsApi } from '../../api/destinations';
+import { addressesApi } from '../../api/families';
 import { passengersApi } from '../../api/passengers';
 import { EmptyState } from '../../components/Feedback';
 import { ResendDialog } from '../../components/Invitation';
@@ -35,6 +36,8 @@ export function Passengers() {
     queryKey: [...queryKey, 'counts', destinationId],
     queryFn: () => passengersApi.counts(destinationId),
   }).data;
+  const waitingChanges =
+    useQuery({ queryKey: [...queryKey, 'address-changes'], queryFn: addressesApi.changes }).data?.total ?? 0;
   const destinations = useQuery({
     queryKey: [companyId, 'destinations', 'options'],
     queryFn: destinationsApi.options,
@@ -69,6 +72,14 @@ export function Passengers() {
         <h1>{t('passengers.title')}</h1>
         {!none && add}
       </header>
+      {waitingChanges > 0 && (
+        <div className="alert alert-warning notice">
+          <p>{t('changes.waiting', { count: waitingChanges })}</p>
+          <Link className="btn btn-secondary" to="/passengers/address-changes">
+            {t('changes.review')}
+          </Link>
+        </div>
+      )}
       <div className="list-toolbar">
         <div className="filters filters-wrap" role="group" aria-label={t('common.show')}>
           {filter(undefined, t('passengers.all'), counts && counts.WAITING_FOR_FAMILY + counts.READY + counts.INACTIVE)}

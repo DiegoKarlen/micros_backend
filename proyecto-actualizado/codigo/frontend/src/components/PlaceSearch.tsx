@@ -9,7 +9,7 @@ const MIN_LETTERS = 3;
 const WAIT_MS = 400;
 
 /** Busca un lugar por nombre o dirección mientras se escribe (R-14). Se maneja también con el teclado. */
-export function PlaceSearch({ near, onPick }: { near?: Point; onPick(place: Place): void }) {
+export function PlaceSearch({ label, near, onPick }: { label: string; near?: Point; onPick(place: Place): void }) {
   const { t } = useTranslation();
   const id = useId();
   const [text, setText] = useState('');
@@ -62,7 +62,7 @@ export function PlaceSearch({ near, onPick }: { near?: Point; onPick(place: Plac
   return (
     <div className="form-group place-search">
       <label className="form-label" htmlFor={id}>
-        {t('places.label')}
+        {label}
       </label>
       <input
         id={id}
@@ -92,7 +92,7 @@ export function PlaceSearch({ near, onPick }: { near?: Point; onPick(place: Plac
         className="place-list"
         id={`${id}-list`}
         role="listbox"
-        aria-label={t('places.label')}
+        aria-label={label}
         hidden={!showing || places.length === 0}
       >
         {places.map((place, index) => (
