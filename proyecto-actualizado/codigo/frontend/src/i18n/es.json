@@ -20,7 +20,8 @@
     "routes": "Recorridos",
     "passengers": "Pasajeros",
     "vehicles": "Camionetas",
-    "destinations": "Destinos"
+    "destinations": "Destinos",
+    "companyData": "Datos de la empresa"
   },
   "brand": {
     "live": "Seguí cada viaje en el mapa",
@@ -521,5 +522,17 @@
     "saved": "Guardaste los cambios de {{name}}",
     "dates": "Fechas para los que sumás ahora",
     "checkDates": "Revisá las fechas."
+  },
+  "companyData": {
+    "title": "Tu empresa",
+    "name": "Nombre",
+    "contactName": "Contacto",
+    "contactPhone": "Teléfono",
+    "contactEmail": "Email",
+    "country": "País",
+    "countryHelp": "Por ahora no se puede cambiar desde acá.",
+    "timeZone": "Zona horaria",
+    "timeZoneHelp": "Cambiar la zona horaria cambia desde ese momento qué es “hoy” y los horarios.",
+    "saved": "Guardaste los datos de la empresa"
   }
 }

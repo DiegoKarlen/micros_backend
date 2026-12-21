@@ -67,6 +67,12 @@ Decidido por Diego (18/12/2026):
 - **La parada a mano** (R-16) se agrega desde «Más» en la ficha, fuera del asistente: se marca en el mapa (o se busca la esquina) y se tildan los pasajeros del recorrido que suben ahí, que dejan su parada de siempre.
 - **Las fechas de cada pasajero** (R-08), desde y hasta, son opcionales: vacías, viaja desde hoy y sin fin. Se ven y se cambian en la sección «Pasajeros» de la ficha del recorrido y en «Recorridos» de la ficha del pasajero (`components/RouteDialogs.tsx`). En el paso 2 del asistente se pueden poner para los que se suman. Las fechas se muestran sin pasar por la hora (`dayLabel`), para que no cambie el día por la zona horaria.
 
+## Datos de la empresa
+
+- **`CompanyData.tsx`** (E-01) manda solo los campos que cambiaron, así el registro de cambios no se llena de datos iguales, y después vuelve a pedir `GET /me`: el nombre está también en el menú.
+- **Las zonas horarias** son las del país (`lib/countries.ts`, las sabe el navegador), más la que la empresa ya tiene.
+- **El país se ve pero no se cambia** hasta que la lista de países esté en `@micros/shared`: no se arma una lista en la web.
+
 ## Cómo sumar una pantalla
 
 1. Su archivo en `api/`, con los esquemas de `@micros/shared`.
