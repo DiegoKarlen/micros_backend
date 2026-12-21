@@ -47,6 +47,7 @@ export const tripSchema = z
     status: tripStatusSchema,
     startedAt: z.iso.datetime(),
     finishedAt: z.iso.datetime().nullable(),
+    cancellationReason: z.string().nullable().describe('Si se canceló, el motivo (V-10)'),
     vehicle: z.object({ id: z.string(), licensePlate: z.string(), seats: z.number().int() }),
     driver: personSchema,
     stops: z
@@ -81,3 +82,79 @@ export type TripPassengerStatus = z.infer<typeof tripPassengerStatusSchema>;
 export type StartTripRequest = z.infer<typeof startTripRequestSchema>;
 export type TodayTrips = z.infer<typeof todayTripsSchema>;
 export type Trip = z.infer<typeof tripSchema>;
+
+/** Lo que marca el conductor por pasajero (RN-42). «Bajó» en la ida es con «Llegué a [destino]» (RN-47). */
+export const markStatusSchema = z.enum(['BOARDED', 'NO_SHOW', 'DROPPED_OFF'], {
+  error: 'Elegí Subió, No está o Bajó.',
+});
+
+/** POST /trips/:id/marks (V-05, V-06, V-07, V-13): las marcas, también las que esperaban en la cola sin señal. */
+export const tripMarksRequestSchema = z
+  .object({
+    marks: z
+      .array(
+        z.object({
+          tripPassengerId: idSchema,
+          status: markStatusSchema,
+          clientId: z.uuid({ error: 'Falta el identificador de la marca en el celular.' }),
+          capturedAt: z.iso.datetime({ error: 'Falta cuándo se marcó.' }).describe('Cuándo terminó la barra de espera'),
+          correctsMarkId: idSchema.optional().describe('La marca que corrige (V-06)'),
+        }),
+      )
+      .min(1, 'Mandá al menos una marca.')
+      .max(500, 'Mandá hasta 500 marcas por vez.'),
+  })
+  .meta({ id: 'TripMarksRequest' });
+
+/** «Llegué a» y «Salí de» (V-08, V-18). `capturedAt`: cuándo terminó la barra, si venía de la cola sin señal. */
+export const tripStopActionRequestSchema = z
+  .object({ capturedAt: z.iso.datetime({ error: 'La hora no es válida.' }).optional() })
+  .meta({ id: 'TripStopActionRequest' });
+
+/** POST /trips/:id/cancel (V-10). */
+export const cancelTripRequestSchema = z
+  .object({
+    reason: z
+      .string({ error: 'El motivo tiene que ser un texto.' })
+      .trim()
+      .max(255, 'El motivo puede tener hasta 255 letras.')
+      .optional()
+      .describe('Opcional'),
+  })
+  .meta({ id: 'CancelTripRequest' });
+
+/** Lo que devuelve un lote de marcas: el viaje como quedó y las que no se aplicaron, con el motivo. */
+export const tripMarksResultSchema = z
+  .object({
+    trip: tripSchema,
+    rejected: z
+      .array(z.object({ clientId: z.string(), code: z.string(), message: z.string() }))
+      .describe('No se guardaron: la app no las vuelve a mandar y le muestra el motivo al conductor'),
+  })
+  .meta({ id: 'TripMarksResult' });
+
+/** GET /trips/:id/pending (V-09, RN-44): lo que quedó sin marcar, para la confirmación de terminar. */
+export const tripPendingSchema = z
+  .object({
+    passengers: z
+      .array(
+        z.object({
+          id: z.string().describe('El pasajero en el viaje'),
+          passenger: personSchema,
+          stop: z.object({ id: z.string(), name: z.string() }).describe('Dónde falta marcarlo'),
+          missing: z.enum(['BOARDING', 'DROP_OFF']).describe('BOARDING: Subió o No está. DROP_OFF: Bajó'),
+        }),
+      )
+      .describe('En el orden del viaje'),
+    destinations: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe('Sin «Llegué a» (ida) o sin «Salí de» (vuelta)'),
+  })
+  .meta({ id: 'TripPending' });
+
+export type MarkStatus = z.infer<typeof markStatusSchema>;
+export type TripMarksRequest = z.infer<typeof tripMarksRequestSchema>;
+export type TripStopActionRequest = z.infer<typeof tripStopActionRequestSchema>;
+export type CancelTripRequest = z.infer<typeof cancelTripRequestSchema>;
+export type TripMarksResult = z.infer<typeof tripMarksResultSchema>;
+export type TripPending = z.infer<typeof tripPendingSchema>;

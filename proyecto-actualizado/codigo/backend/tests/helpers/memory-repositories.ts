@@ -3,7 +3,7 @@ import type { Repositories } from '../../src/repositories';
 import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../src/repositories/address.repository';
 import type { FamilyRecord } from '../../src/repositories/family.repository';
 import type { RouteChanges, RouteRecord } from '../../src/repositories/route.repository';
-import type { TripRecord } from '../../src/repositories/trip.repository';
+import type { MarkRecord, NewMark, TripRecord } from '../../src/repositories/trip.repository';
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
@@ -211,6 +211,8 @@ export function memoryRepositories() {
   const trips: { companyId: bigint | null; driverId: bigint }[] = [];
   /** Los viajes con su foto (módulo 12). */
   const fullTrips: (TripRecord & { companyId: bigint; routeId: bigint })[] = [];
+  /** Las marcas de los viajes (RN-42), con a qué viaje van. */
+  const marks: (MarkRecord & NewMark & { tripId: bigint })[] = [];
   /** El histórico que borra la retención (RN-70): viajes (con lo que cuelga de ellos) y avisos. */
   const history: { trips: { id: bigint; startedAt: Date }[]; notifications: { id: bigint; createdAt: Date }[] } = {
     trips: [],
@@ -321,6 +323,15 @@ export function memoryRepositories() {
   /** Una copia, para que el service no cambie lo guardado sin pasar por el repository. */
   const tripRecord = ({ companyId: _companyId, routeId: _routeId, ...trip }: (typeof fullTrips)[number]): TripRecord =>
     structuredClone(trip);
+  const ownTrip = (scope: { companyId: bigint }, tripId: bigint) =>
+    fullTrips.find((trip) => trip.companyId === scope.companyId && trip.id === tripId)!;
+  const setStatuses = (
+    trip: TripRecord,
+    statuses: { id: bigint; status: TripRecord['passengers'][number]['status'] }[],
+  ) => {
+    for (const { id: passengerId, status } of statuses)
+      trip.passengers.find((one) => one.id === passengerId)!.status = status;
+  };
   const ownRoute = (scope: { companyId: bigint }, routeId: bigint) => {
     const route = scopedRoute(scope, routeId);
     if (!route) throw new Error('route not in company');
@@ -1119,6 +1130,7 @@ export function memoryRepositories() {
           clientId: trip.clientId,
           startedAt: trip.startedAt,
           finishedAt: null,
+          cancellationReason: null,
           driver: { id: driver.id, firstName: driver.firstName, lastName: driver.lastName },
           vehicle: { id: vehicle.id, licensePlate: vehicle.licensePlate, seats: vehicle.seats },
           stops: stopsOfTrip,
@@ -1136,6 +1148,38 @@ export function memoryRepositories() {
         // Un recorrido con viajes ya no se borra (RN-32).
         route.used = true;
         return tripId;
+      },
+      // En memoria todo va de a uno: no hace falta bloquear.
+      async lock() {},
+      marks: async (_scope, tripId) =>
+        marks
+          .filter((mark) => mark.tripId === tripId)
+          .sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime() || Number(a.id - b.id))
+          .map(({ id: markId, tripPassengerId, status, clientId, capturedAt, correctsMarkId }) => ({
+            id: markId,
+            tripPassengerId,
+            status,
+            clientId,
+            capturedAt,
+            correctsMarkId,
+          })),
+      async saveMarks(scope, tripId, newMarks, statuses) {
+        for (const mark of newMarks) {
+          if (marks.some((one) => one.clientId === mark.clientId)) throw new Error('duplicate mark client_id');
+          marks.push({ ...mark, id: id(), tripId });
+        }
+        setStatuses(ownTrip(scope, tripId), statuses);
+      },
+      async updateStop(scope, tripId, stopId, times, statuses) {
+        const trip = ownTrip(scope, tripId);
+        Object.assign(
+          trip.stops.find((stop) => stop.id === stopId)!,
+          times,
+        );
+        setStatuses(trip, statuses);
+      },
+      async close(scope, tripId, data) {
+        Object.assign(ownTrip(scope, tripId), data);
       },
     },
 
@@ -1474,6 +1518,7 @@ export function memoryRepositories() {
     routes,
     stops,
     absences,
+    marks,
     vehicles,
     destinations,
     changeLog,

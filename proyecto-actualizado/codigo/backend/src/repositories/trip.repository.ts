@@ -1,4 +1,4 @@
-import type { RouteDirection, TripPassengerStatus, TripStatus } from '@micros/shared';
+import type { MarkStatus, RouteDirection, TripPassengerStatus, TripStatus } from '@micros/shared';
 import type { PrismaClient } from '../generated/prisma/client';
 import { fromDbDate, fromDbTime, toDbDate, toDbTime } from '../lib/dates';
 import { companyData, companyWhere, type CompanyScope } from './company-scope';
@@ -38,6 +38,7 @@ export interface TripRecord {
   clientId: string;
   startedAt: Date;
   finishedAt: Date | null;
+  cancellationReason: string | null;
   driver: Person;
   vehicle: { id: bigint; licensePlate: string; seats: number };
   stops: TripStopRecord[];
@@ -68,6 +69,50 @@ export interface TripRepository {
    * lleguen a la vez (V-03): en los dos casos, TAKEN.
    */
   create(scope: CompanyScope, trip: NewTrip, tx?: Tx): Promise<bigint | 'TAKEN'>;
+  /** Bloquea el viaje hasta que termine la transacción: dos lotes de marcas a la vez van de a uno. */
+  lock(scope: CompanyScope, id: bigint, tx: Tx): Promise<void>;
+  /** Las marcas del viaje, de la más vieja a la más nueva (RN-42). */
+  marks(scope: CompanyScope, tripId: bigint, tx?: Tx): Promise<MarkRecord[]>;
+  /** Guarda las marcas y deja a cada pasajero con su estado nuevo. */
+  saveMarks(
+    scope: CompanyScope,
+    tripId: bigint,
+    marks: NewMark[],
+    statuses: PassengerStatusChange[],
+    tx: Tx,
+  ): Promise<void>;
+  /** «Llegué a» o «Salí de» (V-08, V-18), y los pasajeros que cambian con eso. */
+  updateStop(
+    scope: CompanyScope,
+    tripId: bigint,
+    stopId: bigint,
+    times: { arrivedAt?: Date; departedAt?: Date },
+    statuses: PassengerStatusChange[],
+    tx: Tx,
+  ): Promise<void>;
+  /** Termina o cancela: deja de estar en curso y libera el recorrido (RN-40). */
+  close(
+    scope: CompanyScope,
+    id: bigint,
+    data: { status: 'FINISHED' | 'CANCELED'; finishedAt: Date; cancellationReason: string | null },
+    tx: Tx,
+  ): Promise<void>;
+}
+
+export interface MarkRecord {
+  id: bigint;
+  tripPassengerId: bigint;
+  status: MarkStatus;
+  clientId: string;
+  capturedAt: Date;
+  correctsMarkId: bigint | null;
+}
+
+export type NewMark = Omit<MarkRecord, 'id'> & { receivedAt: Date; userId: bigint };
+
+export interface PassengerStatusChange {
+  id: bigint;
+  status: TripPassengerStatus;
 }
 
 const person = { select: { id: true, firstName: true, lastName: true } } as const;
@@ -80,6 +125,7 @@ const select = {
   clientId: true,
   startedAt: true,
   finishedAt: true,
+  cancellationReason: true,
   route: { select: { id: true, name: true } },
   driver: person,
   vehicle: { select: { id: true, licensePlate: true, seats: true } },
@@ -126,6 +172,7 @@ const toRecord = (row: Row): TripRecord => ({
   clientId: row.clientId,
   startedAt: row.startedAt,
   finishedAt: row.finishedAt,
+  cancellationReason: row.cancellationReason,
   driver: row.driver,
   vehicle: row.vehicle,
   stops: row.tripStops.map((stop) => ({
@@ -141,6 +188,18 @@ const isUniqueViolation = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 
 export function createTripRepository(prisma: PrismaClient): TripRepository {
+  /** Agrupa por estado: un update por estado, siempre dentro del viaje y de la empresa. */
+  async function setStatuses(scope: CompanyScope, tripId: bigint, statuses: PassengerStatusChange[], tx?: Tx) {
+    const byStatus = new Map<TripPassengerStatus, bigint[]>();
+    for (const { id, status } of statuses) byStatus.set(status, [...(byStatus.get(status) ?? []), id]);
+    for (const [status, ids] of byStatus) {
+      await dbOf(prisma, tx).tripPassenger.updateMany({
+        where: { id: { in: ids }, trip: companyWhere(scope, { id: tripId }) },
+        data: { status },
+      });
+    }
+  }
+
   async function findOne(scope: CompanyScope, where: object, tx?: Tx) {
     const row = await dbOf(prisma, tx).trip.findFirst({ where: companyWhere(scope, where), select });
     return row ? toRecord(row as unknown as Row) : null;
@@ -208,6 +267,47 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
         if (isUniqueViolation(error)) return 'TAKEN';
         throw error;
       }
+    },
+
+    async lock(scope, id, tx) {
+      const { companyId } = companyWhere(scope);
+      await dbOf(prisma, tx).$queryRaw`SELECT id FROM trip WHERE id = ${id} AND company_id = ${companyId} FOR UPDATE`;
+    },
+
+    marks: (scope, tripId, tx) =>
+      dbOf(prisma, tx).mark.findMany({
+        where: { tripPassenger: { trip: companyWhere(scope, { id: tripId }) } },
+        orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          tripPassengerId: true,
+          status: true,
+          clientId: true,
+          capturedAt: true,
+          correctsMarkId: true,
+        },
+      }),
+
+    async saveMarks(scope, tripId, marks, statuses, tx) {
+      const db = dbOf(prisma, tx);
+      // Una por vez: una marca puede corregir a otra del mismo lote (V-06).
+      for (const mark of marks) await db.mark.create({ data: mark });
+      await setStatuses(scope, tripId, statuses, tx);
+    },
+
+    async updateStop(scope, tripId, stopId, times, statuses, tx) {
+      await dbOf(prisma, tx).tripStop.updateMany({
+        where: { id: stopId, trip: companyWhere(scope, { id: tripId }) },
+        data: times,
+      });
+      await setStatuses(scope, tripId, statuses, tx);
+    },
+
+    async close(scope, id, data, tx) {
+      await dbOf(prisma, tx).trip.updateMany({
+        where: companyWhere(scope, { id }),
+        data: { ...data, inProgressRouteId: null },
+      });
     },
   };
 }
