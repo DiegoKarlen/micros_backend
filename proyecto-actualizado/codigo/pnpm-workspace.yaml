@@ -18,3 +18,7 @@ ignoredBuiltDependencies:
 # Se fuerza la versión corregida de la misma línea 3.x. Sacar cuando prisma la actualice.
 overrides:
   effect: ^3.22.1
+# expo trae plist 3 (por @expo/config-plugins > xcode > simple-plist), con una vulnerabilidad alta
+# (GHSA-rwwr-mcmf-whxp). Se fuerza la versión corregida; con Node 24, require() carga la 5 (ESM).
+# Sacar cuando expo la actualice.
+  plist: ^5.0.1
