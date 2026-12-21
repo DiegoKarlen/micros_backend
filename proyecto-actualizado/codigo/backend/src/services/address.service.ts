@@ -22,10 +22,12 @@ import type { CompanyScope } from '../repositories/company-scope';
 import type { CompanyRepository } from '../repositories/company.repository';
 import type { FamilyRepository } from '../repositories/family.repository';
 import type { PassengerRepository } from '../repositories/passenger.repository';
+import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions, Tx } from '../repositories/transaction';
 import type { ChangeLogService } from './change-log.service';
 import { isAdmin, type FamilyAccess } from './family-access';
 import { companyScopeOf, type Access } from './permission.service';
+import type { RouteStops } from './route-stops';
 
 export const addressMessages = {
   inUse: 'Ese domicilio está en uso. Cambiá primero el plan semanal y los días que lo usan.',
@@ -96,10 +98,23 @@ export function createAddressService(deps: {
   companies: CompanyRepository;
   familyAccess: FamilyAccess;
   transactions: Transactions;
+  routes: RouteRepository;
+  routeStops: RouteStops;
   changeLog: ChangeLogService;
   clock: Clock;
 }): AddressService {
-  const { addresses, families, passengers, companies, familyAccess, transactions, changeLog, clock } = deps;
+  const {
+    addresses,
+    families,
+    passengers,
+    companies,
+    familyAccess,
+    transactions,
+    routes,
+    routeStops,
+    changeLog,
+    clock,
+  } = deps;
 
   /** Hoy, en la zona de la empresa (RNF-19). */
   async function today(scope: CompanyScope) {
@@ -139,6 +154,13 @@ export function createAddressService(deps: {
       const row = { companyId, userId: access.userId, entity: 'address', entityId: id, passengerId, ...entry };
       await changeLog.record(row, tx);
     }
+  }
+
+  /** Lleva las paradas de los hermanos a donde quedó el domicilio, desde el próximo viaje (E-14, R-02). */
+  async function moveStops(scope: CompanyScope, familyId: bigint, tx: Tx) {
+    const siblings = await passengers.listByFamily(scope, familyId, tx);
+    const ids = siblings.map((sibling) => sibling.id);
+    return routeStops.arrange(scope, await routes.idsOfPassengers(scope, ids, tx), tx);
   }
 
   const resolution = (access: Access) => ({ resolvedBy: access.userId, resolvedAt: clock() });
@@ -187,14 +209,14 @@ export function createAddressService(deps: {
       const scope = companyScopeOf(access);
       await familyAccess.family(access, familyId);
       const location = rounded(input);
-      const address = await transactions.run(async (tx) => {
+      const address = await routeStops.keepingTimes(scope, async (tx) => {
         const status = (await needsApproval(access, familyId, tx)) ? 'PENDING' : 'ACCEPTED';
         const data = { shortName, ...location, status, createdBy: access.userId } as const;
         const { id } = await addresses.create(scope, familyId, data, clock(), tx);
         if (status === 'PENDING') await addresses.requestChange(scope, id, location, access.userId, clock(), tx);
         const created = await find(scope, id, tx);
         await record(access, created, { action: 'CREATE', after: logged(created) }, tx);
-        return created;
+        return { result: created };
       });
       return toAddressDto(address);
     },
@@ -202,7 +224,7 @@ export function createAddressService(deps: {
     async update(access, id, { shortName, location }) {
       const scope = companyScopeOf(access);
       await assertReach(access, id);
-      const address = await transactions.run(async (tx) => {
+      const address = await routeStops.keepingTimes(scope, async (tx) => {
         const before = await find(scope, id, tx);
         if (shortName !== undefined) await addresses.update(scope, id, { shortName }, tx);
         if (location) await changeLocation(access, before, rounded(location), tx);
@@ -210,7 +232,7 @@ export function createAddressService(deps: {
         const entry = { action: 'UPDATE' as const, before: logged(before), after: logged(after) };
         // Guardar sin cambiar nada no deja fila.
         if (JSON.stringify(entry.before) !== JSON.stringify(entry.after)) await record(access, after, entry, tx);
-        return after;
+        return { result: after, moved: await moveStops(scope, after.familyId, tx) };
       });
       return toAddressDto(address);
     },
@@ -244,13 +266,13 @@ export function createAddressService(deps: {
 
     async accept(access, changeId) {
       const scope = companyScopeOf(access);
-      const address = await transactions.run(async (tx) => {
+      const address = await routeStops.keepingTimes(scope, async (tx) => {
         const { address: before, requested } = await resolve(access, changeId, 'ACCEPTED', tx);
         const accepted = before.status === 'PENDING' && { status: 'ACCEPTED' as const, ...resolution(access) };
         await addresses.update(scope, before.id, { ...requested, ...accepted }, tx);
         const after = await find(scope, before.id, tx);
         await record(access, after, { action: 'UPDATE', before: logged(before), after: logged(after) }, tx);
-        return after;
+        return { result: after, moved: await moveStops(scope, after.familyId, tx) };
       });
       return toAddressDto(address);
     },

@@ -71,3 +71,18 @@ export function firstDueDateFrom(date: string, billingDay: number): string {
 export function nextDueDate(dueDate: string, billingDay: number): string {
   return dueDateIn(Number(dueDate.slice(0, 4)), Number(dueDate.slice(5, 7)), billingDay);
 }
+
+/** Día de la semana de una fecha `AAAA-MM-DD`: 1 (lunes) a 7 (domingo). */
+export const weekdayOf = (date: string): number => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+
+/** Para guardar una hora `HH:MM` en una columna TIME con Prisma, y para leerla. */
+export const toDbTime = (time: string): Date => new Date(`1970-01-01T${time}:00Z`);
+export const fromDbTime = (value: Date): string => value.toISOString().slice(11, 16);
+
+/** La hora `HH:MM` que es `minutes` después; pasada la medianoche, la del día siguiente. */
+export const addMinutes = (time: string, minutes: number): string =>
+  fromDbTime(new Date(toDbTime(time).getTime() + minutes * 60_000));
+
+/** Cuántos minutos van de una hora a otra del mismo día; negativo si es antes. */
+export const minutesBetween = (from: string, to: string): number =>
+  (toDbTime(to).getTime() - toDbTime(from).getTime()) / 60_000;

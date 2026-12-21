@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  addMinutes,
   dateInZone,
   firstDueDateFrom,
   fromDbDate,
+  fromDbTime,
+  minutesBetween,
   nextDueDate,
   toDbDate,
+  toDbTime,
+  weekdayOf,
   zonedDateTime,
 } from '../src/lib/dates';
 
@@ -42,6 +47,24 @@ describe('local time of a time zone (RNF-19)', () => {
     expect(zonedDateTime('2026-03-29', '04:00', 'Europe/Madrid')).toEqual(new Date('2026-03-29T02:00:00Z'));
     // Justo antes del salto: a esa hora UTC ya es verano, pero la hora local todavía es de invierno.
     expect(zonedDateTime('2026-03-29', '01:30', 'Europe/Madrid')).toEqual(new Date('2026-03-29T00:30:00Z'));
+  });
+});
+
+describe('días y horas de un recorrido (R-06)', () => {
+  it('[R-06] the week goes from Monday (1) to Sunday (7)', () => {
+    expect(['2026-12-14', '2026-12-16', '2026-12-19', '2026-12-20'].map(weekdayOf)).toEqual([1, 3, 6, 7]);
+  });
+
+  it('[R-06] a TIME column is that hour in UTC, and back as HH:MM', () => {
+    expect(toDbTime('07:30')).toEqual(new Date('1970-01-01T07:30:00Z'));
+    expect(fromDbTime(new Date('1970-01-01T07:30:00Z'))).toBe('07:30');
+  });
+
+  it('[R-06] adds and counts minutes', () => {
+    expect(addMinutes('07:50', 15)).toBe('08:05');
+    expect(addMinutes('23:50', 15)).toBe('00:05');
+    expect(minutesBetween('07:50', '08:05')).toBe(15);
+    expect(minutesBetween('08:05', '07:50')).toBe(-15);
   });
 });
 

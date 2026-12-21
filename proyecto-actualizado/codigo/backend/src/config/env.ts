@@ -67,6 +67,14 @@ const envSchema = z
      */
     PLACES_PROVIDER: z.enum(['auto', 'google', 'openstreetmap', 'none']).default('auto'),
     GOOGLE_MAPS_API_KEY: z.string().optional(),
+    /**
+     * Con qué se calculan las horas de un recorrido por las calles (R-06). auto: Google si hay
+     * GOOGLE_MAPS_API_KEY; si no, OSRM si hay OSRM_URL; si no, línea recta. none: línea recta.
+     * La línea recta sola es para desarrollo y pruebas: en producción hace falta un proveedor (D-48).
+     */
+    ROUTES_PROVIDER: z.enum(['auto', 'google', 'osrm', 'none']).default('auto'),
+    /** Servidor OSRM propio o contratado. Recibe las coordenadas de las paradas, sin nombres. */
+    OSRM_URL: z.url().optional(),
     NOMINATIM_URL: z.url().default('https://nominatim.openstreetmap.org'),
     PHOTON_URL: z.url().default('https://photon.komoot.io'),
     /** Nominatim pide que cada aplicación se identifique; mejor con un contacto, por ejemplo una URL. */
@@ -81,6 +89,12 @@ const envSchema = z
     if (env.PLACES_PROVIDER === 'google' && !env.GOOGLE_MAPS_API_KEY) {
       ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_API_KEY'], message: 'required with PLACES_PROVIDER=google' });
     }
+    if (env.ROUTES_PROVIDER === 'google' && !env.GOOGLE_MAPS_API_KEY) {
+      ctx.addIssue({ code: 'custom', path: ['GOOGLE_MAPS_API_KEY'], message: 'required with ROUTES_PROVIDER=google' });
+    }
+    if (env.ROUTES_PROVIDER === 'osrm' && !env.OSRM_URL) {
+      ctx.addIssue({ code: 'custom', path: ['OSRM_URL'], message: 'required with ROUTES_PROVIDER=osrm' });
+    }
     if (env.NODE_ENV !== 'production') return;
     if (!env.FRONTEND_URL) {
       ctx.addIssue({ code: 'custom', path: ['FRONTEND_URL'], message: 'required in production' });
@@ -93,6 +107,14 @@ const envSchema = z
     }
     if (!env.SMTP_HOST) {
       ctx.addIssue({ code: 'custom', path: ['SMTP_HOST'], message: 'required in production (A-08)' });
+    }
+    const streets = env.ROUTES_PROVIDER !== 'none' && (env.GOOGLE_MAPS_API_KEY || env.OSRM_URL);
+    if (!streets) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ROUTES_PROVIDER'],
+        message: 'google or osrm required in production (D-48)',
+      });
     }
   });
 

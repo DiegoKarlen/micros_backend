@@ -4,6 +4,7 @@ import { createApp } from '../../src/app';
 import type { PrismaClient } from '../../src/generated/prisma/client';
 import { MemoryMailer } from '../../src/lib/mailer';
 import { MemoryPlaceFinder } from '../../src/lib/places';
+import { MemoryRouteDistances } from '../../src/lib/route-distances';
 import { createRepositories } from '../../src/repositories';
 import { createServices } from '../../src/services';
 import { REUSE_GRACE_MS } from '../../src/services/session.service';
@@ -26,6 +27,7 @@ describe('authentication against MySQL', () => {
       config,
       mailer,
       places: new MemoryPlaceFinder(),
+      distances: new MemoryRouteDistances(),
       logger,
       clock,
     });

@@ -170,6 +170,61 @@ const ENDPOINTS: {
     action: 'address.rejectChange',
     doc8: ['ADMIN'],
   },
+  // Cada pedido usa un recorrido nuevo, con un pasajero y dos paradas; el conductor que pide es quien lo maneja.
+  { method: 'get', path: '/routes', action: 'route.list', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'post', path: '/routes', action: 'route.create', doc8: ['ADMIN'], body: { name: 'Escuela' } },
+  { method: 'get', path: '/routes/:route', action: 'route.read', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/routes/:route/day?date=2026-12-16', action: 'route.readDay', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'patch', path: '/routes/:route', action: 'route.update', doc8: ['ADMIN'], body: { name: 'Escuela' } },
+  {
+    method: 'put',
+    path: '/routes/:route/destinations',
+    action: 'route.setDestinations',
+    doc8: ['ADMIN'],
+    body: { destinations: [{ destinationId: ':destination' }] },
+  },
+  { method: 'get', path: '/routes/:route/passengers', action: 'route.listPassengers', doc8: ['ADMIN'] },
+  {
+    method: 'post',
+    path: '/routes/:route/passengers',
+    action: 'route.assignPassengers',
+    doc8: ['ADMIN'],
+    body: { passengerIds: [':free'] },
+  },
+  {
+    method: 'patch',
+    path: '/routes/:route/passengers/:rider',
+    action: 'route.updateAssignment',
+    doc8: ['ADMIN'],
+    body: { endDate: '2027-01-31' },
+  },
+  { method: 'delete', path: '/routes/:route/passengers/:rider', action: 'route.removePassenger', doc8: ['ADMIN'] },
+  {
+    method: 'put',
+    path: '/routes/:route/stops/order',
+    action: 'route.setStopOrder',
+    doc8: ['ADMIN'],
+    body: { stopIds: [':homeStop', ':emptyStop'] },
+  },
+  {
+    method: 'post',
+    path: '/routes/:route/stops',
+    action: 'route.createStop',
+    doc8: ['ADMIN'],
+    body: { name: 'Plaza', addressLine: 'Calle 3', lat: -34.91, lng: -56.17 },
+  },
+  {
+    method: 'patch',
+    path: '/routes/:route/stops/:emptyStop',
+    action: 'route.updateStop',
+    doc8: ['ADMIN'],
+    body: { name: 'Plaza' },
+  },
+  { method: 'delete', path: '/routes/:route/stops/:emptyStop', action: 'route.removeStop', doc8: ['ADMIN'] },
+  { method: 'post', path: '/routes/:draft/confirm', action: 'route.confirm', doc8: ['ADMIN'] },
+  { method: 'post', path: '/routes/:route/activate', action: 'route.activate', doc8: ['ADMIN'] },
+  { method: 'post', path: '/routes/:route/deactivate', action: 'route.deactivate', doc8: ['ADMIN'] },
+  { method: 'delete', path: '/routes/:route', action: 'route.delete', doc8: ['ADMIN'] },
   { method: 'get', path: '/places?search=colegio', action: 'place.search', doc8: ['ADMIN', 'GUARDIAN'] },
   { method: 'get', path: '/change-log', action: 'changeLog.list', doc8: ['ADMIN'] },
 ];
@@ -241,10 +296,43 @@ describe('matriz de permisos (A-11)', () => {
       };
     };
 
+    const driverId = BigInt((await api().get('/api/v1/me').set(bearer(tokens.DRIVER))).body.id);
+    /** Un recorrido y un borrador completos, con su conductor. */
+    const freshRoute = () => {
+      const rider = () => {
+        const passenger = memory.addPassenger(world.company.id, { status: 'READY', destinationId: destination.id });
+        return { passenger, address: memory.addAddress(passenger.familyId) };
+      };
+      const build = (status: 'ACTIVE' | 'DRAFT') => {
+        const { passenger, address } = rider();
+        const route = memory.addRoute(world.company.id, driverId, 'Ida', {
+          status,
+          vehicleId: vehicle.id,
+          destinations: [{ destinationId: destination.id, entryTime: null, departureTime: null, minutes: 0 }],
+        });
+        memory.assign(passenger.id, null, route.id);
+        const home = memory.addStop(route.id, address);
+        home.passengers = [{ passengerId: passenger.id, addressId: address.id }];
+        return { route, passenger, home };
+      };
+      const { route, passenger, home } = build('ACTIVE');
+      return {
+        ':route': route.id,
+        ':draft': build('DRAFT').route.id,
+        ':rider': passenger.id,
+        ':free': rider().passenger.id,
+        ':homeStop': home.id,
+        ':emptyStop': memory.addStop(route.id, { lat: -34.92, lng: -56.18 }).id,
+      };
+    };
+
     const results: string[] = [];
     for (const endpoint of ENDPOINTS) {
       for (const role of ROLES) {
-        const child = Object.entries(await freshChild(role));
+        const child = Object.entries({
+          ...(await freshChild(role)),
+          ...(endpoint.path.startsWith('/routes') && freshRoute()),
+        });
         const fill = (text: string) => child.reduce((done, [key, id]) => done.replace(key, id.toString()), text);
         const path = fill(endpoint.path)
           .replace(':member', memberId(target.userId, 'DRIVER').toString())
@@ -288,6 +376,8 @@ describe('matriz de permisos (A-11)', () => {
       const path = endpoint.path
         .split('?')[0]!
         .replace(/:relative/, '{userId}')
+        .replace(/:rider/, '{passengerId}')
+        .replace(/:emptyStop/, '{stopId}')
         .replace(/:\w+/, '{id}');
       expect(
         routeDocs.find((doc) => doc.path === path && doc.method === endpoint.method),

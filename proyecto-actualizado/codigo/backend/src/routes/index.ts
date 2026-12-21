@@ -15,6 +15,7 @@ import { createDestinationRouter, destinationDocs } from './destination.routes';
 import { createMemberRouter, memberDocs } from './member.routes';
 import { createPassengerRouter, passengerDocs } from './passenger.routes';
 import { createPlaceRouter, placeDocs } from './place.routes';
+import { createRouteRouter, routesDocs } from './route.routes';
 import { createVehicleRouter, vehicleDocs } from './vehicle.routes';
 
 /** Documentación de todas las rutas. Cada módulo nuevo suma la suya acá. */
@@ -29,6 +30,7 @@ export const routeDocs: RouteDoc[] = [
   ...passengerDocs,
   ...familyDocs,
   ...addressDocs,
+  ...routesDocs,
   ...placeDocs,
   ...changeLogDocs,
   ...adminDocs,
@@ -48,6 +50,7 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   router.use('/passengers', createPassengerRouter(services));
   router.use('/families', createFamilyRouter(services));
   router.use('/addresses', createAddressRouter(services));
+  router.use('/routes', createRouteRouter(services));
   router.use('/places', createPlaceRouter(services));
   router.use('/change-log', createChangeLogRouter(services));
   router.use('/admin', createAdminRouter(services));

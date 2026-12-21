@@ -105,7 +105,12 @@ describe('app', () => {
   });
 
   it('does not serve the documentation in production', async () => {
-    const config = testConfig({ NODE_ENV: 'production', FRONTEND_URL: 'https://micros.test', SMTP_HOST: 'smtp.test' });
+    const config = testConfig({
+      NODE_ENV: 'production',
+      FRONTEND_URL: 'https://micros.test',
+      SMTP_HOST: 'smtp.test',
+      OSRM_URL: 'https://osrm.test',
+    });
     const response = await request(testApp({ config })).get('/api/v1/docs/openapi.json');
 
     expect(response.status).toBe(404);

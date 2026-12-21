@@ -306,6 +306,7 @@ describe('quién ve a cada pasajero (E-12, F-03, RN-25, RN-26)', () => {
       addresses,
       familyMembers,
       invitations: [expect.objectContaining({ name: 'Papá', status: 'PENDING' })],
+      routes: [],
     });
 
     // El responsable ve todo lo de su hijo, menos las invitaciones, que son de la empresa.

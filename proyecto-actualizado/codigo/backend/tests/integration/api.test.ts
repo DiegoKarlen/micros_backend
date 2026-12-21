@@ -7,6 +7,7 @@ import type { PrismaClient } from '../../src/generated/prisma/client';
 import { messages } from '../../src/lib/errors';
 import { MemoryMailer } from '../../src/lib/mailer';
 import { MemoryPlaceFinder } from '../../src/lib/places';
+import { MemoryRouteDistances } from '../../src/lib/route-distances';
 import { companyWhere } from '../../src/repositories/company-scope';
 import { createRepositories } from '../../src/repositories';
 import { createServices } from '../../src/services';
@@ -22,6 +23,7 @@ function appFor(client: PrismaClient, url: string) {
       config: testConfig(),
       mailer: new MemoryMailer(),
       places: new MemoryPlaceFinder(),
+      distances: new MemoryRouteDistances(),
       logger,
       clock: () => new Date(),
     }),
