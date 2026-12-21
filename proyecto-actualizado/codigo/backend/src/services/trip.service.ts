@@ -1,4 +1,4 @@
-import type { StartTripRequest, TodayTrips, Trip } from '@micros/shared';
+import type { CancelTripRequest, StartTripRequest, TodayTrips, Trip, TripPending } from '@micros/shared';
 import { AppError, notFound } from '../lib/errors';
 import { weekdayOf } from '../lib/dates';
 import type { RouteRepository } from '../repositories/route.repository';
@@ -6,8 +6,8 @@ import type { Transactions } from '../repositories/transaction';
 import type { NewTrip, TripRecord, TripRepository } from '../repositories/trip.repository';
 import type { DayPlanService } from './day-plan.service';
 import { companyScopeOf, type Access } from './permission.service';
-import { isAdmin } from './family-access';
 import { person, type RouteEditor } from './route-editor';
+import { closedError, findTrip, toTripDto } from './trip-access';
 
 export const tripMessages = {
   notToday: 'Este recorrido no sale hoy.',
@@ -23,37 +23,50 @@ export interface TripService {
   /** Inicia el viaje. `created` es falso si ese `clientId` ya lo había iniciado (V-03, V-13). */
   start(access: Access, input: StartTripRequest): Promise<{ trip: Trip; created: boolean }>;
   get(access: Access, id: bigint): Promise<Trip>;
+  /** Lo que quedó sin marcar, para la confirmación de terminar (V-09, RN-44, RN-47). */
+  pending(access: Access, id: bigint): Promise<TripPending>;
+  /** Termina el viaje. Si ya estaba terminado, lo deja como está (V-09). */
+  finish(access: Access, id: bigint): Promise<Trip>;
+  /** Cancela el viaje, con motivo opcional. Si ya estaba cancelado, lo deja como está (V-10). */
+  cancel(access: Access, id: bigint, input: CancelTripRequest): Promise<Trip>;
 }
 
-export const toTripDto = (trip: TripRecord): Trip => ({
-  id: trip.id.toString(),
-  route: { id: trip.route.id.toString(), name: trip.route.name },
-  direction: trip.direction,
-  date: trip.date,
-  status: trip.status,
-  startedAt: trip.startedAt.toISOString(),
-  finishedAt: trip.finishedAt?.toISOString() ?? null,
-  vehicle: { ...trip.vehicle, id: trip.vehicle.id.toString() },
-  driver: person(trip.driver),
-  stops: trip.stops.map((stop) => ({
-    id: stop.id.toString(),
-    type: stop.type,
-    name: stop.name,
-    addressLine: stop.addressLine,
-    lat: stop.lat,
-    lng: stop.lng,
-    estimatedTime: stop.estimatedTime,
-    arrivedAt: stop.arrivedAt?.toISOString() ?? null,
-    departedAt: stop.departedAt?.toISOString() ?? null,
-  })),
-  passengers: trip.passengers.map((one) => ({
-    id: one.id.toString(),
-    passenger: person(one.passenger),
-    homeStopId: one.homeStopId.toString(),
-    destinationStopId: one.destinationStopId.toString(),
-    status: one.status,
-  })),
-});
+/** Lo que falta marcar: en la ida, quien no tiene Subió o No está, y los destinos sin «Llegué»; en la vuelta,
+ * quien no tiene marca en su destino o no bajó, y los destinos sin «Salí de» (RN-44, RN-47). */
+export function pendingOf(trip: TripRecord): TripPending {
+  const order = new Map(trip.stops.map((stop, index) => [stop.id, index]));
+  const stopOf = (id: bigint) => trip.stops[order.get(id)!]!;
+  const outbound = trip.direction === 'OUTBOUND';
+  type Missing = { one: TripRecord['passengers'][number]; stopId: bigint; missing: 'BOARDING' | 'DROP_OFF' };
+  const passengers = trip.passengers.flatMap((one): Missing[] => {
+    if (one.status === 'PENDING') {
+      return [{ one, stopId: outbound ? one.homeStopId : one.destinationStopId, missing: 'BOARDING' }];
+    }
+    if (one.status === 'BOARDED' && !outbound) return [{ one, stopId: one.homeStopId, missing: 'DROP_OFF' }];
+    return [];
+  });
+  const destinations = trip.stops.filter(
+    (stop) =>
+      stop.type === 'DESTINATION' &&
+      (outbound ? stop.arrivedAt : stop.departedAt) === null &&
+      trip.passengers.some(
+        (one) =>
+          one.destinationStopId === stop.id &&
+          (outbound ? one.status === 'BOARDED' : ['PENDING', 'BOARDED'].includes(one.status)),
+      ),
+  );
+  return {
+    passengers: passengers
+      .sort((a, b) => order.get(a.stopId)! - order.get(b.stopId)!)
+      .map(({ one, stopId, missing }) => ({
+        id: one.id.toString(),
+        passenger: person(one.passenger),
+        stop: { id: stopId.toString(), name: stopOf(stopId).name },
+        missing,
+      })),
+    destinations: destinations.map((stop) => ({ id: stop.id.toString(), name: stop.name })),
+  };
+}
 
 export function createTripService(deps: {
   routes: RouteRepository;
@@ -65,19 +78,25 @@ export function createTripService(deps: {
 }): TripService {
   const { routes, trips, transactions, routeEditor, dayPlans, clock } = deps;
 
-  /** Lo ve la empresa; el conductor, solo los suyos. Lo demás, 404 (RN-08). */
-  async function find(access: Access, id: bigint): Promise<TripRecord> {
-    const trip = await trips.findById(companyScopeOf(access), id);
-    if (!trip || (!isAdmin(access) && trip.driver.id !== access.userId)) throw notFound();
-    return trip;
-  }
-
   /** Quién va y quién no ese día, contando a cada uno una vez (en su casa). */
   const countsOf = (points: Awaited<ReturnType<DayPlanService['getDay']>>['points']) => {
     const people = points.filter((point) => point.type === 'STOP').flatMap((point) => point.passengers);
     const notRiding = people.filter((one) => one.absent).length;
     return { passengers: people.length - notRiding, notRiding };
   };
+
+  /** Termina o cancela. Repetirlo (la cola sin señal) no cambia nada; pasar de uno a otro, 409. */
+  async function close(access: Access, id: bigint, status: 'FINISHED' | 'CANCELED', reason: string | null) {
+    const scope = companyScopeOf(access);
+    await transactions.run(async (tx) => {
+      await trips.lock(scope, id, tx);
+      const trip = await findTrip(trips, access, id, { tx });
+      if (trip.status === status) return;
+      if (trip.status !== 'IN_PROGRESS') throw closedError(trip);
+      await trips.close(scope, id, { status, finishedAt: clock(), cancellationReason: reason }, tx);
+    });
+    return toTripDto((await trips.findById(scope, id))!);
+  }
 
   return {
     async today(access) {
@@ -181,6 +200,12 @@ export function createTripService(deps: {
       return { trip: toTripDto((await trips.findById(scope, created))!), created: true };
     },
 
-    get: async (access, id) => toTripDto(await find(access, id)),
+    get: async (access, id) => toTripDto(await findTrip(trips, access, id)),
+
+    pending: async (access, id) => pendingOf(await findTrip(trips, access, id, { driverOnly: true })),
+
+    finish: (access, id) => close(access, id, 'FINISHED', null),
+
+    cancel: (access, id, { reason }) => close(access, id, 'CANCELED', reason || null),
   };
 }

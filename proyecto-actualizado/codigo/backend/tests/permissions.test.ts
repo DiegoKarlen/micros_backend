@@ -26,6 +26,33 @@ const ENDPOINTS: {
     body: { routeId: ':route', clientId: '0b5c7f4e-8d1a-4c2b-9e3f-1a2b3c4d5e6f' },
   },
   { method: 'get', path: '/trips/:trip', action: 'trip.read', doc8: ['ADMIN', 'DRIVER'] },
+  {
+    method: 'post',
+    path: '/trips/:trip/marks',
+    action: 'trip.mark',
+    doc8: ['DRIVER'],
+    body: {
+      marks: [
+        {
+          tripPassengerId: '1',
+          status: 'BOARDED',
+          clientId: '0b5c7f4e-8d1a-4c2b-9e3f-1a2b3c4d5e70',
+          capturedAt: '2026-12-16T12:00:00.000Z',
+        },
+      ],
+    },
+  },
+  { method: 'post', path: '/trips/:trip/stops/:tripStop/arrive', action: 'trip.arrive', doc8: ['DRIVER'] },
+  { method: 'post', path: '/trips/:backTrip/stops/:backStop/depart', action: 'trip.depart', doc8: ['DRIVER'] },
+  { method: 'get', path: '/trips/:trip/pending', action: 'trip.pending', doc8: ['DRIVER'] },
+  { method: 'post', path: '/trips/:trip/finish', action: 'trip.finish', doc8: ['ADMIN', 'DRIVER'] },
+  {
+    method: 'post',
+    path: '/trips/:trip/cancel',
+    action: 'trip.cancel',
+    doc8: ['ADMIN', 'DRIVER'],
+    body: { reason: 'Lluvia' },
+  },
   { method: 'get', path: '/companies/current', action: 'company.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'patch', path: '/companies/current', action: 'company.update', doc8: ['ADMIN'], body: { name: 'Sur' } },
   { method: 'get', path: '/members', action: 'member.list', doc8: ['ADMIN'] },
@@ -336,24 +363,40 @@ describe('matriz de permisos (A-11)', () => {
       };
     };
 
-    /** Un viaje en curso del conductor, de un recorrido nuevo. */
+    /** Un viaje de ida y uno de vuelta en curso del conductor, cada uno con un destino. */
     const freshTrip = async () => {
-      const route = memory.addRoute(world.company.id, driverId, 'Ida', { vehicleId: vehicle.id });
-      const created = await memory.repositories.trips.create(
-        { companyId: world.company.id },
-        {
-          routeId: route.id,
-          date: '2026-12-16',
-          direction: 'OUTBOUND',
-          driverId,
-          vehicleId: vehicle.id,
-          clientId: crypto.randomUUID(),
-          startedAt: new Date(),
-          stops: [],
-          passengers: [],
-        },
-      );
-      return created as bigint;
+      const trip = async (direction: 'OUTBOUND' | 'RETURN') => {
+        const route = memory.addRoute(world.company.id, driverId, 'Ida', { vehicleId: vehicle.id, direction });
+        const created = (await memory.repositories.trips.create(
+          { companyId: world.company.id },
+          {
+            routeId: route.id,
+            date: '2026-12-16',
+            direction,
+            driverId,
+            vehicleId: vehicle.id,
+            clientId: crypto.randomUUID(),
+            startedAt: new Date(),
+            stops: [
+              {
+                type: 'DESTINATION',
+                stopId: null,
+                destinationId: destination.id,
+                name: 'Colegio',
+                addressLine: 'Calle 1',
+                lat: -34.9,
+                lng: -56.16,
+                estimatedTime: null,
+              },
+            ],
+            passengers: [],
+          },
+        )) as bigint;
+        const saved = await memory.repositories.trips.findById({ companyId: world.company.id }, created);
+        return { id: created, stopId: saved!.stops[0]!.id };
+      };
+      const [outbound, back] = [await trip('OUTBOUND'), await trip('RETURN')];
+      return { ':tripStop': outbound.stopId, ':trip': outbound.id, ':backStop': back.stopId, ':backTrip': back.id };
     };
 
     const results: string[] = [];
@@ -362,7 +405,7 @@ describe('matriz de permisos (A-11)', () => {
         const child = Object.entries({
           ...(await freshChild(role)),
           ...((endpoint.path.startsWith('/routes') || endpoint.path.startsWith('/trips')) && freshRoute()),
-          ...(endpoint.path.includes(':trip') && { ':trip': await freshTrip() }),
+          ...(endpoint.path.includes('/trips/:') && (await freshTrip())),
         });
         const fill = (text: string) => child.reduce((done, [key, id]) => done.replace(key, id.toString()), text);
         const path = fill(endpoint.path)
@@ -409,6 +452,7 @@ describe('matriz de permisos (A-11)', () => {
         .replace(/:relative/, '{userId}')
         .replace(/:rider/, '{passengerId}')
         .replace(/:emptyStop/, '{stopId}')
+        .replace(/:tripStop|:backStop/, '{tripStopId}')
         .replace(/:\w+/, '{id}');
       expect(
         routeDocs.find((doc) => doc.path === path && doc.method === endpoint.method),
