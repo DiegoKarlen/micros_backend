@@ -153,6 +153,7 @@ Son cuatro pantallas cuya parte del servidor ya está hecha y probada. Cada una 
 - **Endpoints:** `GET /companies/current` y `PATCH /companies/current` (nombre, contacto, país y zona horaria). Esquemas: `companySchema` y `updateCompanyRequestSchema` en `shared/src/companies.ts`.
 - **Quién:** la edita el administrador de la empresa. La web hoy es solo para el administrador.
 - **Ojo:** el país y la zona horaria usan los valores de `countrySchema` y `timeZoneSchema`. Si cambia la empresa activa, se vuelve a pedir (las claves de React Query empiezan con el id de la empresa).
+- **Pendiente del servidor (Diego):** que la API devuelva la lista de países, con su esquema en `shared/`. Hoy `countrySchema` acepta dos letras cualquiera y no hay una lista para elegir. Hasta que esté, la pantalla muestra el país pero no deja cambiarlo; cuando esté, al cambiarlo se ofrecen las zonas horarias de ese país (D-49).
 
 #### 2 · Registro de cambios (E-09)
 
