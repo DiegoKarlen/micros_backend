@@ -53,6 +53,13 @@ Decidido por Diego (18/12/2026):
 - **Un domicilio que cambia la empresa vale en el momento** y cierra el cambio que la familia tenga pendiente (D-47): si solo cambió el nombre corto, no se manda la ubicación.
 - Las claves de React Query de los pasajeros empiezan con `[company.id, 'passengers']`: un cambio refresca la lista, los totales y la ficha.
 
+## Recorridos
+
+- **La ficha del recorrido** (`RouteDetail.tsx`) muestra las paradas como lista numerada y en el mapa, con la línea del camino (R-01, R-03). En la ida van primero las casas y al final los destinos (con letra); en la vuelta, al revés. El orden se cambia con flechas y la API calcula las horas de nuevo.
+- **Ver un día** pide `GET /routes/:id/day`: solo lo de ese día, con quién no viaja y cuántos van en cada tramo (R-15). Hoy y mañana son los de la compu.
+- **La ocupación** se avisa en rojo si no entran, pero no impide nada (R-10, RN-34).
+- El mapa recibe `pins` con `badge` (número o letra) y `line` para unir los puntos en orden.
+
 ## Cómo sumar una pantalla
 
 1. Su archivo en `api/`, con los esquemas de `@micros/shared`.

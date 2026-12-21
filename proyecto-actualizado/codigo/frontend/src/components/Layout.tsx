@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiChevronsLeft, FiChevronsRight, FiLogOut, FiMapPin, FiMenu, FiRepeat, FiUsers, FiX } from 'react-icons/fi';
+import {
+  FiChevronsLeft,
+  FiChevronsRight,
+  FiLogOut,
+  FiMap,
+  FiMapPin,
+  FiMenu,
+  FiRepeat,
+  FiUsers,
+  FiX,
+} from 'react-icons/fi';
 import { MdDirectionsBus, MdOutlineAirportShuttle } from 'react-icons/md';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useCompany, useSession } from '../session/session';
@@ -8,6 +18,7 @@ import { ConfirmDialog } from './Modal';
 
 /** El menú suma cada pantalla cuando está hecha (bocetos: En vivo, Recorridos, Pasajeros…). */
 const LINKS = [
+  { to: '/routes', label: 'menu.routes', icon: FiMap },
   { to: '/passengers', label: 'menu.passengers', icon: FiUsers },
   { to: '/vehicles', label: 'menu.vehicles', icon: MdOutlineAirportShuttle },
   { to: '/destinations', label: 'menu.destinations', icon: FiMapPin },

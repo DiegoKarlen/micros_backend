@@ -7,6 +7,8 @@ import type {
   MyCompany,
   Passenger,
   PassengerDetail,
+  Route,
+  RouteDetail,
   Vehicle,
 } from '@micros/shared';
 import { render } from '@testing-library/react';
@@ -196,6 +198,55 @@ export const driver = (userId: string, firstName: string, lastName: string) => (
   status: 'ACTIVE',
   deactivatedAt: null,
   createdAt: '2026-12-01T12:00:00.000Z',
+});
+
+/** Una ida activa de lunes a viernes a las 7:00, con SBA 1234 (12 lugares) y Juan Pérez. */
+export const route = (id: string, name: string, extra: Partial<Route> = {}): Route => ({
+  id,
+  name,
+  direction: 'OUTBOUND',
+  weekdays: [1, 2, 3, 4, 5],
+  departureTime: '07:00',
+  status: 'ACTIVE',
+  wizardStep: null,
+  pairedRouteId: null,
+  vehicle: { id: '3', licensePlate: 'SBA 1234', seats: 12 },
+  driver: { id: '9', firstName: 'Juan', lastName: 'Pérez' },
+  destinations: [{ id: '8', name: 'Colegio Sur' }],
+  passengerCount: 0,
+  createdAt: '2026-12-01T12:00:00.000Z',
+  ...extra,
+});
+
+/** El recorrido completo: sin paradas, salvo las que se pasen, y con el Colegio Sur a las 7:40. */
+export const routeDetail = (data: Route, extra: Partial<RouteDetail> = {}): RouteDetail => ({
+  ...data,
+  destinations: data.destinations.map(({ id, name }) => ({
+    id,
+    name,
+    addressLine: 'Av. Italia 3000',
+    lat: -34.88,
+    lng: -56.13,
+    entryTime: '08:00',
+    departureTime: '13:00',
+    estimatedTime: '07:40',
+  })),
+  stops: [],
+  withoutStop: [],
+  occupancy: { peak: 0, seats: data.vehicle?.seats ?? null, overCapacity: false },
+  ...extra,
+});
+
+/** Una parada con quienes suben ahí. */
+export const stop = (id: string, name: string, time: string, passengers: string[] = []) => ({
+  id,
+  name,
+  addressLine: `${name} 1234`,
+  lat: -34.9 + Number(id) / 1000,
+  lng: -56.15,
+  manual: false,
+  estimatedTime: time,
+  passengers: passengers.map((firstName, index) => ({ id: `${id}${index}`, firstName, lastName: 'López' })),
 });
 
 export const list = (data: unknown[], total = data.length): Reply => ({ body: { data, total } });
