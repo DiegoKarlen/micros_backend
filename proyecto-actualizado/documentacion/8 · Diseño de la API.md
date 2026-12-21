@@ -309,6 +309,8 @@ Marcas (21/12): `POST /trips/:id/marks` aplica las marcas en el orden en que se 
 
 GPS (21/12): `POST /trips/:id/locations` recibe de 1 a 500 puntos (`lat`, `lng`, `capturedAt` y, si los tiene, `accuracyM`, `speed` en km/h y `heading` en grados) y responde cuántos guardó. Solo los manda el conductor del viaje. Un punto con el mismo `capturedAt` que otro ya guardado no se guarda de nuevo, así la cola sin señal se puede reenviar entera (V-13). Un viaje terminado acepta los puntos tomados hasta que terminó; los de después no se guardan. Uno cancelado responde 409 `TRIP_CLOSED` (RN-44). `GET /trips/:id/locations` devuelve el camino en orden, los kilómetros (sumando la línea recta entre punto y punto, con un decimal) y la duración en minutos, desde que empezó hasta que terminó o hasta ahora si sigue (H-01).
 
+Historial (21/12): `GET /trips` filtra por `from` y `to` (la fecha del viaje en la zona de la empresa, las dos incluidas), `routeId`, `destinationId` (los viajes que pasaron por ese destino) y `driverId`, de 50 en 50 (`page`, `pageSize`). Ordena del más nuevo al más viejo: por fecha y, en el mismo día, por hora de inicio. Cada viaje trae recorrido, sentido, estado, inicio y fin, conductor, vehículo y cuántos pasajeros subieron (también los que ya bajaron), no estaban, no viajaban o quedaron sin marcar. El conductor ve solo los que hizo él: para él, `driverId` no cambia nada (V-16).
+
 ### 13. Seguimiento · `/tracking`
 
 Vista de la familia. Solo devuelve lo que la familia puede ver: el micro, su parada, su destino, la línea de tiempo con las paradas ajenas agrupadas y cuánto falta. Fuera de la ventana de seguimiento no devuelve ubicación.

@@ -1,9 +1,18 @@
-import type { CancelTripRequest, StartTripRequest, TodayTrips, Trip, TripPending } from '@micros/shared';
+import type {
+  CancelTripRequest,
+  ListTripsQuery,
+  StartTripRequest,
+  TodayTrips,
+  Trip,
+  TripList,
+  TripPending,
+} from '@micros/shared';
 import { AppError, notFound } from '../lib/errors';
 import { weekdayOf } from '../lib/dates';
 import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions } from '../repositories/transaction';
-import type { NewTrip, TripRecord, TripRepository } from '../repositories/trip.repository';
+import type { NewTrip, TripRecord, TripRepository, TripSummaryRecord } from '../repositories/trip.repository';
+import { isAdmin } from './family-access';
 import type { DayPlanService } from './day-plan.service';
 import { companyScopeOf, type Access } from './permission.service';
 import { person, type RouteEditor } from './route-editor';
@@ -23,6 +32,8 @@ export interface TripService {
   /** Inicia el viaje. `created` es falso si ese `clientId` ya lo había iniciado (V-03, V-13). */
   start(access: Access, input: StartTripRequest): Promise<{ trip: Trip; created: boolean }>;
   get(access: Access, id: bigint): Promise<Trip>;
+  /** El historial con filtros (V-16, H-07). El conductor ve solo los suyos; la empresa, todos. */
+  list(access: Access, query: ListTripsQuery): Promise<TripList>;
   /** Lo que quedó sin marcar, para la confirmación de terminar (V-09, RN-44, RN-47). */
   pending(access: Access, id: bigint): Promise<TripPending>;
   /** Termina el viaje. Si ya estaba terminado, lo deja como está (V-09). */
@@ -30,6 +41,28 @@ export interface TripService {
   /** Cancela el viaje, con motivo opcional. Si ya estaba cancelado, lo deja como está (V-10). */
   cancel(access: Access, id: bigint, input: CancelTripRequest): Promise<Trip>;
 }
+
+const toSummaryDto = (trip: TripSummaryRecord): TripList['data'][number] => {
+  const count = (...statuses: TripSummaryRecord['statuses']) =>
+    trip.statuses.filter((status) => statuses.includes(status)).length;
+  return {
+    id: trip.id.toString(),
+    route: { id: trip.route.id.toString(), name: trip.route.name },
+    direction: trip.direction,
+    date: trip.date,
+    status: trip.status,
+    startedAt: trip.startedAt.toISOString(),
+    finishedAt: trip.finishedAt?.toISOString() ?? null,
+    driver: person(trip.driver),
+    vehicle: { id: trip.vehicle.id.toString(), licensePlate: trip.vehicle.licensePlate },
+    passengers: {
+      boarded: count('BOARDED', 'DROPPED_OFF'),
+      noShow: count('NO_SHOW'),
+      notRiding: count('NOT_RIDING'),
+      unmarked: count('PENDING'),
+    },
+  };
+};
 
 /** Lo que falta marcar: en la ida, quien no tiene Subió o No está, y los destinos sin «Llegué»; en la vuelta,
  * quien no tiene marca en su destino o no bajó, y los destinos sin «Salí de» (RN-44, RN-47). */
@@ -201,6 +234,18 @@ export function createTripService(deps: {
     },
 
     get: async (access, id) => toTripDto(await findTrip(trips, access, id)),
+
+    async list(access, query) {
+      const id = (value: string | undefined) => (value === undefined ? undefined : BigInt(value));
+      const { rows, total } = await trips.list(companyScopeOf(access), {
+        ...query,
+        routeId: id(query.routeId),
+        destinationId: id(query.destinationId),
+        // El conductor, solo los que hizo él (V-16).
+        driverId: isAdmin(access) ? id(query.driverId) : access.userId,
+      });
+      return { data: rows.map(toSummaryDto), total };
+    },
 
     pending: async (access, id) => pendingOf(await findTrip(trips, access, id, { driverOnly: true })),
 

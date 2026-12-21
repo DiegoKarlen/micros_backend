@@ -3,6 +3,7 @@ import {
   cancelTripRequestSchema,
   startTripRequestSchema,
   todayTripsSchema,
+  tripListSchema,
   tripLocationsRequestSchema,
   tripLocationsResultSchema,
   tripMarksRequestSchema,
@@ -25,6 +26,7 @@ export function createTripRouter(services: Services): Router {
   const router = Router();
   router.use(requireAuth(services.sessions));
   router.get('/today', can('trip.today'), controller.today);
+  router.get('/', can('trip.list'), controller.list);
   router.post('/', can('trip.start'), controller.start);
   router.get('/:id', can('trip.read'), controller.get);
   router.post('/:id/marks', can('trip.mark'), controller.mark);
@@ -178,6 +180,17 @@ export const tripDocs: RouteDoc[] = [
     auth: true,
     responses: {
       200: { description: 'Los puntos en orden', schema: tripPathSchema },
+    },
+  },
+  {
+    method: 'get',
+    path: '/trips',
+    tag: TAG,
+    summary:
+      'El historial, del más nuevo al más viejo, filtrado por fechas, recorrido, destino y conductor. El conductor ve solo los suyos (V-16, H-07).',
+    auth: true,
+    responses: {
+      200: { description: 'Los viajes, con cuántos pasajeros quedaron en cada estado', schema: tripListSchema },
     },
   },
 ];
