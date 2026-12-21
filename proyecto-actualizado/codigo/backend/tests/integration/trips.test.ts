@@ -217,6 +217,7 @@ describe('trips against MySQL', () => {
       clientId,
       startedAt: now,
       finishedAt: null,
+      cancellationReason: null,
       driver: { id: sur.userId, firstName: 'Ana', lastName: 'Pérez' },
       vehicle: { id: sur.vehicle.id, licensePlate: sur.vehicle.licensePlate, seats: 2 },
       stops: [
@@ -272,10 +273,116 @@ describe('trips against MySQL', () => {
     expect(await run(trip(clientId))).toBe('TAKEN');
     expect(await client.trip.count({ where: { companyId: sur.id } })).toBe(1);
     expect(await client.tripStop.count({ where: { trip: { companyId: sur.id } } })).toBe(2);
+    // Otro error de la base no se confunde con TAKEN: sale como error, y no queda nada a medias.
+    const broken = {
+      ...trip(crypto.randomUUID()),
+      passengers: [{ passengerId: 999_999n, homeStop: 0, destinationStop: 1, status: 'PENDING' as const }],
+    };
+    await expect(run(broken)).rejects.toThrow();
+    expect(await client.trip.count({ where: { companyId: sur.id } })).toBe(1);
     // Terminado el anterior, se puede iniciar otro.
     expect(typeof (await run(trip(crypto.randomUUID())))).toBe('bigint');
     expect(await trips.inProgress(sur.scope, [BigInt(sur.routeId)])).toEqual(
       new Map([[BigInt(sur.routeId), expect.any(BigInt)]]),
     );
+  });
+
+  it('[V-05] [V-07] [V-08] [V-09] [V-10] marks, «Llegué a», finish and cancel against MySQL', async () => {
+    const sur = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const [ana, leo] = trip.passengers.map((one: { id: string }) => one.id);
+    const school = trip.stops.find((one: { type: string }) => one.type === 'DESTINATION').id;
+    const at = (minute: number) => `2026-12-16T12:0${minute}:00.000Z`;
+    const first = { tripPassengerId: ana, status: 'NO_SHOW', clientId: crypto.randomUUID(), capturedAt: at(1) };
+    const marked = await sur.http.post(`/trips/${trip.id}/marks`, {
+      marks: [
+        first,
+        first,
+        { tripPassengerId: leo, status: 'BOARDED', clientId: crypto.randomUUID(), capturedAt: at(2) },
+      ],
+    });
+    expect(marked.body.rejected).toEqual([]);
+    const [saved] = await repositories.trips.marks(sur.scope, BigInt(trip.id));
+    expect(saved).toEqual({
+      id: saved!.id,
+      tripPassengerId: BigInt(ana),
+      status: 'NO_SHOW',
+      clientId: first.clientId,
+      capturedAt: new Date(at(1)),
+      correctsMarkId: null,
+    });
+    // Corrige a Ana: la marca nueva dice cuál corrige (V-06).
+    await sur.http.post(`/trips/${trip.id}/marks`, {
+      marks: [
+        {
+          tripPassengerId: ana,
+          status: 'BOARDED',
+          clientId: crypto.randomUUID(),
+          capturedAt: at(3),
+          correctsMarkId: saved!.id.toString(),
+        },
+      ],
+    });
+    const all = await repositories.trips.marks(sur.scope, BigInt(trip.id));
+    expect(all.map((one) => [one.status, one.correctsMarkId])).toEqual([
+      ['NO_SHOW', null],
+      ['BOARDED', null],
+      ['BOARDED', saved!.id],
+    ]);
+    const norte = await company();
+    expect(await repositories.trips.marks(norte.scope, BigInt(trip.id))).toEqual([]);
+    const arrived = await sur.http.post(`/trips/${trip.id}/stops/${school}/arrive`, { capturedAt: at(9) });
+    expect(arrived.body.passengers.map((one: { status: string }) => one.status)).toEqual([
+      'DROPPED_OFF',
+      'DROPPED_OFF',
+    ]);
+    expect(arrived.body.stops.find((one: { id: string }) => one.id === school).arrivedAt).toBe(at(9));
+    expect((await sur.http.get(`/trips/${trip.id}/pending`)).body).toEqual({ passengers: [], destinations: [] });
+    const finished = await sur.http.post(`/trips/${trip.id}/finish`);
+    expect(finished.body).toMatchObject({ status: 'FINISHED', finishedAt: now.toISOString() });
+    expect((await client.trip.findUniqueOrThrow({ where: { id: BigInt(trip.id) } })).inProgressRouteId).toBeNull();
+    // Libre el recorrido, se puede iniciar otro, y cancelarlo con motivo.
+    const second = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const canceled = await sur.http.post(`/trips/${second.id}/cancel`, { reason: 'Lluvia' });
+    expect(canceled.body).toMatchObject({ status: 'CANCELED', cancellationReason: 'Lluvia' });
+    expect(
+      (await sur.http.post(`/trips/${second.id}/marks`, { marks: [{ ...first, clientId: crypto.randomUUID() }] }))
+        .status,
+    ).toBe(409);
+  });
+
+  it('[V-18] «Salí de» on the way back, against MySQL; another company cannot touch the stop', async () => {
+    const sur = await company();
+    const { id: tripId } = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() }))
+      .body;
+    // Lo pasa a vuelta en la base, para probar «Salí de» sin armar otro recorrido.
+    await client.trip.update({ where: { id: BigInt(tripId) }, data: { direction: 'RETURN' } });
+    const trip = (await sur.http.get(`/trips/${tripId}`)).body;
+    const school = trip.stops.find((one: { type: string }) => one.type === 'DESTINATION').id;
+    const norte = await company();
+    await repositories.transactions.run((tx) =>
+      repositories.trips.updateStop(norte.scope, BigInt(tripId), BigInt(school), { departedAt: now }, [], tx),
+    );
+    await repositories.transactions.run((tx) =>
+      repositories.trips.close(
+        norte.scope,
+        BigInt(tripId),
+        { status: 'CANCELED', finishedAt: now, cancellationReason: null },
+        tx,
+      ),
+    );
+    expect((await sur.http.get(`/trips/${tripId}`)).body).toEqual(trip);
+    const refused = await sur.http.post(`/trips/${tripId}/stops/${school}/depart`);
+    expect(refused.body.error.code).toBe('PASSENGERS_UNMARKED');
+    await sur.http.post(`/trips/${tripId}/marks`, {
+      marks: trip.passengers.map((one: { id: string }) => ({
+        tripPassengerId: one.id,
+        status: 'BOARDED',
+        clientId: crypto.randomUUID(),
+        capturedAt: now.toISOString(),
+      })),
+    });
+    const left = await sur.http.post(`/trips/${tripId}/stops/${school}/depart`);
+    expect(left.body.stops.find((one: { id: string }) => one.id === school).departedAt).toBe(now.toISOString());
   });
 });
