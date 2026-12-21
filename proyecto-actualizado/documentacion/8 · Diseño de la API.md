@@ -303,6 +303,8 @@ Ocupación (R-10): `GET /routes/:id` trae la del día con más pasajeros; `GET /
 | GET | `/trips/:id/locations` | Camino recorrido, kilómetros y duración. | AE | H-01 |
 | GET | `/trips/in-progress` | Flota en vivo de la empresa. | AE | E-10 |
 
+Inicio (21/12): `GET /trips/today` lista los recorridos activos del conductor que salen hoy en la zona horaria de la empresa, por hora de salida, con cuántos van, cuántos no viajan y, si hay uno en curso, su `tripId` («Seguir viaje»). Solo el conductor del recorrido inicia su viaje, aunque además sea administrador; si no, 404. Al iniciar se copian las paradas del día con su nombre, dirección y hora estimada, y los pasajeros dentro de sus fechas, cada uno con su parada y su destino; el que tiene una ausencia queda `NOT_RIDING`. Responde 409 `NOT_TODAY` si el recorrido no sale hoy, `ROUTE_NOT_ACTIVE` si no está activo, `ROUTE_INCOMPLETE` si no tiene vehículo y `TRIP_IN_PROGRESS` si ya hay uno en curso. El `clientId` lo arma el celular: el mismo pedido repetido devuelve el mismo viaje con 200; un `clientId` que ya usó otro viaje responde 409 `CLIENT_ID_TAKEN`. Los avisos del inicio (N-01) salen con el módulo de avisos.
+
 ### 13. Seguimiento · `/tracking`
 
 Vista de la familia. Solo devuelve lo que la familia puede ver: el micro, su parada, su destino, la línea de tiempo con las paradas ajenas agrupadas y cuánto falta. Fuera de la ventana de seguimiento no devuelve ubicación.

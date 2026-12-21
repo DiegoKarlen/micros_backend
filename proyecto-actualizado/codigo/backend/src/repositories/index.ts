@@ -15,6 +15,7 @@ import { createPasswordResetRepository, type PasswordResetRepository } from './p
 import { createDestinationRepository, type DestinationRepository } from './destination.repository';
 import { createMembershipRepository, type MembershipRepository } from './membership.repository';
 import { createRouteRepository, type RouteRepository } from './route.repository';
+import { createTripRepository, type TripRepository } from './trip.repository';
 import { createRetentionRepository, type RetentionRepository } from './retention.repository';
 import { createVehicleRepository, type VehicleRepository } from './vehicle.repository';
 import { createSessionRepository, type SessionRepository } from './session.repository';
@@ -47,6 +48,8 @@ export interface Repositories {
   vehicles: VehicleRepository;
   destinations: DestinationRepository;
   routes: RouteRepository;
+  /** Viajes y su foto del día (doc 8, módulo 12). */
+  trips: TripRepository;
   /** Para que un service junte varias escrituras en una transacción. */
   transactions: Transactions;
 }
@@ -74,6 +77,7 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     vehicles: createVehicleRepository(prisma),
     destinations: createDestinationRepository(prisma),
     routes: createRouteRepository(prisma),
+    trips: createTripRepository(prisma),
     transactions: createTransactions(prisma),
   };
 }

@@ -722,6 +722,7 @@ model TripStop {
   stopId                          BigInt?         @map("stop_id")
   destinationId                   BigInt?         @map("destination_id")
   name                            String          @db.VarChar(120)
+  addressLine                     String          @default("") @map("address_line") @db.VarChar(255)
   lat                             Decimal         @db.Decimal(9, 6)
   lng                             Decimal         @db.Decimal(9, 6)
   estimatedTime                   DateTime?       @map("estimated_time") @db.Time(0)
