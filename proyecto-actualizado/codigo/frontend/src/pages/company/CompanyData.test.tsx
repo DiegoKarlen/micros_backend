@@ -11,10 +11,28 @@ const open = (handlers: Parameters<typeof fakeApi>[0] = {}) => {
   });
   return { api, user: openApp('/company', tokensFor('1')) };
 };
-const options = () =>
-  within(screen.getByLabelText('Zona horaria'))
+const options = (label = 'Zona horaria') =>
+  within(screen.getByLabelText(label))
     .getAllByRole('option')
     .map((option) => option.textContent);
+const BRAZIL = [
+  'Araguaina',
+  'Bahia',
+  'Belem',
+  'Boa Vista',
+  'Campo Grande',
+  'Cuiaba',
+  'Eirunepe',
+  'Fortaleza',
+  'Maceio',
+  'Manaus',
+  'Noronha',
+  'Porto Velho',
+  'Recife',
+  'Rio Branco',
+  'Santarem',
+  'Sao Paulo',
+];
 
 describe('company data', () => {
   afterEach(() => {
@@ -28,7 +46,7 @@ describe('company data', () => {
     expect(screen.getByLabelText('Contacto')).toHaveValue('Laura Gómez');
     expect(screen.getByLabelText('Teléfono')).toHaveValue('+598 99 000 002');
     expect(screen.getByLabelText('Email')).toHaveValue('laura@ejemplo.local');
-    expect(screen.getByLabelText('País')).toHaveValue('Uruguay');
+    expect(screen.getByLabelText('País')).toHaveDisplayValue('Uruguay');
     expect(screen.getByLabelText('Zona horaria')).toHaveDisplayValue('Montevideo');
     expect(screen.getByLabelText('Zona horaria')).toHaveAccessibleDescription(
       'Cambiar la zona horaria cambia desde ese momento qué es “hoy” y los horarios.',
@@ -81,9 +99,8 @@ describe('company data', () => {
       'GET /companies/current': { body: brazil },
       'PATCH /companies/current': { body: { ...brazil, timeZone: 'America/Manaus' } },
     });
-    expect(await screen.findByLabelText('País')).toHaveValue('Brasil');
-    expect(options()).toEqual(expect.arrayContaining(['Manaus', 'Recife', 'Sao Paulo']));
-    expect(options()).not.toContain('Montevideo');
+    expect(await screen.findByLabelText('País')).toHaveDisplayValue('Brasil');
+    expect(options()).toEqual(BRAZIL);
     await user.selectOptions(screen.getByLabelText('Zona horaria'), 'Manaus');
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('Guardaste los datos de la empresa')).toBeInTheDocument();
@@ -109,21 +126,105 @@ describe('company data', () => {
     await waitFor(() => expect(options()).toEqual(['Madrid', 'Montevideo']));
   });
 
-  it('[RNF-01] a browser that does not know the time zones of a country offers all of them', async () => {
-    vi.spyOn(Intl.Locale.prototype, 'getTimeZones').mockReturnValue(undefined);
+  it('[E-01] lists the countries by their name in Spanish', async () => {
     open();
-    expect(await screen.findByLabelText('Zona horaria')).toHaveDisplayValue('Montevideo');
-    expect(options()).toEqual(expect.arrayContaining(['Madrid', 'Montevideo', 'Tokyo']));
+    await screen.findByLabelText('País');
+    expect(options('País').slice(0, 3)).toEqual(['Afganistán', 'Albania', 'Alemania']);
+    expect(options('País')).toEqual(expect.arrayContaining(['Argentina', 'Brasil', 'España', 'Uruguay']));
   });
 
-  it('[E-01] shows the country without letting it change yet', async () => {
+  it('[E-01] [D-49] a new country with several time zones lets the person choose, and sends both', async () => {
+    const argentina = { ...sol, country: 'AR', timeZone: 'America/Cordoba' };
+    const { api, user } = open({ 'PATCH /companies/current': { body: argentina } });
+    await user.selectOptions(await screen.findByLabelText('País'), 'Argentina');
+    expect(screen.getByLabelText('Zona horaria')).toHaveDisplayValue('Elegí la zona horaria');
+    expect(options()).toEqual([
+      'Elegí la zona horaria',
+      'Buenos Aires',
+      'Catamarca',
+      'Cordoba',
+      'Jujuy',
+      'La Rioja',
+      'Mendoza',
+      'Rio Gallegos',
+      'Salta',
+      'San Juan',
+      'San Luis',
+      'Tucuman',
+      'Ushuaia',
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(screen.getByLabelText('Zona horaria')).toHaveAccessibleDescription(
+      'Elegí la zona horaria de la lista. Cambiar la zona horaria cambia desde ese momento qué es “hoy” y los horarios.',
+    );
+    expect(api.to('PATCH /companies/current')).toEqual([]);
+
+    await user.selectOptions(screen.getByLabelText('Zona horaria'), 'Cordoba');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Guardaste los datos de la empresa')).toBeInTheDocument();
+    expect(api.to('PATCH /companies/current').map((call) => call.body)).toEqual([
+      { country: 'AR', timeZone: 'America/Cordoba' },
+    ]);
+    expect(screen.getByLabelText('País')).toHaveDisplayValue('Argentina');
+    expect(screen.getByLabelText('Zona horaria')).toHaveDisplayValue('Cordoba');
+  });
+
+  it('[E-01] [D-49] a new country with a single time zone fills it in', async () => {
+    const brazil = { ...sol, country: 'BR', timeZone: 'America/Sao_Paulo' };
+    const { api, user } = open({
+      'GET /companies/current': { body: brazil },
+      'PATCH /companies/current': { body: sol },
+    });
+    await user.selectOptions(await screen.findByLabelText('País'), 'Uruguay');
+    expect(screen.getByLabelText('Zona horaria')).toHaveDisplayValue('Montevideo');
+    expect(options()).toEqual(['Montevideo']);
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Guardaste los datos de la empresa')).toBeInTheDocument();
+    expect(api.to('PATCH /companies/current')[0]!.body).toEqual({ country: 'UY', timeZone: 'America/Montevideo' });
+  });
+
+  it('[E-01] [D-49] going back to the saved country brings back its time zone, with nothing to save', async () => {
     const { api, user } = open();
     const country = await screen.findByLabelText('País');
-    await user.type(country, 'x');
-    expect(country).toHaveValue('Uruguay');
-    expect(country).toHaveAccessibleDescription('Por ahora no se puede cambiar desde acá.');
+    await user.selectOptions(country, 'Brasil');
+    expect(options()).toEqual(['Elegí la zona horaria', ...BRAZIL]);
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled();
+    await user.selectOptions(country, 'Uruguay');
+    expect(screen.getByLabelText('Zona horaria')).toHaveDisplayValue('Montevideo');
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
     expect(api.to('PATCH /companies/current')).toEqual([]);
+  });
+
+  it('[E-01] [D-49] a saved country that is not in the list is shown by its code, and a new one sends the zone too', async () => {
+    const { api, user } = open({
+      'GET /companies/current': { body: { ...sol, country: 'XX' } },
+      'PATCH /companies/current': { body: sol },
+    });
+    expect(await screen.findByLabelText('País')).toHaveDisplayValue('XX');
+    expect(options('País')[0]).toBe('XX');
+    expect(options()).toEqual(['Montevideo']);
+    // La zona no cambia, pero va igual: la API la revisa contra el país nuevo.
+    await user.selectOptions(screen.getByLabelText('País'), 'Uruguay');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Guardaste los datos de la empresa')).toBeInTheDocument();
+    expect(api.to('PATCH /companies/current')[0]!.body).toEqual({ country: 'UY', timeZone: 'America/Montevideo' });
+  });
+
+  it('[UX-09] shows on the time zone that it is not of the country, when the API says so', async () => {
+    const { user } = open({
+      'PATCH /companies/current': apiError(400, 'VALIDATION_ERROR', 'Revisá los datos.', {
+        timeZone: 'Elegí una zona horaria de ese país.',
+      }),
+    });
+    await user.selectOptions(await screen.findByLabelText('País'), 'Brasil');
+    await user.selectOptions(screen.getByLabelText('Zona horaria'), 'Recife');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Revisá los datos.');
+    expect(screen.getByLabelText('Zona horaria')).toHaveAccessibleDescription(
+      'Elegí una zona horaria de ese país. Cambiar la zona horaria cambia desde ese momento qué es “hoy” y los horarios.',
+    );
+    expect(screen.getByLabelText('País')).toHaveDisplayValue('Brasil');
   });
 
   it('[E-01] [UX-09] says what to fix in each field and focuses the first one', async () => {

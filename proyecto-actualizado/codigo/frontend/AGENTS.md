@@ -70,8 +70,8 @@ Decidido por Diego (18/12/2026):
 ## Datos de la empresa
 
 - **`CompanyData.tsx`** (E-01) manda solo los campos que cambiaron, así el registro de cambios no se llena de datos iguales, y después vuelve a pedir `GET /me`: el nombre está también en el menú.
-- **Las zonas horarias** son las del país (`lib/countries.ts`, las sabe el navegador), más la que la empresa ya tiene.
-- **El país se ve pero no se cambia** hasta que la lista de países esté en `@micros/shared`: no se arma una lista en la web.
+- **Países y zonas horarias** salen de `@micros/shared` (`countries`, `timeZonesOf`), nunca de una lista de la web. `lib/countries.ts` suma la zona que la empresa ya tiene, con el nombre con el que se guardó.
+- **Al cambiar el país** (D-49): si tiene una sola zona, se completa sola; si tiene varias, la persona elige; si vuelve al país guardado, vuelve su zona. Si cambió el país, se manda también la zona, porque la API la revisa contra el país.
 
 ## Cómo sumar una pantalla
 

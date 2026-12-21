@@ -530,8 +530,8 @@
     "contactPhone": "Teléfono",
     "contactEmail": "Email",
     "country": "País",
-    "countryHelp": "Por ahora no se puede cambiar desde acá.",
     "timeZone": "Zona horaria",
+    "chooseTimeZone": "Elegí la zona horaria",
     "timeZoneHelp": "Cambiar la zona horaria cambia desde ese momento qué es “hoy” y los horarios.",
     "saved": "Guardaste los datos de la empresa"
   }

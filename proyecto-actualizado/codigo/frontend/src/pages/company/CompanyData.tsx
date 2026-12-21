@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import { companyApi } from '../../api/company';
 import { ErrorAlert, LoadError, Loading } from '../../components/Feedback';
 import { SelectField, TextField } from '../../components/Field';
-import { countryName, timeZonesOf } from '../../lib/countries';
+import { countryOptions, timeZoneFor, timeZoneOptions } from '../../lib/countries';
 import { useForm } from '../../lib/use-form';
 import { useCompany } from '../../session/session';
 
@@ -30,7 +30,7 @@ export function CompanyData() {
   );
 }
 
-type Editable = Pick<Company, 'name' | 'contactName' | 'contactPhone' | 'contactEmail' | 'timeZone'>;
+type Editable = Pick<Company, 'name' | 'contactName' | 'contactPhone' | 'contactEmail' | 'country' | 'timeZone'>;
 
 function CompanyForm({ company, queryKey }: { company: Company; queryKey: string[] }) {
   const { t } = useTranslation();
@@ -41,6 +41,10 @@ function CompanyForm({ company, queryKey }: { company: Company; queryKey: string
   const changes = Object.fromEntries(
     Object.entries(edits).filter(([field, value]) => value.trim() !== company[field as keyof Editable]),
   );
+  const country = edits.country ?? company.country;
+  const timeZone = edits.timeZone ?? company.timeZone;
+  // Si cambia el país, va también la zona: la API revisa que sea de ese país (D-49).
+  if (changes.country) changes.timeZone = timeZone;
   const form = useForm(updateCompanyRequestSchema, async (body) => {
     queryClient.setQueryData(queryKey, await companyApi.update(body));
     setEdits({});
@@ -64,17 +68,30 @@ function CompanyForm({ company, queryKey }: { company: Company; queryKey: string
       </div>
       <TextField label={t('companyData.contactEmail')} type="email" autoComplete="off" {...field('contactEmail')} />
       <div className="form-row">
-        {/* Se va a poder elegir cuando la lista de países esté en @micros/shared. */}
-        <TextField
+        <SelectField
           label={t('companyData.country')}
-          help={t('companyData.countryHelp')}
-          value={countryName(company.country)}
-          readOnly
-        />
+          value={country}
+          onChange={(event) => {
+            const chosen = event.target.value;
+            setEdits({ ...edits, country: chosen, timeZone: timeZoneFor(chosen, company) });
+          }}
+          error={form.errors.country}
+        >
+          {countryOptions(company.country).map(({ code, name }) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </SelectField>
         <SelectField label={t('companyData.timeZone')} help={t('companyData.timeZoneHelp')} {...field('timeZone')}>
-          {timeZonesOf(company.country, company.timeZone).map(({ timeZone, city }) => (
-            <option key={timeZone} value={timeZone}>
-              {city}
+          {timeZone === '' && (
+            <option value="" disabled>
+              {t('companyData.chooseTimeZone')}
+            </option>
+          )}
+          {timeZoneOptions(country, country === company.country ? company.timeZone : undefined).map((option) => (
+            <option key={option.timeZone} value={option.timeZone}>
+              {option.city}
             </option>
           ))}
         </SelectField>
