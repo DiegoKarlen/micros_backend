@@ -506,4 +506,39 @@ describe('trips against MySQL', () => {
     const again = await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() });
     expect(again.status).toBe(201);
   });
+
+  it('[E-10] the fleet against MySQL: the last point of each trip in progress, only for its company', async () => {
+    const sur = await company();
+    const other = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const id = BigInt(trip.id);
+    expect(await repositories.locations.latest(sur.scope, [])).toEqual(new Map());
+    expect(await repositories.locations.latest(sur.scope, [id])).toEqual(new Map());
+    await sur.http.post(`/trips/${trip.id}/locations`, {
+      points: [
+        { lat: -34.9, lng: -56.16, capturedAt: '2026-12-16T12:00:10.000Z' },
+        { lat: -34.91, lng: -56.15, speed: 20, heading: 45, capturedAt: '2026-12-16T12:00:20.000Z' },
+      ],
+    });
+    expect(await repositories.locations.latest(sur.scope, [id])).toEqual(
+      new Map([
+        [
+          id,
+          {
+            lat: -34.91,
+            lng: -56.15,
+            accuracyM: null,
+            speed: 20,
+            heading: 45,
+            capturedAt: new Date('2026-12-16T12:00:20.000Z'),
+          },
+        ],
+      ]),
+    );
+    expect(await repositories.locations.latest(other.scope, [id])).toEqual(new Map());
+    const fleet = (await sur.http.get('/trips/in-progress')).body.data;
+    expect(fleet.map((one: { id: string }) => one.id)).toEqual([trip.id]);
+    expect(fleet[0].position).toMatchObject({ lat: -34.91, lng: -56.15 });
+    expect((await other.http.get('/trips/in-progress')).body).toEqual({ data: [] });
+  });
 });

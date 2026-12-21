@@ -19,9 +19,27 @@ export interface LocationRepository {
   save(tripId: bigint, points: LocationRecord[], receivedAt: Date): Promise<number>;
   /** Los puntos del viaje, del más viejo al más nuevo (H-01). */
   path(scope: CompanyScope, tripId: bigint): Promise<LocationRecord[]>;
+  /** El último punto de cada viaje que tiene alguno (E-10). */
+  latest(scope: CompanyScope, tripIds: bigint[]): Promise<Map<bigint, LocationRecord>>;
 }
 
-const decimal = (value: { toNumber(): number } | null) => (value === null ? null : value.toNumber());
+const select = { lat: true, lng: true, accuracyM: true, speed: true, heading: true, capturedAt: true } as const;
+
+type Row = {
+  lat: { toNumber(): number };
+  lng: { toNumber(): number };
+  accuracyM: number | null;
+  speed: { toNumber(): number } | null;
+  heading: number | null;
+  capturedAt: Date;
+};
+
+const toRecord = (row: Row): LocationRecord => ({
+  ...row,
+  lat: row.lat.toNumber(),
+  lng: row.lng.toNumber(),
+  speed: row.speed === null ? null : row.speed.toNumber(),
+});
 
 export function createLocationRepository(prisma: PrismaClient): LocationRepository {
   return {
@@ -37,14 +55,24 @@ export function createLocationRepository(prisma: PrismaClient): LocationReposito
       const rows = await prisma.location.findMany({
         where: { tripId, trip: companyWhere(scope) },
         orderBy: { capturedAt: 'asc' },
-        select: { lat: true, lng: true, accuracyM: true, speed: true, heading: true, capturedAt: true },
+        select,
       });
-      return rows.map((row) => ({
-        ...row,
-        lat: row.lat.toNumber(),
-        lng: row.lng.toNumber(),
-        speed: decimal(row.speed),
-      }));
+      return rows.map(toRecord);
+    },
+
+    async latest(scope, tripIds) {
+      if (tripIds.length === 0) return new Map();
+      // La hora del último de cada viaje, y después esos puntos (trip_id y captured_at son únicos).
+      const last = await prisma.location.groupBy({
+        by: ['tripId'],
+        where: { tripId: { in: tripIds }, trip: companyWhere(scope) },
+        _max: { capturedAt: true },
+      });
+      const rows = await prisma.location.findMany({
+        where: { OR: last.map((one) => ({ tripId: one.tripId, capturedAt: one._max.capturedAt! })) },
+        select: { ...select, tripId: true },
+      });
+      return new Map(rows.map(({ tripId, ...row }) => [tripId, toRecord(row)]));
     },
   };
 }

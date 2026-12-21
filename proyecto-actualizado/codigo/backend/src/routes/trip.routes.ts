@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   cancelTripRequestSchema,
+  fleetSchema,
   startTripRequestSchema,
   todayTripsSchema,
   tripListSchema,
@@ -26,6 +27,7 @@ export function createTripRouter(services: Services): Router {
   const router = Router();
   router.use(requireAuth(services.sessions));
   router.get('/today', can('trip.today'), controller.today);
+  router.get('/in-progress', can('trip.fleet'), controller.fleet);
   router.get('/', can('trip.list'), controller.list);
   router.post('/', can('trip.start'), controller.start);
   router.get('/:id', can('trip.read'), controller.get);
@@ -191,6 +193,17 @@ export const tripDocs: RouteDoc[] = [
     auth: true,
     responses: {
       200: { description: 'Los viajes, con cuántos pasajeros quedaron en cada estado', schema: tripListSchema },
+    },
+  },
+  {
+    method: 'get',
+    path: '/trips/in-progress',
+    tag: TAG,
+    summary:
+      'La flota en vivo: los viajes en curso de la empresa, con su progreso y la última posición del GPS (E-10).',
+    auth: true,
+    responses: {
+      200: { description: 'Los viajes en curso, del más nuevo al más viejo', schema: fleetSchema },
     },
   },
 ];
