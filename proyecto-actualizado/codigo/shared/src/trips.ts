@@ -159,8 +159,14 @@ export type CancelTripRequest = z.infer<typeof cancelTripRequestSchema>;
 export type TripMarksResult = z.infer<typeof tripMarksResultSchema>;
 export type TripPending = z.infer<typeof tripPendingSchema>;
 
-const latSchema = z.number({ error: 'La latitud tiene que ser un número.' }).min(-90).max(90);
-const lngSchema = z.number({ error: 'La longitud tiene que ser un número.' }).min(-180).max(180);
+const latSchema = z
+  .number({ error: 'La latitud tiene que ser un número.' })
+  .min(-90, 'La latitud va de -90 a 90.')
+  .max(90, 'La latitud va de -90 a 90.');
+const lngSchema = z
+  .number({ error: 'La longitud tiene que ser un número.' })
+  .min(-180, 'La longitud va de -180 a 180.')
+  .max(180, 'La longitud va de -180 a 180.');
 
 /**
  * POST /trips/:id/locations: un lote de puntos del GPS (V-12). Sin señal, el celular los guarda y
@@ -173,9 +179,23 @@ export const tripLocationsRequestSchema = z
         z.object({
           lat: latSchema,
           lng: lngSchema,
-          accuracyM: z.number().min(0).optional().describe('Precisión en metros'),
-          speed: z.number().min(0).max(999).optional().describe('Velocidad en km/h'),
-          heading: z.number().min(0).max(360).optional().describe('Rumbo en grados'),
+          accuracyM: z
+            .number()
+            .min(0, 'La precisión no puede ser negativa.')
+            .optional()
+            .describe('Precisión en metros'),
+          speed: z
+            .number()
+            .min(0, 'La velocidad no puede ser negativa.')
+            .max(999, 'La velocidad no es válida.')
+            .optional()
+            .describe('Velocidad en km/h'),
+          heading: z
+            .number()
+            .min(0, 'El rumbo va de 0 a 360.')
+            .max(360, 'El rumbo va de 0 a 360.')
+            .optional()
+            .describe('Rumbo en grados'),
           capturedAt: z.iso.datetime({ error: 'Falta cuándo se tomó el punto.' }),
         }),
         { error: 'Mandá los puntos en una lista.' },
