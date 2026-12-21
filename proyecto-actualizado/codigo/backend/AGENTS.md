@@ -134,6 +134,8 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **`TripService`** (doc 8, módulo 12): `today` lista los recorridos activos del conductor que salen hoy en la zona de la empresa (`routeEditor.todayIn`), y `start` inicia el viaje. Los dos usan `DayPlanService.getDay`, así el viaje copia exactamente lo que la empresa ve en «Ver un día»: paradas, destinos, horas y quién no viaja (RN-41). Lo que cambie después en el recorrido no toca el viaje.
 - **Uno en curso por recorrido (V-03, RN-40):** lo asegura el índice único de `trip.in_progress_route_id` (vale el id del recorrido mientras está en curso, y nulo después). `trips.create` devuelve `'TAKEN'` si choca con él o con `client_id`; el service busca entonces el viaje por `clientId`: si es el mismo pedido repetido, lo devuelve (200); si no, 409.
 - **Solo el conductor del recorrido** inicia su viaje, aunque además sea administrador. La empresa ve cualquier viaje; el conductor, solo los suyos (404 para el resto).
+- **`MarkService`** (marcas, «Llegué a», «Salí de») y terminar o cancelar trabajan con el viaje bloqueado (`trips.lock`, `SELECT … FOR UPDATE`) y en curso (`lockInProgress` en `trip-access.ts`); si no, 409 `TRIP_CLOSED`. Qué marca vale según sentido y lugar (RN-47) está en `refusalOf`.
+- **La cola sin señal (V-13):** las marcas se aplican por `capturedAt`; una más vieja que la última del pasajero queda en el historial sin cambiar su estado. Un `clientId` repetido no se guarda dos veces. Las que no valen vuelven en `rejected` y no frenan el resto del lote. Repetir «Llegué a», «Salí de», terminar o cancelar no cambia nada.
 - Los avisos (N-01 y los demás) todavía no salen: llegan con el módulo de avisos.
 
 ## Cómo crear un endpoint nuevo

@@ -1,5 +1,14 @@
 import { Router } from 'express';
-import { startTripRequestSchema, todayTripsSchema, tripSchema } from '@micros/shared';
+import {
+  cancelTripRequestSchema,
+  startTripRequestSchema,
+  todayTripsSchema,
+  tripMarksRequestSchema,
+  tripMarksResultSchema,
+  tripPendingSchema,
+  tripSchema,
+  tripStopActionRequestSchema,
+} from '@micros/shared';
 import { createTripController } from '../controllers/trip.controller';
 import type { RouteDoc } from '../lib/openapi';
 import { requireAuth } from '../middleware/auth';
@@ -15,6 +24,12 @@ export function createTripRouter(services: Services): Router {
   router.get('/today', can('trip.today'), controller.today);
   router.post('/', can('trip.start'), controller.start);
   router.get('/:id', can('trip.read'), controller.get);
+  router.post('/:id/marks', can('trip.mark'), controller.mark);
+  router.post('/:id/stops/:tripStopId/arrive', can('trip.arrive'), controller.arrive);
+  router.post('/:id/stops/:tripStopId/depart', can('trip.depart'), controller.depart);
+  router.get('/:id/pending', can('trip.pending'), controller.pending);
+  router.post('/:id/finish', can('trip.finish'), controller.finish);
+  router.post('/:id/cancel', can('trip.cancel'), controller.cancel);
   return router;
 }
 
@@ -56,6 +71,85 @@ export const tripDocs: RouteDoc[] = [
     auth: true,
     responses: {
       200: { description: 'El viaje', schema: tripSchema },
+    },
+  },
+  {
+    method: 'post',
+    path: '/trips/{id}/marks',
+    tag: TAG,
+    summary:
+      'Un lote de marcas (Subió, No está, Bajó), también de la cola sin señal. Una marca repetida se guarda una vez (V-05, V-06, V-07, V-13, RN-47).',
+    auth: true,
+    body: tripMarksRequestSchema,
+    responses: {
+      200: {
+        description: 'El viaje como quedó, y las marcas que no se aplicaron con su motivo',
+        schema: tripMarksResultSchema,
+      },
+      409: { description: 'TRIP_CLOSED: el viaje ya terminó o se canceló' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/trips/{id}/stops/{tripStopId}/arrive',
+    tag: TAG,
+    summary: '«Llegué a [destino]», en la ida: bajan todos los que subieron con ese destino (V-08, RN-43).',
+    auth: true,
+    body: tripStopActionRequestSchema,
+    responses: {
+      200: { description: 'El viaje', schema: tripSchema },
+      409: {
+        description:
+          'NOT_A_DESTINATION, WRONG_DIRECTION (es de la vuelta) o TRIP_CLOSED: el viaje ya terminó o se canceló',
+      },
+    },
+  },
+  {
+    method: 'post',
+    path: '/trips/{id}/stops/{tripStopId}/depart',
+    tag: TAG,
+    summary: '«Salí de [destino]», en la vuelta: solo con todos los de ese destino marcados (V-18, RN-47).',
+    auth: true,
+    body: tripStopActionRequestSchema,
+    responses: {
+      200: { description: 'El viaje', schema: tripSchema },
+      409: {
+        description:
+          'PASSENGERS_UNMARKED: falta marcar a alguien. NOT_A_DESTINATION, WRONG_DIRECTION (es de la ida) o TRIP_CLOSED: el viaje ya terminó o se canceló',
+      },
+    },
+  },
+  {
+    method: 'get',
+    path: '/trips/{id}/pending',
+    tag: TAG,
+    summary: 'Lo que quedó sin marcar, para la confirmación de terminar (V-09, RN-44).',
+    auth: true,
+    responses: {
+      200: { description: 'Pasajeros y destinos sin marcar', schema: tripPendingSchema },
+    },
+  },
+  {
+    method: 'post',
+    path: '/trips/{id}/finish',
+    tag: TAG,
+    summary: 'Termina el viaje. Repetirlo no cambia nada (V-09, RN-44).',
+    auth: true,
+    responses: {
+      200: { description: 'El viaje', schema: tripSchema },
+      409: { description: 'TRIP_CLOSED: se había cancelado' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/trips/{id}/cancel',
+    tag: TAG,
+    summary: 'Cancela el viaje, con motivo opcional. Ya no acepta marcas (V-10).',
+    auth: true,
+    body: cancelTripRequestSchema,
+    responses: {
+      200: { description: 'El viaje', schema: tripSchema },
+      409: { description: 'TRIP_CLOSED: ya había terminado' },
     },
   },
 ];

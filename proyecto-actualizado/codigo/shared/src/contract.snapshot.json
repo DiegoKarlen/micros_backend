@@ -564,6 +564,22 @@
       }
     }
   },
+  "cancelTripRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CancelTripRequest",
+    "$defs": {
+      "CancelTripRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "description": "Opcional",
+            "type": "string",
+            "maxLength": 255
+          }
+        }
+      }
+    }
+  },
   "changeLogActionSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
@@ -3197,6 +3213,15 @@
         ]
       }
     }
+  },
+  "markStatusSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "BOARDED",
+      "NO_SHOW",
+      "DROPPED_OFF"
+    ]
   },
   "memberDetailSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5886,21 +5911,104 @@
       }
     }
   },
-  "tripPassengerStatusSchema": {
+  "tripMarksRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "type": "string",
-    "enum": [
-      "PENDING",
-      "BOARDED",
-      "NO_SHOW",
-      "DROPPED_OFF",
-      "NOT_RIDING"
-    ]
-  },
-  "tripSchema": {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$ref": "#/$defs/Trip",
+    "$ref": "#/$defs/TripMarksRequest",
     "$defs": {
+      "TripMarksRequest": {
+        "type": "object",
+        "properties": {
+          "marks": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tripPassengerId": {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{0,18}$",
+                  "description": "Id numérico, como texto"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "BOARDED",
+                    "NO_SHOW",
+                    "DROPPED_OFF"
+                  ]
+                },
+                "clientId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "capturedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "description": "Cuándo terminó la barra de espera"
+                },
+                "correctsMarkId": {
+                  "description": "La marca que corrige (V-06)",
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{0,18}$"
+                }
+              },
+              "required": [
+                "tripPassengerId",
+                "status",
+                "clientId",
+                "capturedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "marks"
+        ]
+      }
+    }
+  },
+  "tripMarksResultSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TripMarksResult",
+    "$defs": {
+      "TripMarksResult": {
+        "type": "object",
+        "properties": {
+          "trip": {
+            "$ref": "#/$defs/Trip"
+          },
+          "rejected": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clientId": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "clientId",
+                "code",
+                "message"
+              ]
+            },
+            "description": "No se guardaron: la app no las vuelve a mandar y le muestra el motivo al conductor"
+          }
+        },
+        "required": [
+          "trip",
+          "rejected"
+        ]
+      },
       "Trip": {
         "type": "object",
         "properties": {
@@ -5958,6 +6066,13 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "cancellationReason": {
+            "description": "Si se canceló, el motivo (V-10)",
+            "type": [
+              "string",
+              "null"
             ]
           },
           "vehicle": {
@@ -6138,6 +6253,371 @@
           "status",
           "startedAt",
           "finishedAt",
+          "cancellationReason",
+          "vehicle",
+          "driver",
+          "stops",
+          "passengers"
+        ]
+      }
+    }
+  },
+  "tripPassengerStatusSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "PENDING",
+      "BOARDED",
+      "NO_SHOW",
+      "DROPPED_OFF",
+      "NOT_RIDING"
+    ]
+  },
+  "tripPendingSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TripPending",
+    "$defs": {
+      "TripPending": {
+        "type": "object",
+        "properties": {
+          "passengers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "El pasajero en el viaje"
+                },
+                "passenger": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName"
+                  ]
+                },
+                "stop": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "description": "Dónde falta marcarlo"
+                },
+                "missing": {
+                  "type": "string",
+                  "enum": [
+                    "BOARDING",
+                    "DROP_OFF"
+                  ],
+                  "description": "BOARDING: Subió o No está. DROP_OFF: Bajó"
+                }
+              },
+              "required": [
+                "id",
+                "passenger",
+                "stop",
+                "missing"
+              ]
+            },
+            "description": "En el orden del viaje"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            "description": "Sin «Llegué a» (ida) o sin «Salí de» (vuelta)"
+          }
+        },
+        "required": [
+          "passengers",
+          "destinations"
+        ]
+      }
+    }
+  },
+  "tripSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Trip",
+    "$defs": {
+      "Trip": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "route": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "FINISHED",
+              "CANCELED",
+              "AUTO_CLOSED"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancellationReason": {
+            "description": "Si se canceló, el motivo (V-10)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "licensePlate": {
+                "type": "string"
+              },
+              "seats": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "licensePlate",
+              "seats"
+            ]
+          },
+          "driver": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "ADDRESS",
+                    "DESTINATION"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "addressLine": {
+                  "type": "string"
+                },
+                "lat": {
+                  "type": "number"
+                },
+                "lng": {
+                  "type": "number"
+                },
+                "estimatedTime": {
+                  "description": "HH:MM",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "arrivedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "«Llegué a [destino]» (V-08)"
+                },
+                "departedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "«Salí de [destino]» (V-18)"
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "name",
+                "addressLine",
+                "lat",
+                "lng",
+                "estimatedTime",
+                "arrivedAt",
+                "departedAt"
+              ]
+            },
+            "description": "En el orden del viaje"
+          },
+          "passengers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "El pasajero en este viaje: es el que llevan las marcas"
+                },
+                "passenger": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName"
+                  ]
+                },
+                "homeStopId": {
+                  "type": "string"
+                },
+                "destinationStopId": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "BOARDED",
+                    "NO_SHOW",
+                    "DROPPED_OFF",
+                    "NOT_RIDING"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "passenger",
+                "homeStopId",
+                "destinationStopId",
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "route",
+          "direction",
+          "date",
+          "status",
+          "startedAt",
+          "finishedAt",
+          "cancellationReason",
           "vehicle",
           "driver",
           "stops",
@@ -6155,6 +6635,22 @@
       "CANCELED",
       "AUTO_CLOSED"
     ]
+  },
+  "tripStopActionRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TripStopActionRequest",
+    "$defs": {
+      "TripStopActionRequest": {
+        "type": "object",
+        "properties": {
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        }
+      }
+    }
   },
   "updateAddressRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

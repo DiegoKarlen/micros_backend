@@ -26,6 +26,7 @@ import { createPlaceService, type PlaceService } from './place.service';
 import { createRetentionService, type RetentionService } from './retention.service';
 import { createDayPlanService, type DayPlanService } from './day-plan.service';
 import { createTripService, type TripService } from './trip.service';
+import { createMarkService, type MarkService } from './mark.service';
 import { createRouteAssignmentService, type RouteAssignmentService } from './route-assignment.service';
 import { createRouteEditor } from './route-editor';
 import { createRouteService, type RouteService } from './route.service';
@@ -60,6 +61,7 @@ export interface Services {
   routeAssignments: RouteAssignmentService;
   dayPlans: DayPlanService;
   trips: TripService;
+  marks: MarkService;
 }
 
 export interface ServiceDeps {
@@ -185,5 +187,6 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     routeAssignments: createRouteAssignmentService({ ...shared, routeEditor }),
     dayPlans,
     trips: createTripService({ ...shared, routeEditor, dayPlans }),
+    marks: createMarkService(shared),
   };
 }
