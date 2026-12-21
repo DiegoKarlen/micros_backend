@@ -1258,3 +1258,107 @@ tbody tr:hover {
     flex: 1;
   }
 }
+
+/* ── Recorridos ── */
+.map-pin-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--primary);
+  border-width: 2px;
+}
+
+.map-pin-destination {
+  background: var(--sidebar-from);
+  border-radius: 8px;
+}
+
+.map-line {
+  stroke: var(--primary);
+  stroke-width: 3;
+  stroke-dasharray: 6 6;
+  fill: none;
+}
+
+.route-map .map {
+  height: 340px;
+}
+
+.day-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.day-picker .form-control {
+  width: auto;
+}
+
+.stop-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.stop-list li:last-child {
+  border-bottom: 0;
+}
+
+.stop-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--primary);
+  border-radius: var(--radius-pill);
+}
+
+.stop-badge-destination {
+  background: var(--sidebar-from);
+  border-radius: 8px;
+}
+
+.stop-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stop-text small {
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.stop-list .row-actions {
+  flex: none;
+}
+
+.badge-success {
+  color: #065f46;
+  background: #d1fae5;
+}
+
+@media (max-width: 640px) {
+  .stop-list li {
+    flex-wrap: wrap;
+  }
+
+  .stop-list .row-actions {
+    width: 100%;
+    padding-left: 42px;
+  }
+}

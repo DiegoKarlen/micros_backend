@@ -11,6 +11,8 @@ import { Destinations } from './pages/company/Destinations';
 import { LoadDetails } from './pages/company/LoadDetails';
 import { PassengerDetail } from './pages/company/PassengerDetail';
 import { Passengers } from './pages/company/Passengers';
+import { RouteDetail } from './pages/company/RouteDetail';
+import { RouteList } from './pages/company/RouteList';
 import { Vehicles } from './pages/company/Vehicles';
 import { Login } from './pages/public/Login';
 import { ForgotPassword, ResetPassword } from './pages/public/Recovery';
@@ -46,6 +48,8 @@ export function App() {
             <Route path="/choose-company" element={<ChooseCompany />} />
             <Route element={<CompanyAdmin />}>
               <Route index element={<Navigate to="/vehicles" replace />} />
+              <Route path="/routes" element={<RouteList />} />
+              <Route path="/routes/:id" element={<RouteDetail />} />
               <Route path="/passengers" element={<Passengers />} />
               <Route path="/passengers/:id" element={<PassengerDetail />} />
               <Route path="/passengers/:id/details" element={<LoadDetails />} />
