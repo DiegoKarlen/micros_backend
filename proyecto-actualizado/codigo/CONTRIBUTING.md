@@ -2,6 +2,8 @@
 
 Antes de empezar, leé [AGENTS.md](AGENTS.md): tiene las reglas obligatorias. Este archivo explica el día a día.
 
+Si trabajás en paralelo con otra persona, leé también [TRABAJO-EN-PARALELO.md](TRABAJO-EN-PARALELO.md): quién toca cada carpeta, los archivos compartidos y las tareas asignadas.
+
 ## 1. Levantar el entorno
 
 Necesitás:
