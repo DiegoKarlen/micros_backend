@@ -1134,6 +1134,7 @@ erDiagram
     bigint stop_id FK
     bigint destination_id FK
     varchar name
+    varchar address_line
     decimal lat
     decimal lng
     time estimated_time
@@ -1215,6 +1216,7 @@ Foto de las paradas y destinos del día al iniciar (RN-41).
 | stop_id | BIGINT | → stop, nulo |
 | destination_id | BIGINT | → destination, nulo |
 | name | VARCHAR(120) |  |
+| address_line | VARCHAR(255) | La dirección, para mostrarla al conductor (V-04, 21/12) |
 | lat | DECIMAL(9,6) |  |
 | lng | DECIMAL(9,6) |  |
 | estimated_time | TIME |  |
