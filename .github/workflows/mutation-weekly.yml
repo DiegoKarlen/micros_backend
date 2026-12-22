@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mutation-weekly
+  cancel-in-progress: true
+
 defaults:
   run:
     working-directory: proyecto-actualizado/codigo
@@ -17,7 +21,7 @@ defaults:
 jobs:
   mutation:
     name: mutation ${{ matrix.package }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 120
     strategy:
       fail-fast: false

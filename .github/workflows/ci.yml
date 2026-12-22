@@ -1,13 +1,32 @@
+# CI de la versión 1 (el código de la raíz). Corre solo si cambia ese código: MICROS 2.0 tiene su propio CI (ci-v2.yml).
 name: CI
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "proyecto-actualizado/**"
+      - ".github/workflows/ci-v2.yml"
+      - ".github/workflows/mutation-weekly.yml"
+      - ".github/actions/setup-v2/**"
+      - ".github/dependabot.yml"
+      - "**/*.md"
   pull_request:
+    paths-ignore:
+      - "proyecto-actualizado/**"
+      - ".github/workflows/ci-v2.yml"
+      - ".github/workflows/mutation-weekly.yml"
+      - ".github/actions/setup-v2/**"
+      - ".github/dependabot.yml"
+      - "**/*.md"
+
+concurrency:
+  group: ci-v1-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verificar:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     services:
       mysql:
         # Espejo público de la imagen oficial: Docker Hub limita las descargas desde GitHub Actions (429)

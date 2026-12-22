@@ -73,6 +73,7 @@ Para ver que todo anda: `pnpm lint`, `pnpm typecheck` y `pnpm test`.
 - **Plantilla:** se completa la de `.github/pull_request_template.md`, en español. Se citan los requerimientos que implementa (por ejemplo `E-01`); el job `traceability` falla si no hay ninguno.
 - **Antes de subir**, desde `codigo/`: `pnpm lint`, `pnpm format:check`, `pnpm typecheck` y `pnpm test:coverage`.
 - **El check que manda es `ci-v2`.** Un PR se mergea solo con `ci-v2` en verde y revisado. **Mergea Diego, nadie más.**
+- **Dónde corre el CI:** donde diga la variable del repo `CI_RUNNER` (Settings → Secrets and variables → Actions → Variables). Sin ella, en los runners de GitHub; con `micros-local`, en el runner propio. Un push nuevo al mismo PR cancela la corrida anterior, y un PR que solo cambia documentos no corre los tests. Dependabot manda una vez por mes un PR con las versiones menores y otro con las mayores.
 - **La revisión es manual, por acuerdo entre Diego y Fernando:** Diego revisa cada PR, o le pide a la otra persona que lo valide. No hay `CODEOWNERS` ni revisión obligatoria en GitHub.
 - **Antes de pedir revisión, traé `main` a tu rama** (`git merge origin/main`) y resolvé los conflictos vos. Así el que revisa ve el cambio contra lo último.
 - No se usa `--force` sobre `main`, no se borran ramas ajenas y no se reescribe historia que ya subió otro.
