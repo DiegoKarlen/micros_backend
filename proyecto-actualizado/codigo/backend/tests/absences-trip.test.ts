@@ -136,4 +136,33 @@ describe('ausencias con el viaje en curso (RN-46)', () => {
     const range = await world.notify('Leo', { startDate: TODAY, endDate: TOMORROW, direction: 'OUTBOUND' });
     expect(range.body.notice).toBe(absenceServiceMessages.lateToday);
   });
+
+  it('[RN-46] an absence of another day does not keep her out today', async () => {
+    const world = await absenceTrip();
+    const today = await world.notify('Leo', { startDate: TODAY, direction: 'OUTBOUND' });
+    const later = await world.notify('Leo', { startDate: TOMORROW, direction: 'OUTBOUND' });
+    expect(later.body.notice).toBeNull();
+    expect((await world.cancel('Leo', today.body.id)).status).toBe(204);
+    expect(await world.states()).toEqual({ Ana: 'PENDING', Leo: 'PENDING', Sol: 'PENDING' });
+    expect((await world.cancel('Leo', later.body.id)).status).toBe(204);
+    expect(await world.states()).toEqual({ Ana: 'PENDING', Leo: 'PENDING', Sol: 'PENDING' });
+  });
+
+  it('[RN-46] «Sí viaja» to one that started before today ends it yesterday, even when today is late', async () => {
+    const world = await absenceTrip();
+    const leo = world.trip().passengers.find((one) => one.passenger.firstName === 'Leo')!.passenger.id;
+    world.memory.absences.push({
+      id: 4242n,
+      passengerId: BigInt(leo),
+      direction: 'OUTBOUND',
+      from: '2026-12-14',
+      to: TODAY,
+      source: 'FAMILY',
+      createdAt: new Date('2026-12-13T12:00:00Z'),
+    });
+    await world.mark([['Ana', 'BOARDED', 1]]);
+    expect((await world.cancel('Leo', '4242')).status).toBe(204);
+    expect(await world.saved('Leo')).toEqual([]);
+    expect(world.memory.absences.find((one) => one.id === 4242n)!.to).toBe('2026-12-15');
+  });
 });

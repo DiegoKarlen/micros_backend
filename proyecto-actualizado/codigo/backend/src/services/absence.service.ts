@@ -232,22 +232,21 @@ export function createAbsenceService(deps: {
     async cancel(access, passengerId, id) {
       const { scope, today, absence } = await current(access, passengerId, id);
       await transactions.run(async (tx) => {
-        if (absence.startDate <= today) {
-          // Otra ausencia de hoy en ese sentido lo sigue dejando «No viaja».
-          const others = (await absences.listFrom(scope, passengerId, today)).filter(
-            (other) => other.id !== absence.id && other.startDate <= today,
-          );
-          const unless = new Set(others.flatMap((other) => directionsOf(other.direction)));
-          const late = await applyToday(
-            scope,
-            passengerId,
-            today,
-            directionsOf(absence.direction),
-            { from: 'NOT_RIDING', to: 'PENDING', unless },
-            tx,
-          );
-          tooLateIfOnlyToday(absence, today, late);
-        }
+        // Una que empieza otro día no cambia nada hoy: si está «No viaja», es por otra ausencia de hoy.
+        // Otra ausencia de hoy en ese sentido lo sigue dejando «No viaja».
+        const others = (await absences.listFrom(scope, passengerId, today)).filter(
+          (other) => other.id !== absence.id && other.startDate <= today,
+        );
+        const unless = new Set(others.flatMap((other) => directionsOf(other.direction)));
+        const late = await applyToday(
+          scope,
+          passengerId,
+          today,
+          directionsOf(absence.direction),
+          { from: 'NOT_RIDING', to: 'PENDING', unless },
+          tx,
+        );
+        tooLateIfOnlyToday(absence, today, late);
         if (absence.startDate < today) {
           // Los días que ya pasaron quedan para la asistencia (H-03): se corta en ayer.
           const endDate = addDays(today, -1);
