@@ -28,6 +28,7 @@ export function createTripRouter(services: Services): Router {
   router.use(requireAuth(services.sessions));
   router.get('/today', can('trip.today'), controller.today);
   router.get('/in-progress', can('trip.fleet'), controller.fleet);
+  router.get('/export', can('trip.export'), controller.export);
   router.get('/', can('trip.list'), controller.list);
   router.post('/', can('trip.start'), controller.start);
   router.get('/:id', can('trip.read'), controller.get);
@@ -54,6 +55,18 @@ export const tripDocs: RouteDoc[] = [
     auth: true,
     responses: {
       200: { description: 'Los de hoy; tripId dice si hay que seguir un viaje en curso', schema: todayTripsSchema },
+    },
+  },
+  {
+    method: 'get',
+    path: '/trips/export',
+    tag: TAG,
+    summary:
+      'El historial filtrado, todo, en Excel (.xlsx): una fila por viaje, horas en la zona de la empresa (H-07).',
+    auth: true,
+    responses: {
+      200: { description: 'El archivo .xlsx, para bajar (Content-Disposition: attachment)' },
+      400: { description: 'VALIDATION_ERROR: un filtro inválido' },
     },
   },
   {

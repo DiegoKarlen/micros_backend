@@ -55,6 +55,7 @@ describe('API contract', () => {
         'Family',
         'FamilyMember',
         'FamilyMemberList',
+        'ExportTripsQuery',
         'Fleet',
         'ForgotPasswordRequest',
         'HealthResponse',
