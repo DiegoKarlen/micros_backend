@@ -26,7 +26,10 @@ async function absenceWorld() {
   const create = async (body: object, as = mother.client, passengerId = ana.id) => {
     const response = await as.post(path(passengerId), body);
     if (response.status !== 201) throw new Error(JSON.stringify(response.body));
-    return response.body;
+    // Sin viaje en curso no hay nada tarde: el aviso viene vacío (RN-46).
+    const { notice, ...absence } = response.body;
+    expect(notice).toBeNull();
+    return absence;
   };
   const logOf = (id: string) =>
     world.memory.changeLog
@@ -73,8 +76,11 @@ describe('ausencias (F-11)', () => {
       endDate: '2026-12-20',
       direction: 'RETURN',
       source: 'COMPANY',
+      notice: null,
     });
-    expect((await world.mother.client.get(world.path())).body.absences).toEqual([response.body]);
+    expect((await world.mother.client.get(world.path())).body.absences).toEqual([
+      { ...response.body, notice: undefined },
+    ]);
   });
 
   it('[F-11] [RN-41] the trip of the day leaves her «No viaja», only in the direction of the absence', async () => {
