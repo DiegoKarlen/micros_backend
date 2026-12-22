@@ -89,6 +89,8 @@ export interface TripRepository {
   list(scope: CompanyScope, filters: TripFilters): Promise<{ rows: TripSummaryRecord[]; total: number }>;
   findById(scope: CompanyScope, id: bigint, tx?: Tx): Promise<TripRecord | null>;
   findByClientId(scope: CompanyScope, clientId: string, tx?: Tx): Promise<TripRecord | null>;
+  /** Los viajes de ese día en los que va el pasajero, del más nuevo al más viejo (F-04). */
+  findForPassenger(scope: CompanyScope, passengerId: bigint, date: string): Promise<TripRecord[]>;
   /** El viaje en curso de cada recorrido que tiene uno (RN-40). */
   inProgress(scope: CompanyScope, routeIds: bigint[], tx?: Tx): Promise<Map<bigint, bigint>>;
   /**
@@ -289,6 +291,15 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
 
     findById: (scope, id, tx) => findOne(scope, { id }, tx),
     findByClientId: (scope, clientId, tx) => findOne(scope, { clientId }, tx),
+
+    async findForPassenger(scope, passengerId, date) {
+      const rows = await prisma.trip.findMany({
+        where: companyWhere(scope, { date: toDbDate(date), tripPassengers: { some: { passengerId } } }),
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        select,
+      });
+      return rows.map((row) => toRecord(row as unknown as Row));
+    },
 
     async inProgress(scope, routeIds, tx) {
       const rows = await dbOf(prisma, tx).trip.findMany({

@@ -1135,6 +1135,16 @@ export function memoryRepositories() {
         const trip = fullTrips.find((one) => one.companyId === scope.companyId && one.id === tripId);
         return trip ? tripRecord(trip) : null;
       },
+      findForPassenger: async (scope, passengerId, date) =>
+        fullTrips
+          .filter(
+            (trip) =>
+              trip.companyId === scope.companyId &&
+              trip.date === date &&
+              trip.passengers.some((one) => one.passenger.id === passengerId),
+          )
+          .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || Number(b.id - a.id))
+          .map(tripRecord),
       async findByClientId(scope, clientId) {
         const trip = fullTrips.find((one) => one.companyId === scope.companyId && one.clientId === clientId);
         return trip ? tripRecord(trip) : null;
