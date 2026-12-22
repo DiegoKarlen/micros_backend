@@ -139,9 +139,10 @@ describe('ausencias con el viaje en curso (RN-46)', () => {
 
   it('[RN-46] an absence of another day does not keep her out today', async () => {
     const world = await absenceTrip();
-    const today = await world.notify('Leo', { startDate: TODAY, direction: 'OUTBOUND' });
     const later = await world.notify('Leo', { startDate: TOMORROW, direction: 'OUTBOUND' });
     expect(later.body.notice).toBeNull();
+    expect(await world.states()).toEqual({ Ana: 'PENDING', Leo: 'PENDING', Sol: 'PENDING' });
+    const today = await world.notify('Leo', { startDate: TODAY, direction: 'OUTBOUND' });
     expect((await world.cancel('Leo', today.body.id)).status).toBe(204);
     expect(await world.states()).toEqual({ Ana: 'PENDING', Leo: 'PENDING', Sol: 'PENDING' });
     expect((await world.cancel('Leo', later.body.id)).status).toBe(204);
@@ -160,8 +161,12 @@ describe('ausencias con el viaje en curso (RN-46)', () => {
       source: 'FAMILY',
       createdAt: new Date('2026-12-13T12:00:00Z'),
     });
+    // Ya estaba cuando salió el viaje: Leo va «No viaja».
+    const trip = world.memory.fullTrips.find((one) => one.id === BigInt(world.trip().id))!;
+    trip.passengers.find((one) => one.passenger.id === BigInt(leo))!.status = 'NOT_RIDING';
     await world.mark([['Ana', 'BOARDED', 1]]);
     expect((await world.cancel('Leo', '4242')).status).toBe(204);
+    expect(await world.states()).toEqual({ Ana: 'BOARDED', Leo: 'NOT_RIDING', Sol: 'PENDING' });
     expect(await world.saved('Leo')).toEqual([]);
     expect(world.memory.absences.find((one) => one.id === 4242n)!.to).toBe('2026-12-15');
   });
