@@ -144,6 +144,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 - **`TrackingService`** (doc 8, módulo 13) arma la vista de la familia con funciones puras: `inWindow` (RN-50), `phraseOf` (F-04) y `timelineOf` (F-08). La familia nunca recibe un `Trip` entero: solo su parada y su destino con nombre y dirección, y las paradas ajenas agrupadas (`OTHER_STOPS`, RN-26).
 - **La posición sale solo dentro de la ventana**, contando a todos los hijos de quien pide que van en ese viaje (`familyMembers.activeLinks`): fuera de ella, `position` es `null` aunque haya puntos.
+- **Cuánto falta (F-07):** `remainingRoute` arma el camino que falta (desde la última parada que hizo el micro, solo las que tienen algo que hacer) y se lo pide a `RouteDistances`. La cuenta de cada chico se reusa `REMAINING_CACHE_MS` (30 s) mientras las paradas por hacer sean las mismas.
 
 ## Cómo crear un endpoint nuevo
 

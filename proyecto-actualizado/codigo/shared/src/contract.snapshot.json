@@ -6279,6 +6279,42 @@
                     ],
                     "description": "null fuera de la ventana o sin puntos del GPS todavía"
                   },
+                  "remaining": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "meters": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "minutes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "to": {
+                            "type": "string",
+                            "enum": [
+                              "HOME",
+                              "DESTINATION"
+                            ],
+                            "description": "Hasta su parada o hasta su destino"
+                          }
+                        },
+                        "required": [
+                          "meters",
+                          "minutes",
+                          "to"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Cuánto falta por las calles, en el orden del recorrido y con las paradas que faltan antes (F-07). null fuera de la ventana o sin posición"
+                  },
                   "timeline": {
                     "type": "array",
                     "items": {
@@ -6440,6 +6476,7 @@
                   "driver",
                   "vehicle",
                   "position",
+                  "remaining",
                   "timeline"
                 ]
               },

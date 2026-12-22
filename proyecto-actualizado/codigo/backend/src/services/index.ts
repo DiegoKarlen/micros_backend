@@ -193,6 +193,6 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     trips: createTripService({ ...shared, routeEditor, dayPlans }),
     marks: createMarkService(shared),
     locations: createLocationService(shared),
-    tracking: createTrackingService({ ...shared, routeEditor }),
+    tracking: createTrackingService({ ...shared, routeEditor, distances: deps.distances }),
   };
 }
