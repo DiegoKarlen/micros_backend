@@ -3,6 +3,7 @@ import {
   absenceListSchema,
   absenceSchema,
   createAbsenceRequestSchema,
+  createAbsenceResponseSchema,
   createPassengerRequestSchema,
   createPassengerResponseSchema,
   familyMemberListSchema,
@@ -91,7 +92,9 @@ export function createPassengerController(
 
     async createAbsence(req: Request, res: Response) {
       const input = createAbsenceRequestSchema.parse(req.body);
-      res.status(201).json(absenceSchema.parse(await absences.create(getAccess(res), passengerId(req), input)));
+      res
+        .status(201)
+        .json(createAbsenceResponseSchema.parse(await absences.create(getAccess(res), passengerId(req), input)));
     },
 
     async updateAbsence(req: Request, res: Response) {

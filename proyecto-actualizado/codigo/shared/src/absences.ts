@@ -37,6 +37,17 @@ export const absenceSchema = z
   })
   .meta({ id: 'Absence' });
 
+export const createAbsenceResponseSchema = absenceSchema
+  .extend({
+    notice: z
+      .string()
+      .nullable()
+      .describe(
+        'Si hoy ya era tarde (RN-46): el conductor lo resuelve en la parada y la ausencia vale para los otros días',
+      ),
+  })
+  .meta({ id: 'CreateAbsenceResponse' });
+
 export const absenceListSchema = z
   .object({ absences: z.array(absenceSchema).describe('Las que siguen desde hoy, de la más próxima a la más lejana') })
   .meta({ id: 'AbsenceList' });
@@ -44,4 +55,5 @@ export const absenceListSchema = z
 export type CreateAbsenceRequest = z.infer<typeof createAbsenceRequestSchema>;
 export type UpdateAbsenceRequest = z.infer<typeof updateAbsenceRequestSchema>;
 export type Absence = z.infer<typeof absenceSchema>;
+export type CreateAbsenceResponse = z.infer<typeof createAbsenceResponseSchema>;
 export type AbsenceList = z.infer<typeof absenceListSchema>;
