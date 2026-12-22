@@ -9,7 +9,7 @@
     "react-native": "0.88.2"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.20",
+    "@babel/core": "^8.1.9",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
