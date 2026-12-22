@@ -97,12 +97,16 @@ export const PERMISSIONS = {
   'trip.today': company('DRIVER'),
   'trip.start': company('DRIVER'),
   'trip.read': company('ADMIN', 'DRIVER'),
+  'trip.list': company('ADMIN', 'DRIVER'),
+  'trip.fleet': company('ADMIN'),
   'trip.mark': company('DRIVER'),
   'trip.arrive': company('DRIVER'),
   'trip.depart': company('DRIVER'),
   'trip.pending': company('DRIVER'),
   'trip.finish': company('ADMIN', 'DRIVER'),
   'trip.cancel': company('ADMIN', 'DRIVER'),
+  'trip.locate': company('DRIVER'),
+  'trip.path': company('ADMIN'),
   // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
   'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)

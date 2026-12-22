@@ -7,7 +7,7 @@ export const RETENTION_TIME = '03:00';
 
 /**
  * Las tareas programadas del doc 8 que ya existen. Cada una llama a un service: la regla está ahí,
- * acá solo cuándo corre. Las demás (viajes demorados, cierre de viajes, resto de la membresía…) se suman con su módulo.
+ * acá solo cuándo corre. Las demás (viajes demorados, resto de la membresía…) se suman con su módulo.
  */
 export function createJobs(services: Services, config: Pick<Config, 'JOBS_TIME_ZONE'>): Job[] {
   return [
@@ -21,6 +21,12 @@ export function createJobs(services: Services, config: Pick<Config, 'JOBS_TIME_Z
       name: 'endTrialsJob',
       nextRun: hourly(),
       run: () => services.membership.endTrials(),
+    },
+    {
+      // Cada hora: un viaje de ayer que quedó en curso se cierra al empezar el día de su empresa (RN-45).
+      name: 'closeStaleTripsJob',
+      nextRun: hourly(),
+      run: () => services.trips.closeStale(),
     },
   ];
 }

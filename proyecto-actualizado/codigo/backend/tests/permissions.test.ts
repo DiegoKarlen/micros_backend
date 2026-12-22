@@ -26,6 +26,8 @@ const ENDPOINTS: {
     body: { routeId: ':route', clientId: '0b5c7f4e-8d1a-4c2b-9e3f-1a2b3c4d5e6f' },
   },
   { method: 'get', path: '/trips/:trip', action: 'trip.read', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/trips', action: 'trip.list', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/trips/in-progress', action: 'trip.fleet', doc8: ['ADMIN'] },
   {
     method: 'post',
     path: '/trips/:trip/marks',
@@ -53,6 +55,14 @@ const ENDPOINTS: {
     doc8: ['ADMIN', 'DRIVER'],
     body: { reason: 'Lluvia' },
   },
+  {
+    method: 'post',
+    path: '/trips/:trip/locations',
+    action: 'trip.locate',
+    doc8: ['DRIVER'],
+    body: { points: [{ lat: -34.9, lng: -56.16, capturedAt: '2026-12-16T12:00:00.000Z' }] },
+  },
+  { method: 'get', path: '/trips/:trip/locations', action: 'trip.path', doc8: ['ADMIN'] },
   { method: 'get', path: '/companies/current', action: 'company.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'patch', path: '/companies/current', action: 'company.update', doc8: ['ADMIN'], body: { name: 'Sur' } },
   { method: 'get', path: '/members', action: 'member.list', doc8: ['ADMIN'] },

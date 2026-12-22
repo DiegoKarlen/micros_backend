@@ -385,4 +385,160 @@ describe('trips against MySQL', () => {
     const left = await sur.http.post(`/trips/${tripId}/stops/${school}/depart`);
     expect(left.body.stops.find((one: { id: string }) => one.id === school).departedAt).toBe(now.toISOString());
   });
+
+  it('[V-12] [V-13] [H-01] GPS points against MySQL: a repeated one is saved once, the path comes in order, and only for its company', async () => {
+    const sur = await company();
+    const other = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const at = (second: number) => `2026-12-16T12:00:${String(second).padStart(2, '0')}.250Z`;
+    const points = [
+      { lat: -34.92, lng: -56.16, accuracyM: 8, speed: 32.5, heading: 270, capturedAt: at(10) },
+      { lat: -34.9, lng: -56.16, capturedAt: at(0) },
+    ];
+    expect((await sur.http.post(`/trips/${trip.id}/locations`, { points })).body).toEqual({ saved: 2 });
+    // Lo mismo otra vez, desde la cola: no se guarda dos veces (índice único de trip_id y captured_at).
+    const again = { points: [...points, { lat: -34.91, lng: -56.16, capturedAt: at(5) }] };
+    expect((await sur.http.post(`/trips/${trip.id}/locations`, again)).body).toEqual({ saved: 1 });
+
+    expect(await repositories.locations.path(sur.scope, BigInt(trip.id))).toEqual([
+      { lat: -34.9, lng: -56.16, accuracyM: null, speed: null, heading: null, capturedAt: new Date(at(0)) },
+      { lat: -34.91, lng: -56.16, accuracyM: null, speed: null, heading: null, capturedAt: new Date(at(5)) },
+      { lat: -34.92, lng: -56.16, accuracyM: 8, speed: 32.5, heading: 270, capturedAt: new Date(at(10)) },
+    ]);
+    const stored = await client.location.findFirstOrThrow({
+      where: { tripId: BigInt(trip.id), capturedAt: new Date(at(0)) },
+    });
+    expect(stored.receivedAt).toEqual(now);
+    expect((await sur.http.get(`/trips/${trip.id}/locations`)).body).toMatchObject({
+      distanceKm: 2.2,
+      durationMinutes: 0,
+    });
+
+    // Otra empresa: ni el repository ni la API le dan el camino (RN-08).
+    expect(await repositories.locations.path(other.scope, BigInt(trip.id))).toEqual([]);
+    expect((await other.http.get(`/trips/${trip.id}/locations`)).status).toBe(404);
+    expect((await other.http.post(`/trips/${trip.id}/locations`, { points })).status).toBe(404);
+  });
+
+  it('[V-16] [H-07] the history against MySQL: filters, newest first, counts by status, and only its company', async () => {
+    const sur = await company();
+    const other = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const [ana] = trip.passengers.map((one: { id: string }) => one.id);
+    await sur.http.post(`/trips/${trip.id}/marks`, {
+      marks: [
+        { tripPassengerId: ana, status: 'BOARDED', clientId: crypto.randomUUID(), capturedAt: now.toISOString() },
+      ],
+    });
+    await sur.http.post(`/trips/${trip.id}/finish`);
+    // Uno de días antes, copiado del de hoy con otra fecha, y del mismo recorrido.
+    const stored = await client.trip.findUniqueOrThrow({ where: { id: BigInt(trip.id) } });
+    const older = await client.trip.create({
+      data: {
+        companyId: stored.companyId,
+        routeId: stored.routeId,
+        date: new Date('2026-12-09T00:00:00Z'),
+        direction: stored.direction,
+        status: 'CANCELED',
+        driverId: stored.driverId,
+        vehicleId: stored.vehicleId,
+        clientId: crypto.randomUUID(),
+        startedAt: new Date('2026-12-09T12:00:00Z'),
+        finishedAt: new Date('2026-12-09T12:05:00Z'),
+      },
+    });
+    const all = await repositories.trips.list(sur.scope, { page: 1, pageSize: 50 });
+    expect(all.total).toBe(2);
+    expect(all.rows.map((row) => row.id)).toEqual([BigInt(trip.id), older.id]);
+    expect(all.rows[0]).toEqual({
+      id: BigInt(trip.id),
+      route: { id: BigInt(sur.routeId), name: 'Ida' },
+      date: '2026-12-16',
+      direction: 'OUTBOUND',
+      status: 'FINISHED',
+      startedAt: now,
+      finishedAt: now,
+      driver: { id: sur.userId, firstName: expect.any(String), lastName: expect.any(String) },
+      vehicle: { id: sur.vehicle.id, licensePlate: sur.vehicle.licensePlate },
+      statuses: ['BOARDED', 'PENDING'],
+    });
+    const ids = async (filters: object) =>
+      (await repositories.trips.list(sur.scope, { page: 1, pageSize: 50, ...filters })).rows.map((row) => row.id);
+    expect(await ids({ from: '2026-12-10' })).toEqual([BigInt(trip.id)]);
+    expect(await ids({ to: '2026-12-09' })).toEqual([older.id]);
+    expect(await ids({ from: '2026-12-09', to: '2026-12-16' })).toHaveLength(2);
+    expect(await ids({ routeId: BigInt(sur.routeId) })).toHaveLength(2);
+    expect(await ids({ routeId: BigInt(other.routeId) })).toEqual([]);
+    expect(await ids({ destinationId: sur.school.id })).toEqual([BigInt(trip.id)]);
+    expect(await ids({ destinationId: other.school.id })).toEqual([]);
+    expect(await ids({ driverId: sur.userId })).toHaveLength(2);
+    expect(await ids({ driverId: other.userId })).toEqual([]);
+    expect(await ids({ pageSize: 1, page: 2 })).toEqual([older.id]);
+
+    const page = await sur.http.get('/trips?from=2026-12-16');
+    expect(page.body.data[0].passengers).toEqual({ boarded: 1, noShow: 0, notRiding: 0, unmarked: 1 });
+    expect(await repositories.trips.list(other.scope, { page: 1, pageSize: 50 })).toEqual({ rows: [], total: 0 });
+  });
+
+  it('[RN-45] closing stale trips against MySQL: candidates from every company with their time zone, closed once', async () => {
+    const sur = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const id = BigInt(trip.id);
+    expect(await repositories.trips.findInProgressBefore('2026-12-16')).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
+    expect(await repositories.trips.findInProgressBefore('2026-12-17')).toContainEqual({
+      id,
+      companyId: sur.id,
+      date: '2026-12-16',
+      timeZone: 'America/Montevideo',
+    });
+    const at = new Date('2026-12-17T04:00:00.000Z');
+    expect(await repositories.trips.autoClose({ companyId: sur.id + 1000n }, id, at)).toBe(false);
+    expect(await repositories.trips.autoClose(sur.scope, id, at)).toBe(true);
+    expect(await repositories.trips.autoClose(sur.scope, id, at)).toBe(false);
+    const stored = await client.trip.findUniqueOrThrow({ where: { id } });
+    expect(stored).toMatchObject({ status: 'AUTO_CLOSED', finishedAt: at, inProgressRouteId: null });
+    expect(await repositories.trips.findInProgressBefore('2026-12-17')).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
+    // El recorrido quedó libre: se puede iniciar otro viaje.
+    const again = await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() });
+    expect(again.status).toBe(201);
+  });
+
+  it('[E-10] the fleet against MySQL: the last point of each trip in progress, only for its company', async () => {
+    const sur = await company();
+    const other = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const id = BigInt(trip.id);
+    expect(await repositories.locations.latest(sur.scope, [])).toEqual(new Map());
+    expect(await repositories.locations.latest(sur.scope, [id])).toEqual(new Map());
+    await sur.http.post(`/trips/${trip.id}/locations`, {
+      points: [
+        { lat: -34.9, lng: -56.16, capturedAt: '2026-12-16T12:00:10.000Z' },
+        { lat: -34.91, lng: -56.15, speed: 20, heading: 45, capturedAt: '2026-12-16T12:00:20.000Z' },
+      ],
+    });
+    expect(await repositories.locations.latest(sur.scope, [id])).toEqual(
+      new Map([
+        [
+          id,
+          {
+            lat: -34.91,
+            lng: -56.15,
+            accuracyM: null,
+            speed: 20,
+            heading: 45,
+            capturedAt: new Date('2026-12-16T12:00:20.000Z'),
+          },
+        ],
+      ]),
+    );
+    expect(await repositories.locations.latest(other.scope, [id])).toEqual(new Map());
+    const fleet = (await sur.http.get('/trips/in-progress')).body.data;
+    expect(fleet.map((one: { id: string }) => one.id)).toEqual([trip.id]);
+    expect(fleet[0].position).toMatchObject({ lat: -34.91, lng: -56.15 });
+    expect((await other.http.get('/trips/in-progress')).body).toEqual({ data: [] });
+  });
 });

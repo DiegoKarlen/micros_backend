@@ -1,10 +1,15 @@
 import { Router } from 'express';
 import {
   cancelTripRequestSchema,
+  fleetSchema,
   startTripRequestSchema,
   todayTripsSchema,
+  tripListSchema,
+  tripLocationsRequestSchema,
+  tripLocationsResultSchema,
   tripMarksRequestSchema,
   tripMarksResultSchema,
+  tripPathSchema,
   tripPendingSchema,
   tripSchema,
   tripStopActionRequestSchema,
@@ -22,6 +27,8 @@ export function createTripRouter(services: Services): Router {
   const router = Router();
   router.use(requireAuth(services.sessions));
   router.get('/today', can('trip.today'), controller.today);
+  router.get('/in-progress', can('trip.fleet'), controller.fleet);
+  router.get('/', can('trip.list'), controller.list);
   router.post('/', can('trip.start'), controller.start);
   router.get('/:id', can('trip.read'), controller.get);
   router.post('/:id/marks', can('trip.mark'), controller.mark);
@@ -30,6 +37,8 @@ export function createTripRouter(services: Services): Router {
   router.get('/:id/pending', can('trip.pending'), controller.pending);
   router.post('/:id/finish', can('trip.finish'), controller.finish);
   router.post('/:id/cancel', can('trip.cancel'), controller.cancel);
+  router.post('/:id/locations', can('trip.locate'), controller.locate);
+  router.get('/:id/locations', can('trip.path'), controller.path);
   return router;
 }
 
@@ -150,6 +159,51 @@ export const tripDocs: RouteDoc[] = [
     responses: {
       200: { description: 'El viaje', schema: tripSchema },
       409: { description: 'TRIP_CLOSED: ya había terminado' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/trips/{id}/locations',
+    tag: TAG,
+    summary:
+      'Un lote de puntos del GPS, también de la cola sin señal. Un terminado acepta los atrasados; uno cancelado, no (V-12, V-13, RN-44).',
+    auth: true,
+    body: tripLocationsRequestSchema,
+    responses: {
+      200: { description: 'Cuántos quedaron guardados (sin repetidos)', schema: tripLocationsResultSchema },
+      409: { description: 'TRIP_CLOSED: el viaje se canceló' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/trips/{id}/locations',
+    tag: TAG,
+    summary: 'El camino recorrido, con kilómetros y duración (H-01).',
+    auth: true,
+    responses: {
+      200: { description: 'Los puntos en orden', schema: tripPathSchema },
+    },
+  },
+  {
+    method: 'get',
+    path: '/trips',
+    tag: TAG,
+    summary:
+      'El historial, del más nuevo al más viejo, filtrado por fechas, recorrido, destino y conductor. El conductor ve solo los suyos (V-16, H-07).',
+    auth: true,
+    responses: {
+      200: { description: 'Los viajes, con cuántos pasajeros quedaron en cada estado', schema: tripListSchema },
+    },
+  },
+  {
+    method: 'get',
+    path: '/trips/in-progress',
+    tag: TAG,
+    summary:
+      'La flota en vivo: los viajes en curso de la empresa, con su progreso y la última posición del GPS (E-10).',
+    auth: true,
+    responses: {
+      200: { description: 'Los viajes en curso, del más nuevo al más viejo', schema: fleetSchema },
     },
   },
 ];

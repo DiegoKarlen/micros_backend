@@ -4,6 +4,7 @@ import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../
 import type { FamilyRecord } from '../../src/repositories/family.repository';
 import type { RouteChanges, RouteRecord } from '../../src/repositories/route.repository';
 import type { MarkRecord, NewMark, TripRecord } from '../../src/repositories/trip.repository';
+import type { LocationRecord } from '../../src/repositories/location.repository';
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
@@ -213,6 +214,8 @@ export function memoryRepositories() {
   const fullTrips: (TripRecord & { companyId: bigint; routeId: bigint })[] = [];
   /** Las marcas de los viajes (RN-42), con a qué viaje van. */
   const marks: (MarkRecord & NewMark & { tripId: bigint })[] = [];
+  /** Los puntos del GPS (V-12), con a qué viaje van y cuándo llegaron. */
+  const locations: (LocationRecord & { tripId: bigint; receivedAt: Date })[] = [];
   /** El histórico que borra la retención (RN-70): viajes (con lo que cuelga de ellos) y avisos. */
   const history: { trips: { id: bigint; startedAt: Date }[]; notifications: { id: bigint; createdAt: Date }[] } = {
     trips: [],
@@ -1095,6 +1098,39 @@ export function memoryRepositories() {
     },
 
     trips: {
+      async list(scope, filters) {
+        const rows = fullTrips
+          .filter(
+            (trip) =>
+              trip.companyId === scope.companyId &&
+              (!filters.from || trip.date >= filters.from) &&
+              (!filters.to || trip.date <= filters.to) &&
+              (!filters.routeId || trip.routeId === filters.routeId) &&
+              (!filters.driverId || trip.driver.id === filters.driverId) &&
+              (!filters.status || trip.status === filters.status) &&
+              (!filters.destinationId || trip.stops.some((stop) => stop.destinationId === filters.destinationId)),
+          )
+          .sort(
+            (a, b) =>
+              b.date.localeCompare(a.date) || b.startedAt.getTime() - a.startedAt.getTime() || Number(b.id - a.id),
+          );
+        const start = (filters.page - 1) * filters.pageSize;
+        return {
+          rows: rows.slice(start, start + filters.pageSize).map((trip) => ({
+            id: trip.id,
+            route: trip.route,
+            date: trip.date,
+            direction: trip.direction,
+            status: trip.status,
+            startedAt: trip.startedAt,
+            finishedAt: trip.finishedAt,
+            driver: trip.driver,
+            vehicle: { id: trip.vehicle.id, licensePlate: trip.vehicle.licensePlate },
+            statuses: trip.passengers.map((one) => one.status),
+          })),
+          total: rows.length,
+        };
+      },
       async findById(scope, tripId) {
         const trip = fullTrips.find((one) => one.companyId === scope.companyId && one.id === tripId);
         return trip ? tripRecord(trip) : null;
@@ -1180,6 +1216,52 @@ export function memoryRepositories() {
       },
       async close(scope, tripId, data) {
         Object.assign(ownTrip(scope, tripId), data);
+      },
+      findInProgressBefore: async (before) =>
+        fullTrips
+          .filter((trip) => trip.status === 'IN_PROGRESS' && trip.date < before)
+          .map((trip) => ({
+            id: trip.id,
+            companyId: trip.companyId,
+            date: trip.date,
+            timeZone: companies.find((company) => company.id === trip.companyId)!.timeZone,
+          })),
+      async autoClose(scope, tripId, finishedAt) {
+        const trip = ownTrip(scope, tripId);
+        if (trip.status !== 'IN_PROGRESS') return false;
+        Object.assign(trip, { status: 'AUTO_CLOSED', finishedAt });
+        return true;
+      },
+    },
+
+    locations: {
+      async save(tripId, points, receivedAt) {
+        // Como el índice único (trip_id, captured_at): un punto repetido no se guarda dos veces.
+        const fresh = points.filter(
+          (point, index) =>
+            !locations.some(
+              (one) => one.tripId === tripId && one.capturedAt.getTime() === point.capturedAt.getTime(),
+            ) && points.findIndex((other) => other.capturedAt.getTime() === point.capturedAt.getTime()) === index,
+        );
+        locations.push(...fresh.map((point) => ({ ...point, tripId, receivedAt })));
+        return fresh.length;
+      },
+      path: async (scope, tripId) =>
+        locations
+          .filter(
+            (one) =>
+              one.tripId === tripId &&
+              fullTrips.some((trip) => trip.id === tripId && trip.companyId === scope.companyId),
+          )
+          .sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime())
+          .map(({ tripId: _trip, receivedAt: _received, ...point }) => point),
+      async latest(scope, tripIds) {
+        const result = new Map<bigint, LocationRecord>();
+        for (const tripId of tripIds) {
+          const points = await repositories.locations.path(scope, tripId);
+          if (points.length > 0) result.set(tripId, points.at(-1)!);
+        }
+        return result;
       },
     },
 
@@ -1519,6 +1601,9 @@ export function memoryRepositories() {
     stops,
     absences,
     marks,
+    locations,
+    /** Los viajes con su foto, para armar un historial sin esperar días. */
+    fullTrips,
     vehicles,
     destinations,
     changeLog,
