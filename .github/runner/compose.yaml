@@ -1,0 +1,18 @@
+# docker compose -f .github/runner/compose.yaml up -d --build   (ver README.md)
+services:
+  runner:
+    build: .
+    container_name: micros-ci-runner
+    restart: unless-stopped
+    # La red del host de Docker: así los jobs llegan al MySQL del job (services) en 127.0.0.1:3306.
+    network_mode: host
+    # Para que el runner levante los contenedores de servicio (MySQL). Da control de Docker en esta PC.
+    group_add: ["0"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - state:/home/runner/state
+    environment:
+      # Solo la primera vez; después no hace falta (el token de registro vence en una hora).
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+volumes:
+  state:
