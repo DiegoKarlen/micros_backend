@@ -3,7 +3,6 @@ import type { Clock } from '../lib/clock';
 import { addDays } from '../lib/dates';
 import { AppError, messages, notFound } from '../lib/errors';
 import type { AbsenceRecord, AbsenceRepository } from '../repositories/absence.repository';
-import type { PassengerRepository } from '../repositories/passenger.repository';
 import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions } from '../repositories/transaction';
 import type { ChangeLogService } from './change-log.service';
@@ -47,7 +46,6 @@ const invalid = (field: string, message: string) =>
 
 export function createAbsenceService(deps: {
   absences: AbsenceRepository;
-  passengers: PassengerRepository;
   routes: RouteRepository;
   familyAccess: FamilyAccess;
   routeEditor: RouteEditor;
@@ -55,17 +53,15 @@ export function createAbsenceService(deps: {
   changeLog: ChangeLogService;
   clock: Clock;
 }): AbsenceService {
-  const { absences, passengers, routes, familyAccess, routeEditor, transactions, changeLog, clock } = deps;
+  const { absences, routes, familyAccess, routeEditor, transactions, changeLog, clock } = deps;
 
   /** La familia y la empresa como siempre; el conductor, solo los chicos de sus recorridos. */
   async function canRead(access: Access, passengerId: bigint) {
-    if (isAdmin(access) || !access.roles.has('DRIVER')) return void (await familyAccess.passenger(access, passengerId));
     const scope = companyScopeOf(access);
-    if (!(await passengers.findById(scope, passengerId))) throw notFound();
+    // Quien maneja un recorrido del chico es su conductor activo (RN-09): no hace falta mirar el rol.
     for (const routeId of await routes.idsOfPassengers(scope, [passengerId])) {
-      if ((await routes.findById(scope, routeId))?.driver?.id === access.userId) return;
+      if ((await routes.findById(scope, routeId))!.driver?.id === access.userId) return;
     }
-    // Además de conductor puede ser de la familia.
     await familyAccess.passenger(access, passengerId);
   }
 

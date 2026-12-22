@@ -231,6 +231,10 @@ describe('ausencias (F-11)', () => {
     const world = await absenceWorld();
     const created = await world.create({ startDate: TODAY, direction: 'BOTH' });
     const grandmother = await world.family('AUTHORIZED');
+    // Ana también está en un borrador sin conductor: no cambia nada.
+    const draft = await world.draft({ roundTrip: false, name: 'Borrador' });
+    await world.assign(draft.id, [world.ana.id]);
+    expect((await world.mother.client.get(world.path())).body.absences).toEqual([created]);
     expect((await grandmother.client.get(world.path())).body.absences).toEqual([created]);
     expect((await world.driverClient.get(world.path())).body.absences).toEqual([created]);
     expect((await grandmother.client.post(world.path(), { startDate: TODAY, direction: 'BOTH' })).status).toBe(403);
