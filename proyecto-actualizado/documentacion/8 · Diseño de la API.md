@@ -327,7 +327,11 @@ Vista de la familia. Solo devuelve lo que la familia puede ver: el micro, su par
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/tracking/passengers/:passengerId` | Estado del día del pasajero y, si está en su ventana, el viaje: frase, ubicación del micro, cuánto falta, línea de tiempo, conductor y vehículo. | RE, AU | F-04 a F-10, RN-26, RN-50 |
+| GET | `/tracking/passengers/:id` | Estado del día del pasajero y, si está en su ventana, el viaje: frase, ubicación del micro, cuánto falta, línea de tiempo, conductor y vehículo. | RE, AU | F-04 a F-10, RN-26, RN-50 |
+
+Seguimiento (21/12): `GET /tracking/passengers/:id` es solo de la familia (responsable o autorizado) y de sus hijos; otro pasajero responde 404. Toma el viaje de hoy del pasajero (el que está en curso o, si no hay, el último) y devuelve: `phrase`, la frase grande (F-04); `inWindow`, si está en la ventana de seguimiento (RN-50: en la ida, mientras está por subir o arriba; en la vuelta, desde «Salí de» su destino hasta que baja; con hermanos en el mismo viaje, hasta el último); `position`, el último punto del GPS, solo dentro de la ventana; conductor con nombre y celular, y matrícula (F-09); y `timeline`: la salida, su parada y su destino con hora estimada y real, y las paradas de otros pasajeros agrupadas como `OTHER_STOPS` con cuántas son y cuántas ya pasó, sin nombres ni direcciones (F-08, RN-26). La «señal vieja» (F-10) la resuelve la app con `position.capturedAt`. Sin viaje hoy, `trip` es `null`. Cuándo es el próximo viaje va aparte.
+
+Cuánto falta (21/12): dentro de la ventana y con posición, la vista trae `remaining` {meters, minutes, to} y la frase suma «llega en unos N minutos» mientras el micro va a buscar al chico (F-07). Se cuenta por las calles (`RouteDistances`, con línea recta si no hay proveedor), desde el micro hasta su parada (ida, antes de subir; y vuelta) o hasta su destino (ida, arriba), pasando por las paradas que siguen a la última que hizo el micro y todavía tienen algo que hacer: alguien que sube o baja, o un destino sin hacer. Para no pedirle al proveedor con cada punto del GPS, la cuenta de cada chico se reusa 30 segundos mientras esas paradas sean las mismas.
 
 ### 14. Avisos · `/notifications`
 

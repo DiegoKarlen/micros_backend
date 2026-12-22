@@ -29,6 +29,7 @@ import { createTripService, type TripService } from './trip.service';
 import { createMarkService, type MarkService } from './mark.service';
 import { createAbsenceService, type AbsenceService } from './absence.service';
 import { createLocationService, type LocationService } from './location.service';
+import { createTrackingService, type TrackingService } from './tracking.service';
 import { createRouteAssignmentService, type RouteAssignmentService } from './route-assignment.service';
 import { createRouteEditor } from './route-editor';
 import { createRouteService, type RouteService } from './route.service';
@@ -66,6 +67,7 @@ export interface Services {
   marks: MarkService;
   locations: LocationService;
   absences: AbsenceService;
+  tracking: TrackingService;
 }
 
 export interface ServiceDeps {
@@ -194,5 +196,6 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     marks: createMarkService(shared),
     locations: createLocationService(shared),
     absences: createAbsenceService({ ...shared, routeEditor }),
+    tracking: createTrackingService({ ...shared, routeEditor, distances: deps.distances }),
   };
 }

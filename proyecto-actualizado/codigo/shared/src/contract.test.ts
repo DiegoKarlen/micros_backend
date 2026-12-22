@@ -103,6 +103,7 @@ describe('API contract', () => {
         'SetWeeklyPlanRequest',
         'StartTripRequest',
         'TodayTrips',
+        'Tracking',
         'Trip',
         'TripList',
         'TripLocationsRequest',

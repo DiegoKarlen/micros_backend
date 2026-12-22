@@ -541,4 +541,17 @@ describe('trips against MySQL', () => {
     expect(fleet[0].position).toMatchObject({ lat: -34.91, lng: -56.15 });
     expect((await other.http.get('/trips/in-progress')).body).toEqual({ data: [] });
   });
+
+  it('[F-04] the trips of a passenger on a day, against MySQL, newest first and only for its company', async () => {
+    const sur = await company();
+    const other = await company();
+    const trip = (await sur.http.post('/trips', { routeId: sur.routeId, clientId: crypto.randomUUID() })).body;
+    const [ana] = sur.kids;
+    const found = await repositories.trips.findForPassenger(sur.scope, ana!.id, '2026-12-16');
+    expect(found.map((one) => one.id)).toEqual([BigInt(trip.id)]);
+    expect(found[0]!.passengers.map((one) => one.passenger.firstName)).toEqual(['Ana', 'Leo']);
+    expect(await repositories.trips.findForPassenger(sur.scope, ana!.id, '2026-12-15')).toEqual([]);
+    expect(await repositories.trips.findForPassenger(other.scope, ana!.id, '2026-12-16')).toEqual([]);
+    expect(await repositories.trips.findForPassenger(sur.scope, other.kids[0]!.id, '2026-12-16')).toEqual([]);
+  });
 });
