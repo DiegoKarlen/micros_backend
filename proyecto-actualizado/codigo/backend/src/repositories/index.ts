@@ -21,6 +21,7 @@ import { createRetentionRepository, type RetentionRepository } from './retention
 import { createVehicleRepository, type VehicleRepository } from './vehicle.repository';
 import { createSessionRepository, type SessionRepository } from './session.repository';
 import { createWeeklyPlanRepository, type WeeklyPlanRepository } from './weekly-plan.repository';
+import { createAbsenceRepository, type AbsenceRepository } from './absence.repository';
 import { createTransactions, type Transactions } from './transaction';
 import { createUserRepository, type UserRepository } from './user.repository';
 
@@ -42,6 +43,7 @@ export interface Repositories {
   families: FamilyRepository;
   addresses: AddressRepository;
   weeklyPlans: WeeklyPlanRepository;
+  absences: AbsenceRepository;
   /** Borrado por antigüedad, de toda la base (RN-70): solo para la tarea de retención. */
   retention: RetentionRepository;
   /** Membresía: fin de la prueba y períodos (P-14, D-42). */
@@ -75,6 +77,7 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     families: createFamilyRepository(prisma),
     addresses: createAddressRepository(prisma),
     weeklyPlans: createWeeklyPlanRepository(prisma),
+    absences: createAbsenceRepository(prisma),
     retention: createRetentionRepository(prisma),
     membership: createMembershipRepository(prisma),
     vehicles: createVehicleRepository(prisma),

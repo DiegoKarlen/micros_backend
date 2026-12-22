@@ -64,6 +64,11 @@ export const PERMISSIONS = {
   'passenger.removeFamilyMember': company('ADMIN', 'GUARDIAN'),
   'passenger.readWeeklyPlan': company('ADMIN', 'GUARDIAN'),
   'passenger.setWeeklyPlan': company('ADMIN', 'GUARDIAN'),
+  // Ausencias (F-11, R-11): las ve también el conductor del chico (absence.service).
+  'absence.list': company('ADMIN', 'GUARDIAN', 'AUTHORIZED', 'DRIVER'),
+  'absence.create': company('ADMIN', 'GUARDIAN'),
+  'absence.update': company('ADMIN', 'GUARDIAN'),
+  'absence.cancel': company('ADMIN', 'GUARDIAN'),
   // 10. Familias y domicilios (E-05, E-13, E-14, F-16, RN-23)
   'family.read': company('ADMIN', 'GUARDIAN'),
   'family.confirmDetails': company('ADMIN', 'GUARDIAN'),

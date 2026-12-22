@@ -1427,6 +1427,65 @@ describe('address repository (E-05, E-14, RN-23)', () => {
     expect(await addresses.findById(sur.scope, home.id)).toEqual(home);
   });
 
+  it('[F-11] saves, lists, shortens and cancels absences, only of the active company', async () => {
+    const [sur, other] = [await company(), await company()];
+    const user = await person();
+    const { absences } = repositories;
+    const tomas = await sur.passenger();
+    const createdAt = new Date('2026-12-16T12:00:00.000Z');
+    const data = { passengerId: tomas.id, source: 'FAMILY' as const, createdBy: user.id, createdAt };
+    const range = await absences.create(sur.scope, {
+      ...data,
+      startDate: '2026-12-17',
+      endDate: '2026-12-20',
+      direction: 'BOTH',
+    });
+    expect(range).toEqual({
+      id: expect.any(BigInt),
+      passengerId: tomas.id,
+      startDate: '2026-12-17',
+      endDate: '2026-12-20',
+      direction: 'BOTH',
+      source: 'FAMILY',
+      createdAt,
+    });
+    const today = await absences.create(sur.scope, {
+      ...data,
+      startDate: '2026-12-16',
+      endDate: '2026-12-16',
+      direction: 'RETURN',
+      source: 'COMPANY',
+    });
+    const past = await absences.create(sur.scope, {
+      ...data,
+      startDate: '2026-12-10',
+      endDate: '2026-12-15',
+      direction: 'OUTBOUND',
+    });
+    await expect(
+      absences.create(other.scope, { ...data, startDate: '2026-12-16', endDate: '2026-12-16', direction: 'BOTH' }),
+    ).rejects.toMatchObject({ code: 'P2025' });
+
+    const ids = async (from = '2026-12-16') =>
+      (await absences.listFrom(sur.scope, tomas.id, from)).map((one) => one.id);
+    expect(await ids()).toEqual([today.id, range.id]);
+    expect(await ids('2026-12-15')).toEqual([past.id, today.id, range.id]);
+    expect(await absences.listFrom(other.scope, tomas.id, '2026-12-01')).toEqual([]);
+    expect(await absences.find(sur.scope, tomas.id, range.id)).toEqual(range);
+    expect(await absences.find(sur.scope, tomas.id + 1n, range.id)).toBeNull();
+    expect(await absences.find(other.scope, tomas.id, range.id)).toBeNull();
+
+    await absences.setEndDate(other.scope, range.id, '2026-12-17');
+    await absences.cancel(other.scope, today.id, createdAt);
+    expect(await ids()).toEqual([today.id, range.id]);
+    await absences.setEndDate(sur.scope, range.id, '2026-12-18');
+    expect((await absences.find(sur.scope, tomas.id, range.id))!.endDate).toBe('2026-12-18');
+    await absences.cancel(sur.scope, today.id, createdAt);
+    expect(await ids()).toEqual([range.id]);
+    expect(await absences.find(sur.scope, tomas.id, today.id)).toBeNull();
+    expect((await client.absence.findUniqueOrThrow({ where: { id: today.id } })).canceledAt).toEqual(createdAt);
+  });
+
   it('[E-05] [R-09] knows if a weekly plan or a change by date uses it, and replaces the plan whole', async () => {
     const [sur, other] = [await company(), await company()];
     const user = await person();

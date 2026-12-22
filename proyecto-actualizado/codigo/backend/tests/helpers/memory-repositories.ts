@@ -7,6 +7,8 @@ import type { MarkRecord, NewMark, TripRecord } from '../../src/repositories/tri
 import type { LocationRecord } from '../../src/repositories/location.repository';
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
+import type { AbsenceRecord, AbsenceRepository } from '../../src/repositories/absence.repository';
+import type { CompanyScope } from '../../src/repositories/company-scope';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
 import type { NewMembershipPeriod } from '../../src/repositories/membership.repository';
 import type { CompanyRecord } from '../../src/repositories/company.repository';
@@ -203,7 +205,17 @@ export function memoryRepositories() {
     direction?: 'OUTBOUND' | 'RETURN';
   }[] = [];
   /** Ausencias (F-11), de `from` a `to` inclusive. */
-  const absences: { passengerId: bigint; direction: 'OUTBOUND' | 'RETURN' | 'BOTH'; from: string; to: string }[] = [];
+  const absences: {
+    id?: bigint;
+    passengerId: bigint;
+    direction: 'OUTBOUND' | 'RETURN' | 'BOTH';
+    from: string;
+    to: string;
+    source?: 'FAMILY' | 'COMPANY';
+    createdBy?: bigint;
+    createdAt?: Date;
+    canceledAt?: Date | null;
+  }[] = [];
   const invitations: StoredInvitation[] = [];
   const routes: StoredRoute[] = [];
   const stops: StoredStop[] = [];
@@ -1418,6 +1430,7 @@ export function memoryRepositories() {
             .filter(
               (one) =>
                 passengerIds.includes(one.passengerId) &&
+                !one.canceledAt &&
                 (one.direction === 'BOTH' || one.direction === direction) &&
                 one.from <= date &&
                 one.to >= date,
@@ -1427,6 +1440,49 @@ export function memoryRepositories() {
       }),
     },
 
+    absences: (() => {
+      type Stored = (typeof absences)[number];
+      const record = (one: Stored): AbsenceRecord => ({
+        id: one.id!,
+        passengerId: one.passengerId,
+        startDate: one.from,
+        endDate: one.to,
+        direction: one.direction,
+        source: one.source ?? 'COMPANY',
+        createdAt: one.createdAt ?? new Date(0),
+      });
+      const own = (scope: CompanyScope, one: Stored) =>
+        !one.canceledAt && passengers.some((p) => p.id === one.passengerId && p.companyId === scope.companyId);
+      const find = (scope: CompanyScope, id: bigint) => absences.find((one) => one.id === id && own(scope, one));
+      const repository: AbsenceRepository = {
+        listFrom: async (scope, passengerId, from) =>
+          absences
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.to >= from)
+            .sort((a, b) => a.from.localeCompare(b.from) || Number(a.id! - b.id!))
+            .map(record),
+        async find(scope, passengerId, id) {
+          const found = find(scope, id);
+          return found?.passengerId === passengerId ? record(found) : null;
+        },
+        async create(scope, { startDate, endDate, ...absence }) {
+          if (!passengers.some((p) => p.id === absence.passengerId && p.companyId === scope.companyId)) {
+            throw new Error('passenger of another company');
+          }
+          const stored: Stored = { ...absence, id: id(), from: startDate, to: endDate, canceledAt: null };
+          absences.push(stored);
+          return record(stored);
+        },
+        async setEndDate(scope, absenceId, endDate) {
+          const found = find(scope, absenceId);
+          if (found) found.to = endDate;
+        },
+        async cancel(scope, absenceId, at) {
+          const found = find(scope, absenceId);
+          if (found) found.canceledAt = at;
+        },
+      };
+      return repository;
+    })(),
     weeklyPlans: {
       async list(_scope, passengerId) {
         const entries = weeklyPlans.find((plan) => plan.passengerId === passengerId)?.entries ?? [];

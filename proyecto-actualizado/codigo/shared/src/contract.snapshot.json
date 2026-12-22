@@ -1,4 +1,134 @@
 {
+  "absenceDirectionSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "OUTBOUND",
+      "RETURN",
+      "BOTH"
+    ]
+  },
+  "absenceListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AbsenceList",
+    "$defs": {
+      "AbsenceList": {
+        "type": "object",
+        "properties": {
+          "absences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Absence"
+            },
+            "description": "Las que siguen desde hoy, de la más próxima a la más lejana"
+          }
+        },
+        "required": [
+          "absences"
+        ]
+      },
+      "Absence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "FAMILY",
+              "COMPANY"
+            ],
+            "description": "La avisó la familia o la cargó la empresa (R-11)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "startDate",
+          "endDate",
+          "direction",
+          "source",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "absenceSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Absence",
+    "$defs": {
+      "Absence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "FAMILY",
+              "COMPANY"
+            ],
+            "description": "La avisó la familia o la cargó la empresa (R-11)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "startDate",
+          "endDate",
+          "direction",
+          "source",
+          "createdAt"
+        ]
+      }
+    }
+  },
   "acceptInvitationRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AcceptInvitationRequest",
@@ -1191,6 +1321,40 @@
   "countrySchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string"
+  },
+  "createAbsenceRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAbsenceRequest",
+    "$defs": {
+      "CreateAbsenceRequest": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "endDate": {
+            "description": "Sin fecha hasta: solo ese día",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          }
+        },
+        "required": [
+          "startDate",
+          "direction"
+        ]
+      }
+    }
   },
   "createAddressRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7404,6 +7568,25 @@
           "driver",
           "vehicle",
           "passengers"
+        ]
+      }
+    }
+  },
+  "updateAbsenceRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateAbsenceRequest",
+    "$defs": {
+      "UpdateAbsenceRequest": {
+        "type": "object",
+        "properties": {
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "endDate"
         ]
       }
     }
