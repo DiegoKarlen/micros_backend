@@ -18,3 +18,12 @@ ignoredBuiltDependencies:
 # Se fuerza la versión corregida de la misma línea 3.x. Sacar cuando prisma la actualice.
 overrides:
   effect: ^3.22.1
+  # expo trae plist 3 (por @expo/config-plugins > xcode > simple-plist), con una vulnerabilidad alta
+  # (GHSA-rwwr-mcmf-whxp). Se fuerza la versión corregida; con Node 24, require() carga la 5 (ESM).
+  # Sacar cuando expo la actualice.
+  plist: ^5.0.1
+  # prisma trae mysql2 3.24 (SQL injection, GHSA alta del 21/12) y jest-expo trae parse5 7, por jsdom 26
+  # (denial of service, alta). Se fuerzan las versiones corregidas. Sacar cuando las actualicen.
+  mysql2: ^3.25.0
+  '@types/jsdom>parse5': ^8.1.1
+  'jsdom@26>parse5': ^8.1.1
