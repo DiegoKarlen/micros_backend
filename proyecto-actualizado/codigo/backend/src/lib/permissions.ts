@@ -112,6 +112,8 @@ export const PERMISSIONS = {
   'trip.cancel': company('ADMIN', 'DRIVER'),
   'trip.locate': company('DRIVER'),
   'trip.path': company('ADMIN'),
+  // 13. Seguimiento (F-04 a F-10): la familia, solo de sus hijos (tracking.service).
+  'tracking.read': company('GUARDIAN', 'AUTHORIZED'),
   // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
   'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)

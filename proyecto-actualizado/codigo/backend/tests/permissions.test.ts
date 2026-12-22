@@ -140,6 +140,7 @@ const ENDPOINTS: {
     },
   },
   { method: 'get', path: '/passengers/:kid', action: 'passenger.read', doc8: ['ADMIN', 'GUARDIAN', 'AUTHORIZED'] },
+  { method: 'get', path: '/tracking/passengers/:kid', action: 'tracking.read', doc8: ['GUARDIAN', 'AUTHORIZED'] },
   {
     method: 'patch',
     path: '/passengers/:kid',

@@ -6334,6 +6334,524 @@
       }
     }
   },
+  "trackingSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Tracking",
+    "$defs": {
+      "Tracking": {
+        "type": "object",
+        "properties": {
+          "passenger": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "description": "Hoy, AAAA-MM-DD, en la zona de la empresa"
+          },
+          "phrase": {
+            "type": "string",
+            "description": "Lo que pasa, en una frase para mostrar en grande (F-04)"
+          },
+          "trip": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "OUTBOUND",
+                      "RETURN"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "IN_PROGRESS",
+                      "FINISHED",
+                      "CANCELED",
+                      "AUTO_CLOSED"
+                    ]
+                  },
+                  "passengerStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "BOARDED",
+                      "NO_SHOW",
+                      "DROPPED_OFF",
+                      "NOT_RIDING"
+                    ]
+                  },
+                  "inWindow": {
+                    "type": "boolean",
+                    "description": "Dentro de la ventana de seguimiento (RN-50): solo ahí viene la posición"
+                  },
+                  "driver": {
+                    "type": "object",
+                    "properties": {
+                      "firstName": {
+                        "type": "string"
+                      },
+                      "lastName": {
+                        "type": "string"
+                      },
+                      "phone": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "firstName",
+                      "lastName",
+                      "phone"
+                    ]
+                  },
+                  "vehicle": {
+                    "type": "object",
+                    "properties": {
+                      "licensePlate": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "licensePlate"
+                    ]
+                  },
+                  "position": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/TripPosition"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "null fuera de la ventana o sin puntos del GPS todavía"
+                  },
+                  "remaining": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "meters": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "minutes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "to": {
+                            "type": "string",
+                            "enum": [
+                              "HOME",
+                              "DESTINATION"
+                            ],
+                            "description": "Hasta su parada o hasta su destino"
+                          }
+                        },
+                        "required": [
+                          "meters",
+                          "minutes",
+                          "to"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Cuánto falta por las calles, en el orden del recorrido y con las paradas que faltan antes (F-07). null fuera de la ventana o sin posición"
+                  },
+                  "timeline": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "START"
+                            },
+                            "startedAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "startedAt"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "HOME"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "addressLine": {
+                              "type": "string"
+                            },
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            },
+                            "estimatedTime": {
+                              "description": "HH:MM",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "passedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Cuándo pasó: la marca del pasajero o «Llegué a» / «Salí de»"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "name",
+                            "addressLine",
+                            "lat",
+                            "lng",
+                            "estimatedTime",
+                            "passedAt"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "DESTINATION"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "addressLine": {
+                              "type": "string"
+                            },
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            },
+                            "estimatedTime": {
+                              "description": "HH:MM",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "passedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Cuándo pasó: la marca del pasajero o «Llegué a» / «Salí de»"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "name",
+                            "addressLine",
+                            "lat",
+                            "lng",
+                            "estimatedTime",
+                            "passedAt"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "OTHER_STOPS"
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Paradas de otros pasajeros seguidas"
+                            },
+                            "passed": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Cuántas de ellas ya pasó"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "count",
+                            "passed"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "direction",
+                  "status",
+                  "passengerStatus",
+                  "inWindow",
+                  "driver",
+                  "vehicle",
+                  "position",
+                  "remaining",
+                  "timeline"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El viaje de hoy en el que va (el en curso, o si no el último); null si todavía no hubo"
+          }
+        },
+        "required": [
+          "passenger",
+          "date",
+          "phrase",
+          "trip"
+        ]
+      },
+      "TripPosition": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "speed": {
+            "description": "km/h",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Grados"
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "speed",
+          "heading",
+          "capturedAt"
+        ]
+      }
+    }
+  },
+  "trackingTimelineItemSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "START"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "type",
+          "startedAt"
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "HOME"
+          },
+          "name": {
+            "type": "string"
+          },
+          "addressLine": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "estimatedTime": {
+            "description": "HH:MM",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuándo pasó: la marca del pasajero o «Llegué a» / «Salí de»"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "addressLine",
+          "lat",
+          "lng",
+          "estimatedTime",
+          "passedAt"
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "DESTINATION"
+          },
+          "name": {
+            "type": "string"
+          },
+          "addressLine": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "estimatedTime": {
+            "description": "HH:MM",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cuándo pasó: la marca del pasajero o «Llegué a» / «Salí de»"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "addressLine",
+          "lat",
+          "lng",
+          "estimatedTime",
+          "passedAt"
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "OTHER_STOPS"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Paradas de otros pasajeros seguidas"
+          },
+          "passed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Cuántas de ellas ya pasó"
+          }
+        },
+        "required": [
+          "type",
+          "count",
+          "passed"
+        ]
+      }
+    ]
+  },
   "tripListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/TripList",
