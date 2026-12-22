@@ -62,9 +62,10 @@ export function createExportService(deps: {
       const { timeZone } = (await companies.findCurrent(companyScopeOf(access)))!;
       const rows: TripSummary[] = [];
       for (let page = 1; ; page++) {
-        const { data, total } = await trips.list(access, { ...query, page, pageSize: EXPORT_PAGE_SIZE });
+        const { data } = await trips.list(access, { ...query, page, pageSize: EXPORT_PAGE_SIZE });
         rows.push(...data);
-        if (rows.length >= total || data.length === 0) break;
+        // Una página incompleta es la última.
+        if (data.length < EXPORT_PAGE_SIZE) break;
       }
       return {
         filename: tripsFilename(query, dateInZone(clock(), timeZone)),
