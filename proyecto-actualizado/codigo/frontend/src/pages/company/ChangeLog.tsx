@@ -53,7 +53,7 @@ export function ChangeLog() {
         {passengerId === undefined ? (
           <p className="form-help">{t('changeLog.passengerHelp')}</p>
         ) : (
-          <div className="filters">
+          <div className="filters filters-wrap">
             <span className="badge badge-primary">
               {passenger.data
                 ? t('changeLog.passenger', { name: fullName(passenger.data) })
@@ -122,7 +122,7 @@ export function ChangeLog() {
 function Change({ entry }: { entry: ChangeLogEntry }) {
   const changes = fieldChanges(entry);
   return (
-    <>
+    <div className="change">
       <strong>{changeTitle(entry)}</strong>
       {changes.length > 0 && (
         <ul className="change-fields">
@@ -133,6 +133,6 @@ function Change({ entry }: { entry: ChangeLogEntry }) {
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

@@ -1413,9 +1413,28 @@ tbody tr:hover {
 }
 
 /* ── Registro de cambios ── */
+.change-log-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.change-log-filters .form-row {
+  max-width: 480px;
+}
+
 .change-fields {
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
   color: var(--text-secondary);
+}
+
+/* En la tarjeta del celular el cambio va como texto, no como dato con su etiqueta. */
+.table-cards .change {
+  text-align: left;
+}
+
+.table-cards .change .change-fields {
+  font-size: 16px;
 }
