@@ -28,6 +28,8 @@ describe('API contract', () => {
       [
         'Absence',
         'AbsenceList',
+        'AddressByDate',
+        'AddressByDateList',
         'AcceptInvitationRequest',
         'ActiveCompanyRequest',
         'Address',
@@ -44,6 +46,8 @@ describe('API contract', () => {
         'CompanySessionResponse',
         'CreateAbsenceRequest',
         'CreateAbsenceResponse',
+        'CreateAddressByDateRequest',
+        'CreateAddressByDateResponse',
         'CreateAddressRequest',
         'CreateDestinationRequest',
         'CreateInvitationRequest',

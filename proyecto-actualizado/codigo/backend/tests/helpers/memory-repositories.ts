@@ -8,6 +8,7 @@ import type { LocationRecord } from '../../src/repositories/location.repository'
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
 import type { AbsenceRecord, AbsenceRepository } from '../../src/repositories/absence.repository';
+import type { AddressByDateRecord, AddressByDateRepository } from '../../src/repositories/address-by-date.repository';
 import type { CompanyScope } from '../../src/repositories/company-scope';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
 import type { NewMembershipPeriod } from '../../src/repositories/membership.repository';
@@ -198,11 +199,14 @@ export function memoryRepositories() {
   const assignments: StoredAssignment[] = [];
   /** Cambios de domicilio por fecha (F-19), AAAA-MM-DD. */
   const addressesByDate: {
+    id?: bigint;
     addressId: bigint;
     date: string;
     canceled: boolean;
     passengerId?: bigint;
     direction?: 'OUTBOUND' | 'RETURN';
+    createdBy?: bigint;
+    createdAt?: Date;
   }[] = [];
   /** Ausencias (F-11), de `from` a `to` inclusive. */
   const absences: {
@@ -1450,6 +1454,51 @@ export function memoryRepositories() {
       }),
     },
 
+    addressesByDate: (() => {
+      type Stored = (typeof addressesByDate)[number];
+      const record = (one: Stored): AddressByDateRecord => {
+        const address = addresses.find((a) => a.id === one.addressId)!;
+        return {
+          id: one.id!,
+          passengerId: one.passengerId!,
+          date: one.date,
+          direction: one.direction!,
+          address: { id: address.id, shortName: address.shortName, addressLine: address.addressLine },
+          createdAt: one.createdAt ?? new Date(0),
+        };
+      };
+      const own = (scope: CompanyScope, one: Stored) =>
+        !one.canceled && passengers.some((p) => p.id === one.passengerId && p.companyId === scope.companyId);
+      const repository: AddressByDateRepository = {
+        listFrom: async (scope, passengerId, from) =>
+          addressesByDate
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.date >= from)
+            .sort(
+              (a, b) =>
+                a.date.localeCompare(b.date) || a.direction!.localeCompare(b.direction!) || Number(a.id! - b.id!),
+            )
+            .map(record),
+        async find(scope, passengerId, changeId) {
+          const found = addressesByDate.find(
+            (one) => one.id === changeId && own(scope, one) && one.passengerId === passengerId,
+          );
+          return found ? record(found) : null;
+        },
+        async create(scope, change) {
+          if (!passengers.some((p) => p.id === change.passengerId && p.companyId === scope.companyId)) {
+            throw new Error('passenger of another company');
+          }
+          const stored: Stored = { ...change, id: id(), canceled: false };
+          addressesByDate.push(stored);
+          return record(stored);
+        },
+        async cancel(scope, changeId) {
+          const found = addressesByDate.find((one) => one.id === changeId && own(scope, one));
+          if (found) found.canceled = true;
+        },
+      };
+      return repository;
+    })(),
     absences: (() => {
       type Stored = (typeof absences)[number];
       const record = (one: Stored): AbsenceRecord => ({

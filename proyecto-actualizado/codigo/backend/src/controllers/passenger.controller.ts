@@ -2,8 +2,11 @@ import type { Request, Response } from 'express';
 import {
   absenceListSchema,
   absenceSchema,
+  addressByDateListSchema,
   createAbsenceRequestSchema,
   createAbsenceResponseSchema,
+  createAddressByDateRequestSchema,
+  createAddressByDateResponseSchema,
   createPassengerRequestSchema,
   createPassengerResponseSchema,
   familyMemberListSchema,
@@ -26,6 +29,8 @@ import type { WeeklyPlanService } from '../services/weekly-plan.service';
 const passengerId = (req: Request) => BigInt(idSchema.parse(req.params.id));
 
 const absenceId = (req: Request) => BigInt(idSchema.parse(req.params.absenceId));
+
+const changeId = (req: Request) => BigInt(idSchema.parse(req.params.changeId));
 
 export function createPassengerController(
   passengers: PassengerService,
@@ -84,6 +89,21 @@ export function createPassengerController(
     async setWeeklyPlan(req: Request, res: Response) {
       const input = setWeeklyPlanRequestSchema.parse(req.body);
       res.json(weeklyPlanSchema.parse(await weeklyPlans.replace(getAccess(res), passengerId(req), input)));
+    },
+
+    async listAddressesByDate(req: Request, res: Response) {
+      res.json(addressByDateListSchema.parse(await weeklyPlans.listByDate(getAccess(res), passengerId(req))));
+    },
+
+    async createAddressByDate(req: Request, res: Response) {
+      const input = createAddressByDateRequestSchema.parse(req.body);
+      const created = await weeklyPlans.createByDate(getAccess(res), passengerId(req), input);
+      res.status(201).json(createAddressByDateResponseSchema.parse(created));
+    },
+
+    async cancelAddressByDate(req: Request, res: Response) {
+      await weeklyPlans.cancelByDate(getAccess(res), passengerId(req), changeId(req));
+      res.status(204).end();
     },
 
     async listAbsences(req: Request, res: Response) {

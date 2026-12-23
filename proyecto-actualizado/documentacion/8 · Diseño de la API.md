@@ -33,53 +33,53 @@ Estas reglas son obligatorias. Un endpoint que no las cumple no entra.
 
 ## Roles
 
-| Sigla | Rol |
-|---|---|
-| AS | Administrador del sistema |
-| AE | Administrador de la empresa |
-| CO | Conductor |
-| RE | Responsable del pasajero |
-| AU | Autorizado |
-| Todos | Cualquier usuario con sesión |
-| Público | Sin sesión |
+| Sigla   | Rol                          |
+| ------- | ---------------------------- |
+| AS      | Administrador del sistema    |
+| AE      | Administrador de la empresa  |
+| CO      | Conductor                    |
+| RE      | Responsable del pasajero     |
+| AU      | Autorizado                   |
+| Todos   | Cualquier usuario con sesión |
+| Público | Sin sesión                   |
 
 ## Mapa de módulos
 
-| N.º | Módulo | Ruta base | Controlador | Servicios |
-|---|---|---|---|---|
-| 1 | Autenticación | `/auth` | AuthController | AuthService, SessionService, GoogleAppleAuthService |
-| 2 | Mi cuenta | `/me` | AccountController | UserService, DeviceService, NotificationPreferenceService |
-| 3 | Términos | `/terms` | TermsController | TermsService |
-| 4 | Empresas | `/companies` | CompanyController | CompanyService |
-| 5 | Miembros | `/members` | MemberController | MemberService |
-| 6 | Invitaciones | `/invitations` | InvitationController | InvitationService |
-| 7 | Vehículos | `/vehicles` | VehicleController | VehicleService |
-| 8 | Destinos | `/destinations` | DestinationController | DestinationService |
-| 9 | Pasajeros | `/passengers` | PassengerController | PassengerService, AbsenceService, WeeklyPlanService |
-| 10 | Familias y domicilios | `/families`, `/addresses` | FamilyController, AddressController | FamilyService, AddressService |
-| 11 | Recorridos | `/routes` | RouteController | RouteService, StopService, RouteAssignmentService, DayPlanService |
-| 12 | Viajes | `/trips` | TripController | TripService, MarkService, LocationService |
-| 13 | Seguimiento | `/tracking` | TrackingController | TrackingService |
-| 14 | Avisos | `/notifications` | NotificationController | NotificationService, PushService |
-| 15 | Mensajes | `/messages`, `/quick-messages` | MessageController, QuickMessageController | MessageService |
-| 16 | Mensualidades | `/fees` | FeeController | FeeService, FeeReminderService |
-| 17 | Membresía | `/membership` | MembershipController | MembershipService, PriceTierService |
-| 18 | Registro de cambios | `/change-log` | ChangeLogController | ChangeLogService |
-| 19 | Administración del sistema | `/admin` | AdminCompanyController, AdminMembershipController, AdminSystemController | CompanyService, MembershipService, PriceTierService, ParameterService, TermsService, PushService |
-| 20 | Lugares | `/places` | PlaceController | PlaceService |
+| N.º | Módulo                     | Ruta base                      | Controlador                                                              | Servicios                                                                                        |
+| --- | -------------------------- | ------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| 1   | Autenticación              | `/auth`                        | AuthController                                                           | AuthService, SessionService, GoogleAppleAuthService                                              |
+| 2   | Mi cuenta                  | `/me`                          | AccountController                                                        | UserService, DeviceService, NotificationPreferenceService                                        |
+| 3   | Términos                   | `/terms`                       | TermsController                                                          | TermsService                                                                                     |
+| 4   | Empresas                   | `/companies`                   | CompanyController                                                        | CompanyService                                                                                   |
+| 5   | Miembros                   | `/members`                     | MemberController                                                         | MemberService                                                                                    |
+| 6   | Invitaciones               | `/invitations`                 | InvitationController                                                     | InvitationService                                                                                |
+| 7   | Vehículos                  | `/vehicles`                    | VehicleController                                                        | VehicleService                                                                                   |
+| 8   | Destinos                   | `/destinations`                | DestinationController                                                    | DestinationService                                                                               |
+| 9   | Pasajeros                  | `/passengers`                  | PassengerController                                                      | PassengerService, AbsenceService, WeeklyPlanService                                              |
+| 10  | Familias y domicilios      | `/families`, `/addresses`      | FamilyController, AddressController                                      | FamilyService, AddressService                                                                    |
+| 11  | Recorridos                 | `/routes`                      | RouteController                                                          | RouteService, StopService, RouteAssignmentService, DayPlanService                                |
+| 12  | Viajes                     | `/trips`                       | TripController                                                           | TripService, MarkService, LocationService                                                        |
+| 13  | Seguimiento                | `/tracking`                    | TrackingController                                                       | TrackingService                                                                                  |
+| 14  | Avisos                     | `/notifications`               | NotificationController                                                   | NotificationService, PushService                                                                 |
+| 15  | Mensajes                   | `/messages`, `/quick-messages` | MessageController, QuickMessageController                                | MessageService                                                                                   |
+| 16  | Mensualidades              | `/fees`                        | FeeController                                                            | FeeService, FeeReminderService                                                                   |
+| 17  | Membresía                  | `/membership`                  | MembershipController                                                     | MembershipService, PriceTierService                                                              |
+| 18  | Registro de cambios        | `/change-log`                  | ChangeLogController                                                      | ChangeLogService                                                                                 |
+| 19  | Administración del sistema | `/admin`                       | AdminCompanyController, AdminMembershipController, AdminSystemController | CompanyService, MembershipService, PriceTierService, ParameterService, TermsService, PushService |
+| 20  | Lugares                    | `/places`                      | PlaceController                                                          | PlaceService                                                                                     |
 
 Hay además **servicios transversales**, sin controlador propio, que usan los demás:
 
-| Servicio | Qué hace |
-|---|---|
-| PermissionService | Matriz de permisos: qué rol puede hacer qué sobre qué (A-11). |
-| NotificationService | Crea el aviso, respeta las preferencias, lo manda en vivo y por push (N-09). |
-| PushService | Habla con Firebase y Apple, guarda cada envío y limpia tokens inválidos (N-14). |
-| ChangeLogService | Guarda cada baja y cambio importante (E-09, RN-71). |
-| ParameterService | Lee los parámetros configurables, con caché (P-09). |
-| TimeZoneService | "Hoy", horarios y vencimientos en la zona de cada empresa (RNF-19). |
-| EmailService | Mails de recuperación de contraseña e invitaciones por mail (A-08). |
-| ExportService | Exporta listados a Excel (C-05, H-07). |
+| Servicio            | Qué hace                                                                        |
+| ------------------- | ------------------------------------------------------------------------------- |
+| PermissionService   | Matriz de permisos: qué rol puede hacer qué sobre qué (A-11).                   |
+| NotificationService | Crea el aviso, respeta las preferencias, lo manda en vivo y por push (N-09).    |
+| PushService         | Habla con Firebase y Apple, guarda cada envío y limpia tokens inválidos (N-14). |
+| ChangeLogService    | Guarda cada baja y cambio importante (E-09, RN-71).                             |
+| ParameterService    | Lee los parámetros configurables, con caché (P-09).                             |
+| TimeZoneService     | "Hoy", horarios y vencimientos en la zona de cada empresa (RNF-19).             |
+| EmailService        | Mails de recuperación de contraseña e invitaciones por mail (A-08).             |
+| ExportService       | Exporta listados a Excel (C-05, H-07).                                          |
 
 ## Endpoints por módulo
 
@@ -87,52 +87,52 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 
 **AuthController** → AuthService, SessionService, GoogleAppleAuthService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| POST | `/auth/register` | Crea una cuenta con email y contraseña. Si viene un token de invitación, la acepta en el mismo paso. | Público | F-01, A-01 |
-| POST | `/auth/login` | Entra con email y contraseña. Devuelve token de acceso, de renovación y empresas. | Público | A-05, A-07 |
-| POST | `/auth/google` | Entra o crea la cuenta con Google. Misma cuenta si el email ya existe. | Público | A-17, RN-74 |
-| POST | `/auth/apple` | Igual, con Apple (iPhone). | Público | A-17 |
-| POST | `/auth/refresh` | Renueva la sesión. Si el token ya se usó, cierra todas las sesiones de esa familia. | Público | A-06 |
-| POST | `/auth/logout` | Cierra la sesión actual y borra el token de push del dispositivo. | Todos | A-12 |
-| POST | `/auth/logout-all` | Cierra todas las sesiones salvo la actual. | Todos | A-14 |
-| POST | `/auth/forgot-password` | Manda el link de recuperación por mail. Responde igual exista o no el email. El link abre la app si está instalada (pendiente para la fase de la app, D-44). | Público | A-08 |
-| POST | `/auth/reset-password` | Cambia la contraseña con el link. Cierra todas las sesiones (D-44). | Público | A-08 |
-| POST | `/auth/active-company` | Cambia la empresa activa y devuelve un token nuevo. | Todos | A-04 |
+| Método | Ruta                    | Qué hace                                                                                                                                                     | Quién   | Ref.        |
+| ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | ----------- |
+| POST   | `/auth/register`        | Crea una cuenta con email y contraseña. Si viene un token de invitación, la acepta en el mismo paso.                                                         | Público | F-01, A-01  |
+| POST   | `/auth/login`           | Entra con email y contraseña. Devuelve token de acceso, de renovación y empresas.                                                                            | Público | A-05, A-07  |
+| POST   | `/auth/google`          | Entra o crea la cuenta con Google. Misma cuenta si el email ya existe.                                                                                       | Público | A-17, RN-74 |
+| POST   | `/auth/apple`           | Igual, con Apple (iPhone).                                                                                                                                   | Público | A-17        |
+| POST   | `/auth/refresh`         | Renueva la sesión. Si el token ya se usó, cierra todas las sesiones de esa familia.                                                                          | Público | A-06        |
+| POST   | `/auth/logout`          | Cierra la sesión actual y borra el token de push del dispositivo.                                                                                            | Todos   | A-12        |
+| POST   | `/auth/logout-all`      | Cierra todas las sesiones salvo la actual.                                                                                                                   | Todos   | A-14        |
+| POST   | `/auth/forgot-password` | Manda el link de recuperación por mail. Responde igual exista o no el email. El link abre la app si está instalada (pendiente para la fase de la app, D-44). | Público | A-08        |
+| POST   | `/auth/reset-password`  | Cambia la contraseña con el link. Cierra todas las sesiones (D-44).                                                                                          | Público | A-08        |
+| POST   | `/auth/active-company`  | Cambia la empresa activa y devuelve un token nuevo.                                                                                                          | Todos   | A-04        |
 
 ### 2. Mi cuenta · `/me`
 
 **AccountController** → UserService, DeviceService, NotificationPreferenceService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/me` | Mis datos, mis empresas y roles, y la empresa activa. | Todos | A-02, A-09 |
-| PATCH | `/me` | Cambia nombre, apellido y teléfono. | Todos | A-09 |
-| PUT | `/me/password` | Cambia la contraseña. Cierra las otras sesiones. | Todos | A-09 |
-| DELETE | `/me` | Borrado lógico de la cuenta, con las restricciones de RN-07. | Todos | A-10 |
-| POST | `/me/devices` | Registra o actualiza el token de push del celular. | Todos | A-12 |
-| DELETE | `/me/devices/:token` | Quita un token de push. | Todos | A-12 |
-| GET | `/me/notification-preferences` | Tipos de aviso prendidos y minutos de "llegando". | Todos | F-13 |
-| PUT | `/me/notification-preferences` | Los cambia. | Todos | F-13 |
+| Método | Ruta                           | Qué hace                                                     | Quién | Ref.       |
+| ------ | ------------------------------ | ------------------------------------------------------------ | ----- | ---------- |
+| GET    | `/me`                          | Mis datos, mis empresas y roles, y la empresa activa.        | Todos | A-02, A-09 |
+| PATCH  | `/me`                          | Cambia nombre, apellido y teléfono.                          | Todos | A-09       |
+| PUT    | `/me/password`                 | Cambia la contraseña. Cierra las otras sesiones.             | Todos | A-09       |
+| DELETE | `/me`                          | Borrado lógico de la cuenta, con las restricciones de RN-07. | Todos | A-10       |
+| POST   | `/me/devices`                  | Registra o actualiza el token de push del celular.           | Todos | A-12       |
+| DELETE | `/me/devices/:token`           | Quita un token de push.                                      | Todos | A-12       |
+| GET    | `/me/notification-preferences` | Tipos de aviso prendidos y minutos de "llegando".            | Todos | F-13       |
+| PUT    | `/me/notification-preferences` | Los cambia.                                                  | Todos | F-13       |
 
 ### 3. Términos · `/terms`
 
 **TermsController** → TermsService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/terms/current` | Versiones vigentes de términos, privacidad y consentimiento, y si el usuario ya las aceptó. | Público, Todos | A-15, F-02 |
-| POST | `/terms/:id/accept` | Registra que el usuario aceptó esa versión. | Todos | F-02, RN-72 |
+| Método | Ruta                | Qué hace                                                                                    | Quién          | Ref.        |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------- | -------------- | ----------- |
+| GET    | `/terms/current`    | Versiones vigentes de términos, privacidad y consentimiento, y si el usuario ya las aceptó. | Público, Todos | A-15, F-02  |
+| POST   | `/terms/:id/accept` | Registra que el usuario aceptó esa versión.                                                 | Todos          | F-02, RN-72 |
 
 ### 4. Empresas · `/companies`
 
 **CompanyController** → CompanyService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| POST | `/companies` | Registra una empresa. El usuario queda como primer administrador y la empresa en prueba. | Todos | P-01, P-14, RN-01 |
-| GET | `/companies/current` | Datos de la empresa activa. | AE, CO | E-01 |
-| PATCH | `/companies/current` | Cambia nombre, contacto, país y zona horaria. | AE | E-01 |
+| Método | Ruta                 | Qué hace                                                                                 | Quién  | Ref.              |
+| ------ | -------------------- | ---------------------------------------------------------------------------------------- | ------ | ----------------- |
+| POST   | `/companies`         | Registra una empresa. El usuario queda como primer administrador y la empresa en prueba. | Todos  | P-01, P-14, RN-01 |
+| GET    | `/companies/current` | Datos de la empresa activa.                                                              | AE, CO | E-01              |
+| PATCH  | `/companies/current` | Cambia nombre, contacto, país y zona horaria.                                            | AE     | E-01              |
 
 País y zona horaria (21/12): el país se elige de la lista `countries` de `@micros/shared` (código ISO 3166-1 de dos letras, con su nombre en español), y la zona horaria tiene que ser una de ese país (`timeZonesOf`). Al registrar la empresa, si el país tiene una sola zona, la pantalla la completa sola (P-01). Al cambiarlos (E-01), la API revisa el par contando lo que la empresa ya tenía: si cambia el país, hay que mandar también una zona de ese país. Si no, responde 400 `VALIDATION_ERROR` en `timeZone`.
 
@@ -142,26 +142,26 @@ Administradores y conductores de la empresa (tabla `company_member`). Un solo co
 
 **MemberController** → MemberService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/members?role=DRIVER` | Lista de administradores o conductores. | AE | E-02 |
-| GET | `/members/:id` | Un miembro, con sus recorridos asignados. | AE | E-02 |
-| PATCH | `/members/:id` | Cambia datos del miembro en la empresa. | AE | E-02 |
-| DELETE | `/members/:id` | Baja lógica del vínculo. Falla con 409 si tiene un viaje en curso; sus recorridos quedan sin conductor y se avisa. | AE | E-02, RN-09 |
-| POST | `/members/drive-myself` | Suma el rol conductor al administrador que lo pide. | AE | E-02 |
+| Método | Ruta                    | Qué hace                                                                                                           | Quién | Ref.        |
+| ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------ | ----- | ----------- |
+| GET    | `/members?role=DRIVER`  | Lista de administradores o conductores.                                                                            | AE    | E-02        |
+| GET    | `/members/:id`          | Un miembro, con sus recorridos asignados.                                                                          | AE    | E-02        |
+| PATCH  | `/members/:id`          | Cambia datos del miembro en la empresa.                                                                            | AE    | E-02        |
+| DELETE | `/members/:id`          | Baja lógica del vínculo. Falla con 409 si tiene un viaje en curso; sus recorridos quedan sin conductor y se avisa. | AE    | E-02, RN-09 |
+| POST   | `/members/drive-myself` | Suma el rol conductor al administrador que lo pide.                                                                | AE    | E-02        |
 
 ### 6. Invitaciones · `/invitations`
 
 **InvitationController** → InvitationService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| POST | `/invitations` | Crea una invitación: rol, nombre, celular y, para familias, el pasajero. Devuelve el link y el texto para WhatsApp. | AE, RE | A-01, E-06, F-15, RN-03 |
-| GET | `/invitations?status=PENDING` | Invitaciones de la empresa: pendientes, aceptadas, vencidas o canceladas (D-46, 16/12). | AE | E-08 |
-| POST | `/invitations/:id/resend` | Genera un link nuevo para una pendiente o vencida. | AE, RE | E-08, E-12 |
-| DELETE | `/invitations/:id` | Cancela una pendiente. | AE | E-08 |
-| GET | `/invitations/by-token/:token` | Datos para mostrar antes de aceptar (empresa, rol, pasajero). | Público | A-16 |
-| POST | `/invitations/accept` | Acepta con el token y vincula al usuario. | Todos | F-01, A-01 |
+| Método | Ruta                           | Qué hace                                                                                                            | Quién   | Ref.                    |
+| ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------- |
+| POST   | `/invitations`                 | Crea una invitación: rol, nombre, celular y, para familias, el pasajero. Devuelve el link y el texto para WhatsApp. | AE, RE  | A-01, E-06, F-15, RN-03 |
+| GET    | `/invitations?status=PENDING`  | Invitaciones de la empresa: pendientes, aceptadas, vencidas o canceladas (D-46, 16/12).                             | AE      | E-08                    |
+| POST   | `/invitations/:id/resend`      | Genera un link nuevo para una pendiente o vencida.                                                                  | AE, RE  | E-08, E-12              |
+| DELETE | `/invitations/:id`             | Cancela una pendiente.                                                                                              | AE      | E-08                    |
+| GET    | `/invitations/by-token/:token` | Datos para mostrar antes de aceptar (empresa, rol, pasajero).                                                       | Público | A-16                    |
+| POST   | `/invitations/accept`          | Acepta con el token y vincula al usuario.                                                                           | Todos   | F-01, A-01              |
 
 Al aceptar (D-46, 16/12): la invitación de familia vincula solo al pasajero que nombra; los hermanos se suman en el alta del pasajero (E-06). No se exige que el email de quien acepta sea el de la invitación. Un responsable que acepta una invitación de autorizado del mismo pasajero sigue como responsable. Un link usado, vencido o cancelado responde 409 con `INVITATION_USED`, `INVITATION_EXPIRED` o `INVITATION_CANCELED`; uno que no existe, 404. No se invita a la familia de un pasajero dado de baja (409 `PASSENGER_INACTIVE`). Si la invitación tiene email, también se manda por mail; si el mail falla, la invitación se crea igual.
 
@@ -169,14 +169,14 @@ Al aceptar (D-46, 16/12): la invitación de familia vincula solo al pasajero que
 
 **VehicleController** → VehicleService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/vehicles` | Lista, con filtro de activos. | AE | E-03 |
-| POST | `/vehicles` | Crea un vehículo (también desde el asistente de recorrido). | AE | E-03 |
-| GET | `/vehicles/:id` | Un vehículo. | AE | E-03 |
-| PATCH | `/vehicles/:id` | Cambia matrícula, lugares o conductor habitual. | AE | E-03 |
-| POST | `/vehicles/:id/deactivate` | Lo desactiva (no se borra). | AE | RN-33 |
-| POST | `/vehicles/:id/activate` | Lo vuelve a activar. | AE | E-03 |
+| Método | Ruta                       | Qué hace                                                    | Quién | Ref.  |
+| ------ | -------------------------- | ----------------------------------------------------------- | ----- | ----- |
+| GET    | `/vehicles`                | Lista, con filtro de activos.                               | AE    | E-03  |
+| POST   | `/vehicles`                | Crea un vehículo (también desde el asistente de recorrido). | AE    | E-03  |
+| GET    | `/vehicles/:id`            | Un vehículo.                                                | AE    | E-03  |
+| PATCH  | `/vehicles/:id`            | Cambia matrícula, lugares o conductor habitual.             | AE    | E-03  |
+| POST   | `/vehicles/:id/deactivate` | Lo desactiva (no se borra).                                 | AE    | RN-33 |
+| POST   | `/vehicles/:id/activate`   | Lo vuelve a activar.                                        | AE    | E-03  |
 
 La matrícula se guarda en mayúsculas y no se repite en la empresa (409 `LICENSE_PLATE_TAKEN`); los lugares van de 1 a 99. El conductor habitual tiene que ser un conductor activo de la empresa (si no, 400 con el campo `regularDriverId`); `null` lo saca. Desactivar o activar algo que ya está así no cambia nada. Cada alta, cambio y baja queda en el registro de cambios (RN-71, 17/12).
 
@@ -184,13 +184,13 @@ La matrícula se guarda en mayúsculas y no se repite en la empresa (409 `LICENS
 
 **DestinationController** → DestinationService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/destinations?search=` | Destinos de la empresa, por nombre. | AE | R-14 |
-| POST | `/destinations` | Crea un destino elegido en el mapa. | AE | R-14 |
-| PATCH | `/destinations/:id` | Cambia nombre o ubicación. | AE | R-14 |
-| POST | `/destinations/:id/deactivate` | Lo desactiva (no se borra). | AE | RN-33 |
-| POST | `/destinations/:id/activate` | Lo vuelve a activar. | AE | R-14 |
+| Método | Ruta                           | Qué hace                            | Quién | Ref.  |
+| ------ | ------------------------------ | ----------------------------------- | ----- | ----- |
+| GET    | `/destinations?search=`        | Destinos de la empresa, por nombre. | AE    | R-14  |
+| POST   | `/destinations`                | Crea un destino elegido en el mapa. | AE    | R-14  |
+| PATCH  | `/destinations/:id`            | Cambia nombre o ubicación.          | AE    | R-14  |
+| POST   | `/destinations/:id/deactivate` | Lo desactiva (no se borra).         | AE    | RN-33 |
+| POST   | `/destinations/:id/activate`   | Lo vuelve a activar.                | AE    | R-14  |
 
 No hay catálogo de escuelas (D-17): el lugar se busca con `GET /places` (módulo 20) y el destino se crea con `POST /destinations` cuando se elige. Para cambiar la ubicación se mandan juntos dirección, `lat` y `lng`; los puntos se guardan con 6 decimales. Se puede desactivar un destino o un vehículo que está en uso: quien lo usa lo sigue teniendo y la web avisa antes (18/12). Cada alta, cambio y baja queda en el registro de cambios (RN-71, 17/12).
 
@@ -200,29 +200,31 @@ No hay catálogo de escuelas (D-17): el lugar se busca con `GET /places` (módul
 
 Para la familia, `GET /passengers` devuelve solo sus hijos ("Mis hijos"). No hay otra ruta para eso.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/passengers` | Lista con filtros (estado, destino, recorrido). La familia ve solo los suyos, con su estado del día. | AE, RE, AU | E-12, F-03 |
-| POST | `/passengers` | Alta: nombre, destino, ida y vuelta, y responsable. Crea o reutiliza la familia y la invitación. | AE | E-04, E-06 |
-| GET | `/passengers/:id` | Ficha del pasajero. A la empresa le trae sus recorridos, con su lugar y sus fechas. El autorizado no recibe domicilios ni cuotas. | AE, RE, AU | E-15, RN-25 |
-| PATCH | `/passengers/:id` | Cambia nombre, destino por defecto, ida y vuelta. | AE | E-15 |
-| PUT | `/passengers/:id/document` | Carga o cambia el documento. Si ya existe en la empresa, 409 y aviso de posible duplicado. | AE, RE | F-16, E-13, RN-20 |
-| DELETE | `/passengers/:id` | Baja lógica. Sale de sus recorridos. | AE | E-16, RN-14 |
-| POST | `/passengers/:id/activate` | Reactiva al mismo pasajero, con su documento, familia e historial (D-46, 16/12). | AE | E-19, RN-10 |
-| GET | `/passengers/:id/family-members` | Responsables y autorizados del pasajero. | AE, RE | F-14, E-07 |
-| DELETE | `/passengers/:id/family-members/:userId` | Quita a un autorizado (o a un responsable, si lo hace la empresa). | AE, RE | F-14 |
-| GET | `/passengers/:id/weekly-plan` | Plan semanal. | AE, RE | R-09 |
-| PUT | `/passengers/:id/weekly-plan` | Lo carga o reemplaza entero. | AE, RE | R-09, F-16, E-13 |
-| GET | `/passengers/:id/addresses-by-date` | Cambios de domicilio por fecha, desde hoy. | AE, RE, CO | F-19 |
-| POST | `/passengers/:id/addresses-by-date` | Crea un cambio para uno o varios días y sentido, con un domicilio ya cargado. Avisa a la empresa y al conductor. | RE | F-19, RN-27 |
-| DELETE | `/passengers/:id/addresses-by-date/:changeId` | Lo cancela, hasta que empieza el viaje de ese día. | RE | F-19 |
-| GET | `/passengers/:id/absences` | Ausencias desde hoy. | AE, RE, AU, CO | F-11, V-11 |
-| POST | `/passengers/:id/absences` | Crea una ausencia (hoy, mañana o rango; ida, vuelta o ambos). La familia o la empresa (R-11). | AE, RE | F-11, R-11, N-08 |
-| PATCH | `/passengers/:id/absences/:absenceId` | Acorta un rango. | AE, RE | F-11 |
-| DELETE | `/passengers/:id/absences/:absenceId` | La cancela ("Sí viaja"), hasta la parada anterior a la suya. | AE, RE | F-11, RN-46 |
-| GET | `/passengers/:id/attendance?from=&to=` | Viajes, "no está" y ausencias del período. | AE | H-03 |
+| Método | Ruta                                          | Qué hace                                                                                                                          | Quién          | Ref.              |
+| ------ | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------- |
+| GET    | `/passengers`                                 | Lista con filtros (estado, destino, recorrido). La familia ve solo los suyos, con su estado del día.                              | AE, RE, AU     | E-12, F-03        |
+| POST   | `/passengers`                                 | Alta: nombre, destino, ida y vuelta, y responsable. Crea o reutiliza la familia y la invitación.                                  | AE             | E-04, E-06        |
+| GET    | `/passengers/:id`                             | Ficha del pasajero. A la empresa le trae sus recorridos, con su lugar y sus fechas. El autorizado no recibe domicilios ni cuotas. | AE, RE, AU     | E-15, RN-25       |
+| PATCH  | `/passengers/:id`                             | Cambia nombre, destino por defecto, ida y vuelta.                                                                                 | AE             | E-15              |
+| PUT    | `/passengers/:id/document`                    | Carga o cambia el documento. Si ya existe en la empresa, 409 y aviso de posible duplicado.                                        | AE, RE         | F-16, E-13, RN-20 |
+| DELETE | `/passengers/:id`                             | Baja lógica. Sale de sus recorridos.                                                                                              | AE             | E-16, RN-14       |
+| POST   | `/passengers/:id/activate`                    | Reactiva al mismo pasajero, con su documento, familia e historial (D-46, 16/12).                                                  | AE             | E-19, RN-10       |
+| GET    | `/passengers/:id/family-members`              | Responsables y autorizados del pasajero.                                                                                          | AE, RE         | F-14, E-07        |
+| DELETE | `/passengers/:id/family-members/:userId`      | Quita a un autorizado (o a un responsable, si lo hace la empresa).                                                                | AE, RE         | F-14              |
+| GET    | `/passengers/:id/weekly-plan`                 | Plan semanal.                                                                                                                     | AE, RE         | R-09              |
+| PUT    | `/passengers/:id/weekly-plan`                 | Lo carga o reemplaza entero.                                                                                                      | AE, RE         | R-09, F-16, E-13  |
+| GET    | `/passengers/:id/addresses-by-date`           | Cambios de domicilio por fecha, desde hoy.                                                                                        | AE, RE, CO     | F-19              |
+| POST   | `/passengers/:id/addresses-by-date`           | Crea un cambio para uno o varios días y sentido, con un domicilio ya cargado. Avisa a la empresa y al conductor.                  | RE             | F-19, RN-27       |
+| DELETE | `/passengers/:id/addresses-by-date/:changeId` | Lo cancela, hasta que empieza el viaje de ese día.                                                                                | RE             | F-19              |
+| GET    | `/passengers/:id/absences`                    | Ausencias desde hoy.                                                                                                              | AE, RE, AU, CO | F-11, V-11        |
+| POST   | `/passengers/:id/absences`                    | Crea una ausencia (hoy, mañana o rango; ida, vuelta o ambos). La familia o la empresa (R-11).                                     | AE, RE         | F-11, R-11, N-08  |
+| PATCH  | `/passengers/:id/absences/:absenceId`         | Acorta un rango.                                                                                                                  | AE, RE         | F-11              |
+| DELETE | `/passengers/:id/absences/:absenceId`         | La cancela ("Sí viaja"), hasta la parada anterior a la suya.                                                                      | AE, RE         | F-11, RN-46       |
+| GET    | `/passengers/:id/attendance?from=&to=`        | Viajes, "no está" y ausencias del período.                                                                                        | AE             | H-03              |
 
 Ausencias (22/12): `POST /passengers/:id/absences` recibe `startDate`, `endDate` (sin ella, solo ese día) y `direction` (OUTBOUND, RETURN o BOTH), desde hoy en la zona de la empresa; la familia la guarda como `FAMILY` y la empresa como `COMPANY` (R-11). El autorizado y el conductor del chico (solo de sus recorridos) las ven con `GET`, pero no las cambian. `PATCH` acorta: una fecha hasta anterior a la que tiene, desde hoy y no antes de la fecha desde. `DELETE` («Sí viaja») la cancela; si ya había empezado, los días que pasaron quedan para la asistencia (H-03) y termina ayer. Una que ya terminó responde 404. Cada alta, cambio y cancelación queda en el registro de cambios (`absence`, con su `passengerId`). Con el viaje de hoy en curso (RN-46, D-50, 22/12), la ausencia lo deja «No viaja» y «Sí viaja» lo vuelve a «Pendiente», mientras el micro no hizo la parada anterior a la suya, donde sube (su casa en la ida, su destino en la vuelta): un destino está hecho con «Llegué a» en la ida o «Salí de» en la vuelta, y una casa cuando el conductor marcó a alguien ahí. Si es la primera parada, desde que salió el viaje. Lo que el conductor ya marcó no cambia. Si una de solo hoy llega tarde en todos sus sentidos, 409 `ABSENCE_TOO_LATE` y no se guarda (cancelar, lo mismo); un rango se guarda y la respuesta trae `notice`, que dice que hoy lo resuelve el conductor en la parada. Cancelar una no saca al chico si otra ausencia de hoy lo sigue dejando afuera. El aviso al conductor (N-08) va con el módulo de avisos.
+
+Domicilio para una fecha (23/12): `POST /passengers/:id/addresses-by-date` recibe `startDate`, `endDate` (sin ella, solo ese día), `direction` (OUTBOUND, RETURN o BOTH) y `addressId`, que tiene que ser un domicilio activo y aceptado de la familia del pasajero (si no, 400 en `addressId`). Lo hace solo el responsable, desde hoy en la zona de la empresa, y se aplica directo (RN-27). Guarda una fila por día y sentido, y responde todas en `changes`; una nueva reemplaza la que había para ese día y sentido. Lo atiende `WeeklyPlanService`. Hoy vale solo en un sentido cuyo viaje todavía no empezó: si es solo de hoy y en todos sus sentidos ya empezó, 409 `ADDRESS_BY_DATE_TOO_LATE`; si no, se saltean esos y la respuesta trae `notice`. `GET` lista las filas desde hoy, por fecha y con la ida primero; las ven la empresa, el responsable y el conductor de un recorrido del chico. `DELETE` cancela una fila, con el mismo 409 si el viaje de ese día y sentido ya empezó; una de un día que ya pasó responde 404. Cada alta y cancelación queda en el registro de cambios (`address_by_date`, con su `passengerId`). El aviso a la empresa y al conductor va con el módulo de avisos.
 
 Alta (D-47, 18/12): se manda el contacto de un responsable (familia nueva: crea la familia y su invitación) o `familyId` (un hermano). En un hermano, los responsables activos de la familia quedan vinculados sin otra invitación; si todavía ninguno aceptó, se crea una invitación con el contacto de la última sin aceptar ni cancelar, aunque haya vencido. Los autorizados no se suman solos. El documento se guarda sin puntos, guiones ni espacios; si ya lo tiene otro pasajero de la empresa, también uno dado de baja, responde 409 `DOCUMENT_TAKEN`. El autorizado no recibe documento, domicilios ni familia. Un pasajero dado de baja no se cambia (409 `PASSENGER_INACTIVE`): primero se reactiva. Al reactivarlo queda Listo para asignar si ya lo estaba y tiene documento y domicilio; si no, Esperando a la familia; no vuelve solo a sus recorridos. El responsable quita autorizados; a otro responsable, solo la empresa. El plan semanal usa domicilios ya aceptados de la familia; sin `destinationId` vale el destino del pasajero. «Igual todos los días» se manda como las mismas filas en cada día.
 
@@ -230,24 +232,24 @@ Alta (D-47, 18/12): se manda el contacto de un responsable (familia nueva: crea 
 
 **FamilyController** → FamilyService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/families/:id` | Familia con sus pasajeros, responsables y domicilios. | AE, RE | F-16 |
-| POST | `/families/:id/confirm-details` | Último paso del asistente: confirma los datos. Pasa los pasajeros a "Listo para asignar" y avisa a la empresa. | RE, AE | F-16, N-18 |
+| Método | Ruta                            | Qué hace                                                                                                       | Quién  | Ref.       |
+| ------ | ------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------ | ---------- |
+| GET    | `/families/:id`                 | Familia con sus pasajeros, responsables y domicilios.                                                          | AE, RE | F-16       |
+| POST   | `/families/:id/confirm-details` | Último paso del asistente: confirma los datos. Pasa los pasajeros a "Listo para asignar" y avisa a la empresa. | RE, AE | F-16, N-18 |
 
 La familia ve solo a sus pasajeros (RN-26). El pasajero pasa a "Listo para asignar" al confirmar, no antes; si falta el documento de alguno o un domicilio aceptado, 409 `DETAILS_INCOMPLETE` con lo que falta (D-47, 18/12).
 
 **AddressController** → AddressService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/families/:id/addresses` | Domicilios de la familia. | AE, RE | E-05 |
-| POST | `/families/:id/addresses` | Agrega un domicilio. | AE, RE | F-16, E-13 |
-| PATCH | `/addresses/:id` | Cambia un domicilio. Si lo cambia la familia con un pasajero ya asignado, crea un cambio pendiente y no lo aplica. | AE, RE | E-14, RN-23 |
-| DELETE | `/addresses/:id` | Lo desactiva, si ningún plan lo usa. | AE, RE | E-05 |
-| GET | `/addresses/pending-changes` | Cambios esperando que la empresa los acepte. | AE | E-14 |
-| POST | `/addresses/pending-changes/:id/accept` | Lo acepta y recalcula la parada desde el próximo viaje. | AE | E-14 |
-| POST | `/addresses/pending-changes/:id/reject` | Lo rechaza y avisa a la familia. | AE | E-14 |
+| Método | Ruta                                    | Qué hace                                                                                                           | Quién  | Ref.        |
+| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------ | ----------- |
+| GET    | `/families/:id/addresses`               | Domicilios de la familia.                                                                                          | AE, RE | E-05        |
+| POST   | `/families/:id/addresses`               | Agrega un domicilio.                                                                                               | AE, RE | F-16, E-13  |
+| PATCH  | `/addresses/:id`                        | Cambia un domicilio. Si lo cambia la familia con un pasajero ya asignado, crea un cambio pendiente y no lo aplica. | AE, RE | E-14, RN-23 |
+| DELETE | `/addresses/:id`                        | Lo desactiva, si ningún plan lo usa.                                                                               | AE, RE | E-05        |
+| GET    | `/addresses/pending-changes`            | Cambios esperando que la empresa los acepte.                                                                       | AE     | E-14        |
+| POST   | `/addresses/pending-changes/:id/accept` | Lo acepta y recalcula la parada desde el próximo viaje.                                                            | AE     | E-14        |
+| POST   | `/addresses/pending-changes/:id/reject` | Lo rechaza y avisa a la familia.                                                                                   | AE     | E-14        |
 
 Aprobación (RN-23, D-47, 18/12): si la familia tiene un pasajero en un recorrido, el domicilio que agrega o la ubicación que cambia quedan pendientes hasta que la empresa los acepta; mientras tanto vale el anterior. El nombre corto cambia enseguida. Lo que carga la empresa se aplica directo y cierra el cambio que la familia tenía pendiente. Si la familia vuelve a cambiar el mismo domicilio, reemplaza el cambio pendiente. No se puede quitar un domicilio en uso (409 `ADDRESS_IN_USE`) ni el último de una familia con un pasajero Listo para asignar (409 `LAST_ADDRESS`).
 
@@ -257,26 +259,26 @@ Aprobación (RN-23, D-47, 18/12): si la familia tiene un pasajero en un recorrid
 
 El asistente (R-04) no tiene endpoints propios: crea un recorrido en borrador y lo va completando con los mismos endpoints que se usan para editar.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/routes` | Lista con filtros (estado, destino, conductor, día). | AE, CO | R-17 |
-| POST | `/routes` | Crea un borrador. Con `roundTrip: true` crea los dos sentidos enlazados. | AE | R-04, R-05 |
-| GET | `/routes/:id` | Recorrido completo: destinos, paradas con sus pasajeros, días, horario, vehículo y conductor. | AE, CO | R-03 |
-| PATCH | `/routes/:id` | Cambia nombre, días, horario, vehículo, conductor y paso del asistente. | AE | R-06, R-07 |
-| PUT | `/routes/:id/destinations` | Reemplaza la lista ordenada de destinos, con sus horarios. | AE | R-12 |
-| GET | `/routes/:id/passengers` | Pasajeros asignados, con fechas desde y hasta. | AE | R-08 |
-| POST | `/routes/:id/passengers` | Asigna pasajeros (solo "Listos para asignar"). Crea o reutiliza su parada con menos desvío. | AE | R-02, R-08, RN-22, RN-31 |
-| PATCH | `/routes/:id/passengers/:passengerId` | Cambia sus fechas desde y hasta. | AE | R-08 |
-| DELETE | `/routes/:id/passengers/:passengerId` | Lo saca del recorrido. Borra la parada si queda vacía y nunca se usó. | AE | RN-32 |
-| PUT | `/routes/:id/stops/order` | Guarda el orden nuevo y recalcula las horas. | AE | R-01 |
-| POST | `/routes/:id/stops` | Crea una parada a mano. | AE | R-16 |
-| PATCH | `/routes/:id/stops/:stopId` | Cambia nombre, ubicación u hora estimada. | AE | R-06, R-16 |
-| DELETE | `/routes/:id/stops/:stopId` | Borra una parada vacía. | AE | RN-32 |
-| GET | `/routes/:id/day?date=` | Cómo queda el recorrido ese día: paradas y destinos del plan, ausencias y ocupación por tramo. | AE, CO | R-15, R-10 |
-| POST | `/routes/:id/confirm` | Pasa un borrador a activo, después de revisar. | AE | R-04 |
-| POST | `/routes/:id/activate` | Vuelve a activar. | AE | R-17 |
-| POST | `/routes/:id/deactivate` | Lo desactiva. | AE | R-17 |
-| DELETE | `/routes/:id` | Borra un borrador o un recorrido sin viajes. Con viajes, 409. | AE | RN-32 |
+| Método | Ruta                                  | Qué hace                                                                                       | Quién  | Ref.                     |
+| ------ | ------------------------------------- | ---------------------------------------------------------------------------------------------- | ------ | ------------------------ |
+| GET    | `/routes`                             | Lista con filtros (estado, destino, conductor, día).                                           | AE, CO | R-17                     |
+| POST   | `/routes`                             | Crea un borrador. Con `roundTrip: true` crea los dos sentidos enlazados.                       | AE     | R-04, R-05               |
+| GET    | `/routes/:id`                         | Recorrido completo: destinos, paradas con sus pasajeros, días, horario, vehículo y conductor.  | AE, CO | R-03                     |
+| PATCH  | `/routes/:id`                         | Cambia nombre, días, horario, vehículo, conductor y paso del asistente.                        | AE     | R-06, R-07               |
+| PUT    | `/routes/:id/destinations`            | Reemplaza la lista ordenada de destinos, con sus horarios.                                     | AE     | R-12                     |
+| GET    | `/routes/:id/passengers`              | Pasajeros asignados, con fechas desde y hasta.                                                 | AE     | R-08                     |
+| POST   | `/routes/:id/passengers`              | Asigna pasajeros (solo "Listos para asignar"). Crea o reutiliza su parada con menos desvío.    | AE     | R-02, R-08, RN-22, RN-31 |
+| PATCH  | `/routes/:id/passengers/:passengerId` | Cambia sus fechas desde y hasta.                                                               | AE     | R-08                     |
+| DELETE | `/routes/:id/passengers/:passengerId` | Lo saca del recorrido. Borra la parada si queda vacía y nunca se usó.                          | AE     | RN-32                    |
+| PUT    | `/routes/:id/stops/order`             | Guarda el orden nuevo y recalcula las horas.                                                   | AE     | R-01                     |
+| POST   | `/routes/:id/stops`                   | Crea una parada a mano.                                                                        | AE     | R-16                     |
+| PATCH  | `/routes/:id/stops/:stopId`           | Cambia nombre, ubicación u hora estimada.                                                      | AE     | R-06, R-16               |
+| DELETE | `/routes/:id/stops/:stopId`           | Borra una parada vacía.                                                                        | AE     | RN-32                    |
+| GET    | `/routes/:id/day?date=`               | Cómo queda el recorrido ese día: paradas y destinos del plan, ausencias y ocupación por tramo. | AE, CO | R-15, R-10               |
+| POST   | `/routes/:id/confirm`                 | Pasa un borrador a activo, después de revisar.                                                 | AE     | R-04                     |
+| POST   | `/routes/:id/activate`                | Vuelve a activar.                                                                              | AE     | R-17                     |
+| POST   | `/routes/:id/deactivate`              | Lo desactiva.                                                                                  | AE     | R-17                     |
+| DELETE | `/routes/:id`                         | Borra un borrador o un recorrido sin viajes. Con viajes, 409.                                  | AE     | RN-32                    |
 
 Borrador (D-48, 18/12): `POST /routes` crea el borrador con nombre opcional; arranca de lunes a viernes, a las 7:00 la ida y a las 12:00 la vuelta. Con `roundTrip`, mientras los dos sentidos son borrador, lo que se cambia en la ida (destinos, días, vehículo, conductor, pasajeros y orden) se copia en la vuelta, que queda en orden inverso y solo con quienes viajan en ella. Lo que se cambia en la vuelta no toca la ida. Confirmar o borrar la ida en borrador vale para los dos; después cada uno se edita por separado. Para confirmar hacen falta destinos, pasajeros, vehículo y conductor; si falta algo, 409 `ROUTE_INCOMPLETE` con lo que falta.
 
@@ -290,22 +292,22 @@ Ocupación (R-10): `GET /routes/:id` trae la del día con más pasajeros; `GET /
 
 **TripController** → TripService, MarkService, LocationService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/trips/today` | Recorridos de hoy del conductor, con "Iniciar" o "Seguir" y cuántos no viajan. | CO | V-01, V-11 |
-| POST | `/trips` | Inicia un viaje (`routeId`, `clientId`). Copia paradas y pasajeros del día. 409 si ya hay uno en curso. | CO | V-02, V-03, RN-40, RN-41 |
-| GET | `/trips/:id` | Viaje completo para el conductor: paradas, pasajeros y estados. | CO, AE | V-04 |
-| POST | `/trips/:id/marks` | Lote de marcas (`tripPassengerId`, `status`, `clientId`, `capturedAt`, `correctsMarkId?`). Valida RN-47 y dispara los avisos. | CO | V-05, V-06, V-07, V-13 |
-| POST | `/trips/:id/stops/:tripStopId/arrive` | "Llegué a [destino]": marca bajados a los de ese destino. | CO | V-08, RN-43 |
-| POST | `/trips/:id/stops/:tripStopId/depart` | "Salí de [destino]": abre el seguimiento de esas familias. 409 si falta marcar a alguien. | CO | V-18, RN-47 |
-| POST | `/trips/:id/locations` | Lote de puntos del GPS. Los atrasados se aceptan aunque el viaje esté terminado. | CO | V-12, V-13, RN-44 |
-| GET | `/trips/:id/pending` | Lo que quedó sin marcar, para la confirmación de terminar. | CO | V-09 |
-| POST | `/trips/:id/finish` | Termina el viaje. | CO, AE | V-09, RN-44 |
-| POST | `/trips/:id/cancel` | Cancela, con motivo opcional, y avisa a las familias. | CO, AE | V-10 |
-| GET | `/trips` | Historial con filtros (fechas, recorrido, destino, conductor). El conductor ve solo los suyos. | AE, CO | V-16, H-07 |
-| GET | `/trips/export` | El historial filtrado, en Excel. | AE | H-07 |
-| GET | `/trips/:id/locations` | Camino recorrido, kilómetros y duración. | AE | H-01 |
-| GET | `/trips/in-progress` | Flota en vivo de la empresa. | AE | E-10 |
+| Método | Ruta                                  | Qué hace                                                                                                                      | Quién  | Ref.                     |
+| ------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------ |
+| GET    | `/trips/today`                        | Recorridos de hoy del conductor, con "Iniciar" o "Seguir" y cuántos no viajan.                                                | CO     | V-01, V-11               |
+| POST   | `/trips`                              | Inicia un viaje (`routeId`, `clientId`). Copia paradas y pasajeros del día. 409 si ya hay uno en curso.                       | CO     | V-02, V-03, RN-40, RN-41 |
+| GET    | `/trips/:id`                          | Viaje completo para el conductor: paradas, pasajeros y estados.                                                               | CO, AE | V-04                     |
+| POST   | `/trips/:id/marks`                    | Lote de marcas (`tripPassengerId`, `status`, `clientId`, `capturedAt`, `correctsMarkId?`). Valida RN-47 y dispara los avisos. | CO     | V-05, V-06, V-07, V-13   |
+| POST   | `/trips/:id/stops/:tripStopId/arrive` | "Llegué a [destino]": marca bajados a los de ese destino.                                                                     | CO     | V-08, RN-43              |
+| POST   | `/trips/:id/stops/:tripStopId/depart` | "Salí de [destino]": abre el seguimiento de esas familias. 409 si falta marcar a alguien.                                     | CO     | V-18, RN-47              |
+| POST   | `/trips/:id/locations`                | Lote de puntos del GPS. Los atrasados se aceptan aunque el viaje esté terminado.                                              | CO     | V-12, V-13, RN-44        |
+| GET    | `/trips/:id/pending`                  | Lo que quedó sin marcar, para la confirmación de terminar.                                                                    | CO     | V-09                     |
+| POST   | `/trips/:id/finish`                   | Termina el viaje.                                                                                                             | CO, AE | V-09, RN-44              |
+| POST   | `/trips/:id/cancel`                   | Cancela, con motivo opcional, y avisa a las familias.                                                                         | CO, AE | V-10                     |
+| GET    | `/trips`                              | Historial con filtros (fechas, recorrido, destino, conductor). El conductor ve solo los suyos.                                | AE, CO | V-16, H-07               |
+| GET    | `/trips/export`                       | El historial filtrado, en Excel.                                                                                              | AE     | H-07                     |
+| GET    | `/trips/:id/locations`                | Camino recorrido, kilómetros y duración.                                                                                      | AE     | H-01                     |
+| GET    | `/trips/in-progress`                  | Flota en vivo de la empresa.                                                                                                  | AE     | E-10                     |
 
 Excel del historial (H-07, 22/12): `GET /trips/export` recibe los mismos filtros que `GET /trips` (`from`, `to`, `routeId`, `destinationId`, `driverId`), sin páginas, y baja todo lo filtrado en un `.xlsx` (exceljs, `ExportService`): una hoja «Viajes» con una fila por viaje, del más nuevo al más viejo, con fecha, recorrido, sentido, estado, hora de salida y de fin en la zona de la empresa, conductor, vehículo y cuántos subieron, no estaban, no viajaban y quedaron sin marcar. El archivo se llama `viajes-<desde>-a-<hasta>.xlsx` (sin fechas, con el día en que se bajó). El mismo armado de planillas (`lib/spreadsheet.ts`) sirve después para C-05.
 
@@ -327,9 +329,9 @@ Vista de la familia. Solo devuelve lo que la familia puede ver: el micro, su par
 
 **TrackingController** → TrackingService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/tracking/passengers/:id` | Estado del día del pasajero y, si está en su ventana, el viaje: frase, ubicación del micro, cuánto falta, línea de tiempo, conductor y vehículo. | RE, AU | F-04 a F-10, RN-26, RN-50 |
+| Método | Ruta                       | Qué hace                                                                                                                                         | Quién  | Ref.                      |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ------------------------- |
+| GET    | `/tracking/passengers/:id` | Estado del día del pasajero y, si está en su ventana, el viaje: frase, ubicación del micro, cuánto falta, línea de tiempo, conductor y vehículo. | RE, AU | F-04 a F-10, RN-26, RN-50 |
 
 Seguimiento (21/12): `GET /tracking/passengers/:id` es solo de la familia (responsable o autorizado) y de sus hijos; otro pasajero responde 404. Toma el viaje de hoy del pasajero (el que está en curso o, si no hay, el último) y devuelve: `phrase`, la frase grande (F-04); `inWindow`, si está en la ventana de seguimiento (RN-50: en la ida, mientras está por subir o arriba; en la vuelta, desde «Salí de» su destino hasta que baja; con hermanos en el mismo viaje, hasta el último); `position`, el último punto del GPS, solo dentro de la ventana; conductor con nombre y celular, y matrícula (F-09); y `timeline`: la salida, su parada y su destino con hora estimada y real, y las paradas de otros pasajeros agrupadas como `OTHER_STOPS` con cuántas son y cuántas ya pasó, sin nombres ni direcciones (F-08, RN-26). La «señal vieja» (F-10) la resuelve la app con `position.capturedAt`. Sin viaje hoy, `trip` es `null`. Cuándo es el próximo viaje va aparte.
 
@@ -339,35 +341,35 @@ Cuánto falta (21/12): dentro de la ventana y con posición, la vista trae `rema
 
 **NotificationController** → NotificationService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/notifications` | Bandeja, más nuevos primero. | Todos | F-12 |
-| GET | `/notifications/unread-count` | Cantidad de no leídos. | Todos | F-12 |
-| POST | `/notifications/:id/read` | Marca uno como leído. | Todos | F-12 |
-| POST | `/notifications/read-all` | Marca todos como leídos. | Todos | F-12 |
+| Método | Ruta                          | Qué hace                     | Quién | Ref. |
+| ------ | ----------------------------- | ---------------------------- | ----- | ---- |
+| GET    | `/notifications`              | Bandeja, más nuevos primero. | Todos | F-12 |
+| GET    | `/notifications/unread-count` | Cantidad de no leídos.       | Todos | F-12 |
+| POST   | `/notifications/:id/read`     | Marca uno como leído.        | Todos | F-12 |
+| POST   | `/notifications/read-all`     | Marca todos como leídos.     | Todos | F-12 |
 
 ### 15. Mensajes · `/messages`, `/quick-messages`
 
 **MessageController** → MessageService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/messages` | Mis mensajes, mandados y recibidos. | Todos | N-10 |
-| POST | `/messages` | Manda un mensaje con alcance: todas, recorrido, destino, familia o a la empresa (desde la familia). Valida RN-55. | AE, CO, RE | N-10, N-11, N-17, F-18, V-19 |
-| GET | `/messages/:id` | Un mensaje con sus respuestas y, para el autor, quiénes lo leyeron. | Todos | N-13, N-19 |
-| POST | `/messages/:id/reply` | Responde. La respuesta la ve solo el autor. | RE, AE | N-13, RN-54 |
-| POST | `/messages/:id/read` | Marca como leído. | Todos | N-19 |
+| Método | Ruta                  | Qué hace                                                                                                          | Quién      | Ref.                         |
+| ------ | --------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------- |
+| GET    | `/messages`           | Mis mensajes, mandados y recibidos.                                                                               | Todos      | N-10                         |
+| POST   | `/messages`           | Manda un mensaje con alcance: todas, recorrido, destino, familia o a la empresa (desde la familia). Valida RN-55. | AE, CO, RE | N-10, N-11, N-17, F-18, V-19 |
+| GET    | `/messages/:id`       | Un mensaje con sus respuestas y, para el autor, quiénes lo leyeron.                                               | Todos      | N-13, N-19                   |
+| POST   | `/messages/:id/reply` | Responde. La respuesta la ve solo el autor.                                                                       | RE, AE     | N-13, RN-54                  |
+| POST   | `/messages/:id/read`  | Marca como leído.                                                                                                 | Todos      | N-19                         |
 
 No hay endpoint para borrar mensajes (N-20).
 
 **QuickMessageController** → MessageService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/quick-messages` | Frases generales y de la empresa. | AE, CO | N-12 |
-| POST | `/quick-messages` | Agrega una frase de la empresa. | AE | N-12 |
-| PATCH | `/quick-messages/:id` | La cambia o la ordena. | AE | N-12 |
-| DELETE | `/quick-messages/:id` | La desactiva. | AE | N-12 |
+| Método | Ruta                  | Qué hace                          | Quién  | Ref. |
+| ------ | --------------------- | --------------------------------- | ------ | ---- |
+| GET    | `/quick-messages`     | Frases generales y de la empresa. | AE, CO | N-12 |
+| POST   | `/quick-messages`     | Agrega una frase de la empresa.   | AE     | N-12 |
+| PATCH  | `/quick-messages/:id` | La cambia o la ordena.            | AE     | N-12 |
+| DELETE | `/quick-messages/:id` | La desactiva.                     | AE     | N-12 |
 
 ### 16. Mensualidades · `/fees`
 
@@ -375,16 +377,16 @@ Todo el módulo responde 404 si la empresa lo tiene apagado (C-01), salvo la con
 
 **FeeController** → FeeService, FeeReminderService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/fees/settings` | Configuración del módulo. | AE | C-01 |
-| PUT | `/fees/settings` | Prende o apaga, día por defecto, recordatorios, texto y permiso del conductor. | AE | C-01, C-06, C-07, C-12 |
-| GET | `/fees/families` | Listado con estado calculado (al día, por vencer, vencida) y "debe desde", filtros y resumen del mes. | AE, CO* | C-03, C-05, C-11 |
-| GET | `/fees/families/export` | El listado filtrado, en Excel. | AE | C-05 |
-| GET | `/fees/families/:familyId` | Estado, vencimiento e historial de una familia. El responsable ve solo la suya. | AE, CO*, RE | C-09, C-10 |
-| PATCH | `/fees/families/:familyId` | Día de vencimiento propio de la familia. | AE | C-02 |
-| POST | `/fees/families/:familyId/payments` | Registra un mes pagado. Corta los recordatorios y avisa a la familia. | AE, CO* | C-04, C-08 |
-| DELETE | `/fees/payments/:paymentId` | Deshace un pago. | AE, CO* | C-04 |
+| Método | Ruta                                | Qué hace                                                                                              | Quién       | Ref.                   |
+| ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------- | ---------------------- |
+| GET    | `/fees/settings`                    | Configuración del módulo.                                                                             | AE          | C-01                   |
+| PUT    | `/fees/settings`                    | Prende o apaga, día por defecto, recordatorios, texto y permiso del conductor.                        | AE          | C-01, C-06, C-07, C-12 |
+| GET    | `/fees/families`                    | Listado con estado calculado (al día, por vencer, vencida) y "debe desde", filtros y resumen del mes. | AE, CO*     | C-03, C-05, C-11       |
+| GET    | `/fees/families/export`             | El listado filtrado, en Excel.                                                                        | AE          | C-05                   |
+| GET    | `/fees/families/:familyId`          | Estado, vencimiento e historial de una familia. El responsable ve solo la suya.                       | AE, CO*, RE | C-09, C-10             |
+| PATCH  | `/fees/families/:familyId`          | Día de vencimiento propio de la familia.                                                              | AE          | C-02                   |
+| POST   | `/fees/families/:familyId/payments` | Registra un mes pagado. Corta los recordatorios y avisa a la familia.                                 | AE, CO*     | C-04, C-08             |
+| DELETE | `/fees/payments/:paymentId`         | Deshace un pago.                                                                                      | AE, CO*     | C-04                   |
 
 \* Según el permiso que la empresa le dio al conductor (C-12).
 
@@ -394,18 +396,18 @@ Lo que ve la empresa de su membresía con el sistema.
 
 **MembershipController** → MembershipService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/membership/plan` | "Tu plan": pasajeros activos, franja, monto, días de prueba, vencimiento y estado. | AE | P-17, P-14 |
-| GET | `/membership/months` | Historial: cada mes pagado o no, con pasajeros, franja y monto. | AE | P-07 |
+| Método | Ruta                 | Qué hace                                                                           | Quién | Ref.       |
+| ------ | -------------------- | ---------------------------------------------------------------------------------- | ----- | ---------- |
+| GET    | `/membership/plan`   | "Tu plan": pasajeros activos, franja, monto, días de prueba, vencimiento y estado. | AE    | P-17, P-14 |
+| GET    | `/membership/months` | Historial: cada mes pagado o no, con pasajeros, franja y monto.                    | AE    | P-07       |
 
 ### 18. Registro de cambios · `/change-log`
 
 **ChangeLogController** → ChangeLogService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/change-log` | Bajas y cambios de la empresa, con filtro por entidad, pasajero y fechas. Lo que hace el sistema solo figura con el autor «Sistema». | AE | E-09 |
+| Método | Ruta          | Qué hace                                                                                                                             | Quién | Ref. |
+| ------ | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----- | ---- |
+| GET    | `/change-log` | Bajas y cambios de la empresa, con filtro por entidad, pasajero y fechas. Lo que hace el sistema solo figura con el autor «Sistema». | AE    | E-09 |
 
 ### 19. Administración del sistema · `/admin`
 
@@ -413,61 +415,61 @@ Solo para el administrador del sistema. Para ver o cambiar los datos de una empr
 
 **AdminCompanyController** → CompanyService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/admin/companies` | Todas las empresas, con estado, membresía, pasajeros y conductores. | AS | P-03 |
-| GET | `/admin/companies/:id` | Una empresa. | AS | P-03 |
-| PATCH | `/admin/companies/:id/status` | Cambia el estado (activa, suspendida, de baja). | AS | P-02 |
-| POST | `/admin/companies/:id/enter` | Devuelve un token con esa empresa activa, marcado como del administrador. | AS | P-12, P-10, P-11 |
-| GET | `/admin/trips-in-progress` | Todos los viajes en curso de todas las empresas. | AS | P-13 |
+| Método | Ruta                          | Qué hace                                                                  | Quién | Ref.             |
+| ------ | ----------------------------- | ------------------------------------------------------------------------- | ----- | ---------------- |
+| GET    | `/admin/companies`            | Todas las empresas, con estado, membresía, pasajeros y conductores.       | AS    | P-03             |
+| GET    | `/admin/companies/:id`        | Una empresa.                                                              | AS    | P-03             |
+| PATCH  | `/admin/companies/:id/status` | Cambia el estado (activa, suspendida, de baja).                           | AS    | P-02             |
+| POST   | `/admin/companies/:id/enter`  | Devuelve un token con esa empresa activa, marcado como del administrador. | AS    | P-12, P-10, P-11 |
+| GET    | `/admin/trips-in-progress`    | Todos los viajes en curso de todas las empresas.                          | AS    | P-13             |
 
 **AdminMembershipController** → MembershipService, PriceTierService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/admin/price-tiers` | Franjas vigentes e históricas. | AS | P-05 |
-| POST | `/admin/price-tiers` | Crea una franja. 409 si se superpone. | AS | P-05, RN-11 |
-| POST | `/admin/price-tiers/:id/close` | Cierra la vigencia de una franja. | AS | RN-11 |
-| GET | `/admin/memberships?month=&status=` | Meses de membresía de todas las empresas. | AS | P-07 |
-| POST | `/admin/memberships/:id/payments` | Registra el pago de un mes (manual). Reactiva la empresa si estaba suspendida. | AS | P-18, P-16 |
+| Método | Ruta                                | Qué hace                                                                       | Quién | Ref.        |
+| ------ | ----------------------------------- | ------------------------------------------------------------------------------ | ----- | ----------- |
+| GET    | `/admin/price-tiers`                | Franjas vigentes e históricas.                                                 | AS    | P-05        |
+| POST   | `/admin/price-tiers`                | Crea una franja. 409 si se superpone.                                          | AS    | P-05, RN-11 |
+| POST   | `/admin/price-tiers/:id/close`      | Cierra la vigencia de una franja.                                              | AS    | RN-11       |
+| GET    | `/admin/memberships?month=&status=` | Meses de membresía de todas las empresas.                                      | AS    | P-07        |
+| POST   | `/admin/memberships/:id/payments`   | Registra el pago de un mes (manual). Reactiva la empresa si estaba suspendida. | AS    | P-18, P-16  |
 
 **AdminSystemController** → ParameterService, TermsService, PushService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/admin/parameters` | Parámetros con valor actual y por defecto. | AS | P-09 |
-| PUT | `/admin/parameters/:key` | Cambia un parámetro. | AS | P-09 |
-| GET | `/admin/terms` | Versiones publicadas. | AS | P-19 |
-| POST | `/admin/terms` | Publica una versión nueva. | AS | P-19 |
-| GET | `/admin/terms/:id/acceptances` | Quién aceptó esa versión y cuándo. | AS | P-19 |
-| GET | `/admin/push-deliveries?status=FAILED` | Envíos de push fallidos. | AS | N-14 |
+| Método | Ruta                                   | Qué hace                                   | Quién | Ref. |
+| ------ | -------------------------------------- | ------------------------------------------ | ----- | ---- |
+| GET    | `/admin/parameters`                    | Parámetros con valor actual y por defecto. | AS    | P-09 |
+| PUT    | `/admin/parameters/:key`               | Cambia un parámetro.                       | AS    | P-09 |
+| GET    | `/admin/terms`                         | Versiones publicadas.                      | AS    | P-19 |
+| POST   | `/admin/terms`                         | Publica una versión nueva.                 | AS    | P-19 |
+| GET    | `/admin/terms/:id/acceptances`         | Quién aceptó esa versión y cuándo.         | AS    | P-19 |
+| GET    | `/admin/push-deliveries?status=FAILED` | Envíos de push fallidos.                   | AS    | N-14 |
 
 ### 20. Lugares · `/places`
 
 **PlaceController** → PlaceService.
 
-| Método | Ruta | Qué hace | Quién | Ref. |
-|---|---|---|---|---|
-| GET | `/places?search=&lat=&lng=` | Lugares por nombre o dirección para elegir en el mapa. | AE, RE | R-14, F-16, D-17 |
+| Método | Ruta                        | Qué hace                                               | Quién  | Ref.             |
+| ------ | --------------------------- | ------------------------------------------------------ | ------ | ---------------- |
+| GET    | `/places?search=&lat=&lng=` | Lugares por nombre o dirección para elegir en el mapa. | AE, RE | R-14, F-16, D-17 |
 
 Busca en un proveedor de mapas, en el país de la empresa y, con `lat` y `lng`, cerca de ese punto. Sirve para elegir un destino o un domicilio (18/12). Devuelve hasta 6 lugares `{ name, addressLine, lat, lng }`, sin repetir lugares a menos de 100 m; buscar no guarda nada. El proveedor se elige por configuración (`PLACES_PROVIDER`): Google Places si hay clave, si no OpenStreetMap (Nominatim y Photon, gratis). Si el proveedor falla, la lista sale vacía.
 
 ### Salud
 
-| Método | Ruta | Qué hace | Quién |
-|---|---|---|---|
-| GET | `/health` | Responde si la API y la base están bien. Para el monitoreo (RNF-16). | Público |
+| Método | Ruta      | Qué hace                                                             | Quién   |
+| ------ | --------- | -------------------------------------------------------------------- | ------- |
+| GET    | `/health` | Responde si la API y la base están bien. Para el monitoreo (RNF-16). | Público |
 
 ## Tiempo real (Socket.IO)
 
 Una sola conexión por usuario, autenticada con el token de acceso. El servidor la suma solo a las salas que le corresponden; el cliente no elige salas.
 
-| Sala | Quién entra | Eventos que recibe |
-|---|---|---|
-| `user:{id}` | Cada usuario | `notification:new`, `notification:withdrawn`, `message:new` |
-| `company:{id}` | AE | `trip:started`, `trip:finished`, `trip:location` (flota en vivo, E-10) |
-| `trip:{id}:driver` | El conductor del viaje | `passenger:absence` (cambios de último momento, V-11), `passenger:day-address` |
-| `tracking:{tripId}:{passengerId}` | La familia, solo dentro de su ventana | `tracking:location`, `tracking:status` (ya filtrados, RN-26, RN-50) |
+| Sala                              | Quién entra                           | Eventos que recibe                                                             |
+| --------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------ |
+| `user:{id}`                       | Cada usuario                          | `notification:new`, `notification:withdrawn`, `message:new`                    |
+| `company:{id}`                    | AE                                    | `trip:started`, `trip:finished`, `trip:location` (flota en vivo, E-10)         |
+| `trip:{id}:driver`                | El conductor del viaje                | `passenger:absence` (cambios de último momento, V-11), `passenger:day-address` |
+| `tracking:{tripId}:{passengerId}` | La familia, solo dentro de su ventana | `tracking:location`, `tracking:status` (ya filtrados, RN-26, RN-50)            |
 
 **Ida y vuelta de las posiciones.** El celular del conductor no usa el socket para mandar: marcas y ubicaciones van al servidor por HTTP en lotes, para que no se pierdan sin señal. El servidor las reenvía al instante por socket a quien corresponde: la familia, dentro de su ventana, y la empresa. El celular de la familia no pide la posición: le llega sola. Solo al abrir la pantalla del viaje la pide una vez, para mostrar dónde está el micro en ese momento.
 
@@ -475,31 +477,31 @@ Una sola conexión por usuario, autenticada con el token de acceso. El servidor 
 
 No son endpoints: las corre el servidor solo.
 
-| Tarea | Cuándo | Qué hace | Ref. |
-|---|---|---|---|
-| Viaje demorado (`delayedTripsJob`) | Cada minuto | Avisa los viajes que no empezaron X minutos después de su hora. | N-07, RN-52 |
-| Cierre de viajes viejos (`closeStaleTripsJob`) | Cada hora | Cierra los viajes que quedaron en curso de días anteriores. | RN-45 |
-| Fin de la prueba (`endTrialsJob`) | Cada hora | Pasa a activa la empresa cuya prueba terminó y le crea su primer período de membresía, que vence el primer día (D-42). Sin pasajeros, paga la franja más baja. Queda en el registro de cambios con el autor «Sistema». Desde ahí sigue el pago o la suspensión de cualquier empresa. | P-14, D-42 |
-| Cierre mensual (`monthlyCloseJob`) | Fin de mes de cada zona horaria | Cierra el mes de membresía de cada empresa con su franja más alta. | P-06, RN-10 |
-| Vencimiento y suspensión (`membershipDueJob`) | Cada hora | Recordatorios de membresía, aviso fijo y suspensión automática. | P-15, P-16, RN-13 |
-| Recordatorios de cuotas (`feeRemindersJob`) | Cada 15 minutos | Manda los recordatorios a la hora configurada de cada empresa. | C-06 |
-| Retención (`dataRetentionJob`) | Cada noche | Borra el histórico de más de 90 días y limpia tablas técnicas. | H-05, RN-70 |
-| Limpieza de push (`pushTokenCleanupJob`) | Cada noche | Borra los tokens marcados como inválidos. | N-14 |
+| Tarea                                          | Cuándo                          | Qué hace                                                                                                                                                                                                                                                                             | Ref.              |
+| ---------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| Viaje demorado (`delayedTripsJob`)             | Cada minuto                     | Avisa los viajes que no empezaron X minutos después de su hora.                                                                                                                                                                                                                      | N-07, RN-52       |
+| Cierre de viajes viejos (`closeStaleTripsJob`) | Cada hora                       | Cierra los viajes que quedaron en curso de días anteriores.                                                                                                                                                                                                                          | RN-45             |
+| Fin de la prueba (`endTrialsJob`)              | Cada hora                       | Pasa a activa la empresa cuya prueba terminó y le crea su primer período de membresía, que vence el primer día (D-42). Sin pasajeros, paga la franja más baja. Queda en el registro de cambios con el autor «Sistema». Desde ahí sigue el pago o la suspensión de cualquier empresa. | P-14, D-42        |
+| Cierre mensual (`monthlyCloseJob`)             | Fin de mes de cada zona horaria | Cierra el mes de membresía de cada empresa con su franja más alta.                                                                                                                                                                                                                   | P-06, RN-10       |
+| Vencimiento y suspensión (`membershipDueJob`)  | Cada hora                       | Recordatorios de membresía, aviso fijo y suspensión automática.                                                                                                                                                                                                                      | P-15, P-16, RN-13 |
+| Recordatorios de cuotas (`feeRemindersJob`)    | Cada 15 minutos                 | Manda los recordatorios a la hora configurada de cada empresa.                                                                                                                                                                                                                       | C-06              |
+| Retención (`dataRetentionJob`)                 | Cada noche                      | Borra el histórico de más de 90 días y limpia tablas técnicas.                                                                                                                                                                                                                       | H-05, RN-70       |
+| Limpieza de push (`pushTokenCleanupJob`)       | Cada noche                      | Borra los tokens marcados como inválidos.                                                                                                                                                                                                                                            | N-14              |
 
 ## Control: funcionalidades sin endpoint propio
 
 Estas funcionalidades no necesitan un endpoint propio. Se resuelven así:
 
-| Funcionalidad | Cómo se resuelve |
-|---|---|
-| A-03, A-11 | PermissionService, en todos los endpoints. |
-| A-13, A-15, A-16 | Pantallas de la app; usan `/terms/current` e `/invitations/by-token/:token`. |
-| E-17, E-18 | Pantallas; usan los mismos endpoints que la web. |
+| Funcionalidad                 | Cómo se resuelve                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------- |
+| A-03, A-11                    | PermissionService, en todos los endpoints.                                          |
+| A-13, A-15, A-16              | Pantallas de la app; usan `/terms/current` e `/invitations/by-token/:token`.        |
+| E-17, E-18                    | Pantallas; usan los mismos endpoints que la web.                                    |
 | N-01 a N-08, N-15, N-16, N-18 | NotificationService, disparado por los servicios de viajes, pasajeros y domicilios. |
-| N-09, N-14 | NotificationService y PushService. |
-| P-04 | TimeZoneService. |
-| P-10, P-11 | Entrar a la empresa (P-12) y usar sus endpoints. |
-| R-13, R-15 | DayPlanService, usado por `/routes/:id/day` y al iniciar un viaje. |
-| V-14, V-15, V-17 | Pantallas de la app; V-15 usa `/trips/:id`. |
-| H-05 | Tarea programada de retención. |
-| H-06 | PermissionService y TrackingService. |
+| N-09, N-14                    | NotificationService y PushService.                                                  |
+| P-04                          | TimeZoneService.                                                                    |
+| P-10, P-11                    | Entrar a la empresa (P-12) y usar sus endpoints.                                    |
+| R-13, R-15                    | DayPlanService, usado por `/routes/:id/day` y al iniciar un viaje.                  |
+| V-14, V-15, V-17              | Pantallas de la app; V-15 usa `/trips/:id`.                                         |
+| H-05                          | Tarea programada de retención.                                                      |
+| H-06                          | PermissionService y TrackingService.                                                |

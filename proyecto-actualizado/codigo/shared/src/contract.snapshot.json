@@ -175,6 +175,139 @@
       "false"
     ]
   },
+  "addressByDateListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AddressByDateList",
+    "$defs": {
+      "AddressByDateList": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AddressByDate"
+            },
+            "description": "Desde hoy, por fecha y sentido (primero la ida)"
+          }
+        },
+        "required": [
+          "changes"
+        ]
+      },
+      "AddressByDate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "shortName": {
+                "type": "string"
+              },
+              "addressLine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "shortName",
+              "addressLine"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "date",
+          "direction",
+          "address",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "addressByDateSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AddressByDate",
+    "$defs": {
+      "AddressByDate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "shortName": {
+                "type": "string"
+              },
+              "addressLine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "shortName",
+              "addressLine"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "date",
+          "direction",
+          "address",
+          "createdAt"
+        ]
+      }
+    }
+  },
   "addressChangeListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AddressChangeList",
@@ -1413,6 +1546,127 @@
           "source",
           "createdAt",
           "notice"
+        ]
+      }
+    }
+  },
+  "createAddressByDateRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAddressByDateRequest",
+    "$defs": {
+      "CreateAddressByDateRequest": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "endDate": {
+            "description": "Sin fecha hasta: solo ese día",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "addressId": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          }
+        },
+        "required": [
+          "startDate",
+          "direction",
+          "addressId"
+        ]
+      }
+    }
+  },
+  "createAddressByDateResponseSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAddressByDateResponse",
+    "$defs": {
+      "CreateAddressByDateResponse": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AddressByDate"
+            },
+            "description": "Desde hoy, por fecha y sentido (primero la ida)"
+          },
+          "notice": {
+            "description": "Si el viaje de hoy ya había empezado: hoy queda como estaba y el cambio vale para los otros días",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "changes",
+          "notice"
+        ]
+      },
+      "AddressByDate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "shortName": {
+                "type": "string"
+              },
+              "addressLine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "shortName",
+              "addressLine"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "date",
+          "direction",
+          "address",
+          "createdAt"
         ]
       }
     }
