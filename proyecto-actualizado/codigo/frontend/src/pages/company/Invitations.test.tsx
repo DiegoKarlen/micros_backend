@@ -116,6 +116,17 @@ describe('invitations', () => {
     expect(api.to('GET /invitations')).toHaveLength(2);
   });
 
+  it('[UX-04] the new link takes the focus, so the keyboard stays in the dialog', async () => {
+    const { user } = open({ 'POST /invitations/31/resend': { body: invitationLink(maria) } });
+    await user.click(await screen.findByRole('button', { name: 'Reenviar el link a María Silva' }));
+    const dialog = screen.getByRole('dialog', { name: 'Reenviar el link de María Silva' });
+    await user.click(within(dialog).getByRole('button', { name: 'Crear el link' }));
+
+    expect(await within(dialog).findByRole('link', { name: 'Mandar por WhatsApp a María Silva' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('[E-08] canceling asks first, and then the list is asked again', async () => {
     const { api, user } = open({ 'DELETE /invitations/30': { status: 204 } });
     await user.click(await screen.findByRole('button', { name: 'Cancelar la invitación de Laura Gómez' }));

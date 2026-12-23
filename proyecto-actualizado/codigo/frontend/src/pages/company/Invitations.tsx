@@ -63,10 +63,10 @@ export function Invitations() {
           {
             title: t('invitations.who'),
             cell: (invitation) => (
-              <>
+              <div>
                 <strong>{invitation.name}</strong>
                 <small className="cell-detail">{invitation.mobilePhone}</small>
-              </>
+              </div>
             ),
           },
           { title: t('invitations.as'), cell: (invitation) => <Role invitation={invitation} /> },
@@ -146,9 +146,9 @@ function When({ invitation }: { invitation: Invitation }) {
   const { status, createdAt, expiresAt, usedAt, canceledAt } = invitation;
   const end = { PENDING: expiresAt, ACCEPTED: usedAt, EXPIRED: expiresAt, CANCELED: canceledAt }[status];
   return (
-    <>
+    <div>
       {t('invitations.sent', { date: shortDate(createdAt) })}
       <small className="cell-detail">{t(`invitations.since.${status}`, { date: end ? shortDate(end) : '' })}</small>
-    </>
+    </div>
   );
 }
