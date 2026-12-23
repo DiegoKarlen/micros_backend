@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import {
   cancelTripRequestSchema,
+  exportTripsQuerySchema,
   fleetSchema,
   idSchema,
   listTripsQuerySchema,
@@ -18,6 +19,7 @@ import {
   type Trip,
 } from '@micros/shared';
 import { getAccess } from '../middleware/authorize';
+import type { ExportService } from '../services/export.service';
 import type { LocationService } from '../services/location.service';
 import type { MarkService } from '../services/mark.service';
 import type { TripService } from '../services/trip.service';
@@ -25,8 +27,13 @@ import type { TripService } from '../services/trip.service';
 const param = (req: Request, name: 'id' | 'tripStopId' = 'id') => BigInt(idSchema.parse(req.params[name]));
 
 /** TripController (doc 8, módulo 12). */
-export function createTripController(deps: { trips: TripService; marks: MarkService; locations: LocationService }) {
-  const { trips, marks, locations } = deps;
+export function createTripController(deps: {
+  trips: TripService;
+  marks: MarkService;
+  locations: LocationService;
+  exports: ExportService;
+}) {
+  const { trips, marks, locations, exports } = deps;
   const send = async (res: Response, trip: Promise<Trip>) => {
     res.json(tripSchema.parse(await trip));
   };
@@ -52,6 +59,13 @@ export function createTripController(deps: { trips: TripService; marks: MarkServ
     async list(req: Request, res: Response) {
       const query = listTripsQuerySchema.parse(req.query);
       res.json(tripListSchema.parse(await trips.list(getAccess(res), query)));
+    },
+
+    /** H-07: el Excel se baja como archivo, con su nombre. */
+    async export(req: Request, res: Response) {
+      const query = exportTripsQuerySchema.parse(req.query);
+      const file = await exports.trips(getAccess(res), query);
+      res.type(file.contentType).attachment(file.filename).send(file.content);
     },
 
     async mark(req: Request, res: Response) {

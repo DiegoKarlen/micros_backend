@@ -27,6 +27,7 @@ const ENDPOINTS: {
   },
   { method: 'get', path: '/trips/:trip', action: 'trip.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'get', path: '/trips', action: 'trip.list', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/trips/export', action: 'trip.export', doc8: ['ADMIN'] },
   { method: 'get', path: '/trips/in-progress', action: 'trip.fleet', doc8: ['ADMIN'] },
   {
     method: 'post',

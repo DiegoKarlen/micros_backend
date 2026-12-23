@@ -140,6 +140,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **`MarkService`** (marcas, «Llegué a», «Salí de») y terminar o cancelar trabajan con el viaje bloqueado (`trips.lock`, `SELECT … FOR UPDATE`) y en curso (`lockInProgress` en `trip-access.ts`); si no, 409 `TRIP_CLOSED`. Qué marca vale según sentido y lugar (RN-47) está en `refusalOf`.
 - **La cola sin señal (V-13):** las marcas se aplican por `capturedAt`; una más vieja que la última del pasajero queda en el historial sin cambiar su estado. Un `clientId` repetido no se guarda dos veces. Las que no valen vuelven en `rejected` y no frenan el resto del lote. Repetir «Llegué a», «Salí de», terminar o cancelar no cambia nada.
 - **`LocationService`** guarda los puntos del GPS (`locations.save`, con `skipDuplicates` sobre el índice único `trip_id, captured_at`: la cola se puede reenviar entera) y arma el camino con sus kilómetros (`distanceMeters` de `lib/places.ts`, punto a punto). Uno terminado acepta los puntos tomados hasta `finishedAt`; uno cancelado, 409 (RN-44).
+- **Excel (H-07):** `ExportService.trips` pide el historial a `TripService.list` de a `EXPORT_PAGE_SIZE` hasta tenerlo todo y lo arma con `lib/spreadsheet.ts` (exceljs), que sirve para cualquier planilla de una hoja (C-05). El controller manda el archivo con `res.attachment`.
 - Los avisos (N-01 y los demás) todavía no salen: llegan con el módulo de avisos.
 
 ## Seguimiento de la familia (F-04 a F-10)
