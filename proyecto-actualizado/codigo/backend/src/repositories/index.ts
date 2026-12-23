@@ -13,6 +13,7 @@ import { createParameterRepository, type ParameterRepository } from './parameter
 import { createPassengerRepository, type PassengerRepository } from './passenger.repository';
 import { createPasswordResetRepository, type PasswordResetRepository } from './password-reset.repository';
 import { createDestinationRepository, type DestinationRepository } from './destination.repository';
+import { createFeeRepository, type FeeRepository } from './fee.repository';
 import { createMembershipRepository, type MembershipRepository } from './membership.repository';
 import { createRouteRepository, type RouteRepository } from './route.repository';
 import { createTripRepository, type TripRepository } from './trip.repository';
@@ -52,6 +53,7 @@ export interface Repositories {
   membership: MembershipRepository;
   vehicles: VehicleRepository;
   destinations: DestinationRepository;
+  fees: FeeRepository;
   routes: RouteRepository;
   /** Viajes y su foto del día (doc 8, módulo 12). */
   trips: TripRepository;
@@ -85,6 +87,7 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     membership: createMembershipRepository(prisma),
     vehicles: createVehicleRepository(prisma),
     destinations: createDestinationRepository(prisma),
+    fees: createFeeRepository(prisma),
     routes: createRouteRepository(prisma),
     trips: createTripRepository(prisma),
     locations: createLocationRepository(prisma),

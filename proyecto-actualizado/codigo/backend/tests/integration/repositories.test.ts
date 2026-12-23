@@ -1537,6 +1537,29 @@ describe('address repository (E-05, E-14, RN-23)', () => {
     expect(exceptions.addresses).toEqual(new Map([[tomas.id, granny.id]]));
   });
 
+  it('[C-01] saves the fee settings of the active company and turns the module on and off', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { fees } = repositories;
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, settings: null });
+    const settings = {
+      dueDay: 5,
+      reminderDaysBefore: 2,
+      remindOnDueDay: false,
+      repeatEveryDays: 7,
+      reminderTime: '18:30',
+      reminderText: 'Vence la cuota.',
+      driverPermission: 'VIEW_AND_RECORD' as const,
+    };
+    await fees.saveSettings(sur.scope, true, settings);
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: true, settings });
+    await fees.saveSettings(sur.scope, false, { ...settings, dueDay: 28, reminderTime: '00:00' });
+    expect(await fees.settings(sur.scope)).toEqual({
+      enabled: false,
+      settings: { ...settings, dueDay: 28, reminderTime: '00:00' },
+    });
+    expect(await fees.settings(other.scope)).toEqual({ enabled: false, settings: null });
+  });
+
   it('[H-03] the attendance of a passenger: her trips in the period and the absences that touch it', async () => {
     const [sur, other] = [await company(), await company()];
     const driver = await person();

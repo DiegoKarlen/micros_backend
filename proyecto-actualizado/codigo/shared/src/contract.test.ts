@@ -38,6 +38,8 @@ describe('API contract', () => {
         'AddressChange',
         'AddressChangeList',
         'AddressList',
+        'FeeSettings',
+        'UpdateFeeSettingsRequest',
         'AssignPassengersRequest',
         'AuthTokens',
         'CancelTripRequest',
