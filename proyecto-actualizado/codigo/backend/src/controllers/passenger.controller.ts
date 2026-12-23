@@ -3,6 +3,8 @@ import {
   absenceListSchema,
   absenceSchema,
   addressByDateListSchema,
+  attendanceQuerySchema,
+  attendanceSchema,
   createAbsenceRequestSchema,
   createAbsenceResponseSchema,
   createAddressByDateRequestSchema,
@@ -104,6 +106,11 @@ export function createPassengerController(
     async cancelAddressByDate(req: Request, res: Response) {
       await weeklyPlans.cancelByDate(getAccess(res), passengerId(req), changeId(req));
       res.status(204).end();
+    },
+
+    async attendance(req: Request, res: Response) {
+      const query = attendanceQuerySchema.parse(req.query);
+      res.json(attendanceSchema.parse(await absences.attendance(getAccess(res), passengerId(req), query)));
     },
 
     async listAbsences(req: Request, res: Response) {

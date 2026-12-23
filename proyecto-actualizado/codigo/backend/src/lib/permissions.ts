@@ -73,6 +73,8 @@ export const PERMISSIONS = {
   'absence.create': company('ADMIN', 'GUARDIAN'),
   'absence.update': company('ADMIN', 'GUARDIAN'),
   'absence.cancel': company('ADMIN', 'GUARDIAN'),
+  // Asistencia (H-03): solo la empresa.
+  'passenger.attendance': company('ADMIN'),
   // 10. Familias y domicilios (E-05, E-13, E-14, F-16, RN-23)
   'family.read': company('ADMIN', 'GUARDIAN'),
   'family.confirmDetails': company('ADMIN', 'GUARDIAN'),

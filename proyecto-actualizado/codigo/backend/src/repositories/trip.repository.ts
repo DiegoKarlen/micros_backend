@@ -84,7 +84,20 @@ export interface TripSummaryRecord {
   statuses: TripPassengerStatus[];
 }
 
+/** Un viaje en el que fue el pasajero, con cómo le fue (H-03). */
+export interface AttendanceTripRecord {
+  id: bigint;
+  route: { id: bigint; name: string };
+  date: string;
+  direction: RouteDirection;
+  status: TripStatus;
+  startedAt: Date;
+  passengerStatus: TripPassengerStatus;
+}
+
 export interface TripRepository {
+  /** Los viajes del pasajero en esas fechas (las dos incluidas), del más viejo al más nuevo (H-03). */
+  attendanceOf(scope: CompanyScope, passengerId: bigint, from: string, to: string): Promise<AttendanceTripRecord[]>;
   /** El historial, del más nuevo al más viejo: por fecha y, en el mismo día, por hora de inicio. */
   list(scope: CompanyScope, filters: TripFilters): Promise<{ rows: TripSummaryRecord[]; total: number }>;
   findById(scope: CompanyScope, id: bigint, tx?: Tx): Promise<TripRecord | null>;
@@ -225,6 +238,31 @@ const isUniqueViolation = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 
 export function createTripRepository(prisma: PrismaClient): TripRepository {
+  async function attendanceOf(scope: CompanyScope, passengerId: bigint, from: string, to: string) {
+    const rows = await prisma.tripPassenger.findMany({
+      where: { passengerId, trip: companyWhere(scope, { date: { gte: toDbDate(from), lte: toDbDate(to) } }) },
+      orderBy: [{ trip: { date: 'asc' } }, { trip: { startedAt: 'asc' } }, { trip: { id: 'asc' } }],
+      select: {
+        status: true,
+        trip: {
+          select: {
+            id: true,
+            date: true,
+            direction: true,
+            status: true,
+            startedAt: true,
+            route: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+    return rows.map(({ status, trip: { date, ...trip } }) => ({
+      ...trip,
+      date: fromDbDate(date),
+      passengerStatus: status,
+    }));
+  }
+
   async function list(scope: CompanyScope, filters: TripFilters) {
     const where = companyWhere(scope, {
       ...((filters.from || filters.to) && {
@@ -287,6 +325,7 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
   }
 
   return {
+    attendanceOf,
     list,
 
     findById: (scope, id, tx) => findOne(scope, { id }, tx),

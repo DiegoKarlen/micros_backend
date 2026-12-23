@@ -799,6 +799,202 @@
       }
     }
   },
+  "attendanceQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AttendanceQuery",
+    "$defs": {
+      "AttendanceQuery": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    }
+  },
+  "attendanceSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Attendance",
+    "$defs": {
+      "Attendance": {
+        "type": "object",
+        "properties": {
+          "trips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "date": {
+                  "type": "string",
+                  "description": "AAAA-MM-DD, en la zona de la empresa"
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "OUTBOUND",
+                    "RETURN"
+                  ]
+                },
+                "tripStatus": {
+                  "type": "string",
+                  "enum": [
+                    "IN_PROGRESS",
+                    "FINISHED",
+                    "CANCELED",
+                    "AUTO_CLOSED"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "BOARDED",
+                    "NO_SHOW",
+                    "DROPPED_OFF",
+                    "NOT_RIDING"
+                  ],
+                  "description": "Cómo le fue: subió (BOARDED o DROPPED_OFF), no estaba, no viajaba o sin marcar"
+                }
+              },
+              "required": [
+                "id",
+                "route",
+                "date",
+                "direction",
+                "tripStatus",
+                "status"
+              ]
+            },
+            "description": "Del más viejo al más nuevo"
+          },
+          "absences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Absence"
+            },
+            "description": "Las que tocan algún día del período, por fecha desde"
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "boarded": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Subió (Subió o Bajó)"
+              },
+              "noShow": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "No estaba"
+              },
+              "notRiding": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "No viajaba (ausencia)"
+              },
+              "unmarked": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Quedó sin marcar"
+              }
+            },
+            "required": [
+              "boarded",
+              "noShow",
+              "notRiding",
+              "unmarked"
+            ]
+          }
+        },
+        "required": [
+          "trips",
+          "absences",
+          "totals"
+        ]
+      },
+      "Absence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "FAMILY",
+              "COMPANY"
+            ],
+            "description": "La avisó la familia o la cargó la empresa (R-11)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "startDate",
+          "endDate",
+          "direction",
+          "source",
+          "createdAt"
+        ]
+      }
+    }
+  },
   "authTokensSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AuthTokens",

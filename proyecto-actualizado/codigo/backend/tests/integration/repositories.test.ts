@@ -1537,6 +1537,90 @@ describe('address repository (E-05, E-14, RN-23)', () => {
     expect(exceptions.addresses).toEqual(new Map([[tomas.id, granny.id]]));
   });
 
+  it('[H-03] the attendance of a passenger: her trips in the period and the absences that touch it', async () => {
+    const [sur, other] = [await company(), await company()];
+    const driver = await person();
+    const n = ++sequence;
+    const vehicle = await client.vehicle.create({ data: { companyId: sur.id, licensePlate: `ASI${n}`, seats: 20 } });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: `Escuela ${n}`,
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const [tomas, ana] = [await sur.passenger(), await sur.passenger()];
+    let trips = 0;
+    const trip = async (date: string, startedAt: string, riders: [bigint, 'BOARDED' | 'NO_SHOW' | 'NOT_RIDING'][]) => {
+      const row = await client.trip.create({
+        data: {
+          companyId: sur.id,
+          routeId: route.id,
+          date: new Date(date),
+          direction: 'RETURN',
+          status: 'FINISHED',
+          driverId: driver.id,
+          vehicleId: vehicle.id,
+          clientId: `20000000-0000-0000-${String(n).padStart(4, '0')}-${String(++trips).padStart(12, '0')}`,
+          startedAt: new Date(startedAt),
+        },
+      });
+      const stop = await client.tripStop.create({
+        data: { tripId: row.id, sortOrder: 1, type: 'ADDRESS', name: 'Casa', lat: '-34.9', lng: '-56.1' },
+      });
+      for (const [passengerId, status] of riders) {
+        await client.tripPassenger.create({
+          data: { tripId: row.id, passengerId, homeStopId: stop.id, destinationStopId: stop.id, status },
+        });
+      }
+      return row.id;
+    };
+    const late = await trip('2026-12-12', '2026-12-12T20:00:00Z', [[tomas.id, 'NO_SHOW']]);
+    const early = await trip('2026-12-12', '2026-12-12T11:00:00Z', [[tomas.id, 'BOARDED']]);
+    const first = await trip('2026-12-10', '2026-12-10T11:00:00Z', [
+      [tomas.id, 'NOT_RIDING'],
+      [ana.id, 'BOARDED'],
+    ]);
+    await trip('2026-12-09', '2026-12-09T11:00:00Z', [[tomas.id, 'BOARDED']]);
+    await trip('2026-12-13', '2026-12-13T11:00:00Z', [[tomas.id, 'BOARDED']]);
+    await trip('2026-12-11', '2026-12-11T11:00:00Z', [[ana.id, 'NO_SHOW']]);
+
+    const rows = await repositories.trips.attendanceOf(sur.scope, tomas.id, '2026-12-10', '2026-12-12');
+    expect(rows).toEqual([
+      {
+        id: first,
+        route: { id: route.id, name: `Escuela ${n}` },
+        date: '2026-12-10',
+        direction: 'RETURN',
+        status: 'FINISHED',
+        startedAt: new Date('2026-12-10T11:00:00Z'),
+        passengerStatus: 'NOT_RIDING',
+      },
+      expect.objectContaining({ id: early, date: '2026-12-12', passengerStatus: 'BOARDED' }),
+      expect.objectContaining({ id: late, date: '2026-12-12', passengerStatus: 'NO_SHOW' }),
+    ]);
+    expect(await repositories.trips.attendanceOf(other.scope, tomas.id, '2026-12-01', '2026-12-31')).toEqual([]);
+
+    const { absences } = repositories;
+    const data = { passengerId: tomas.id, source: 'FAMILY' as const, createdBy: driver.id, createdAt: now };
+    const range = (startDate: string, endDate: string) =>
+      absences.create(sur.scope, { ...data, startDate, endDate, direction: 'BOTH' });
+    const before = await range('2026-12-01', '2026-12-09');
+    const touches = await range('2026-12-08', '2026-12-10');
+    const inside = await range('2026-12-11', '2026-12-11');
+    const lastDay = await range('2026-12-12', '2026-12-20');
+    await range('2026-12-13', '2026-12-14');
+    const canceled = await range('2026-12-11', '2026-12-11');
+    await absences.cancel(sur.scope, canceled.id, now);
+    const between = async (scope = sur.scope) =>
+      (await absences.listBetween(scope, tomas.id, '2026-12-10', '2026-12-12')).map((one) => one.id);
+    expect(await between()).toEqual([touches.id, inside.id, lastDay.id]);
+    expect(await between(other.scope)).toEqual([]);
+    expect(before.endDate).toBe('2026-12-09');
+  });
+
   it('[E-05] [R-09] knows if a weekly plan or a change by date uses it, and replaces the plan whole', async () => {
     const [sur, other] = [await company(), await company()];
     const user = await person();

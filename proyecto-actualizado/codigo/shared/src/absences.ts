@@ -57,3 +57,47 @@ export type UpdateAbsenceRequest = z.infer<typeof updateAbsenceRequestSchema>;
 export type Absence = z.infer<typeof absenceSchema>;
 export type CreateAbsenceResponse = z.infer<typeof createAbsenceResponseSchema>;
 export type AbsenceList = z.infer<typeof absenceListSchema>;
+
+const attendanceDay = (message: string) => z.iso.date(message);
+
+/** GET /passengers/:id/attendance: un período, las dos fechas incluidas (H-03). */
+export const attendanceQuerySchema = z
+  .object({
+    from: attendanceDay('Revisá la fecha desde: tiene que ser AAAA-MM-DD.'),
+    to: attendanceDay('Revisá la fecha hasta: tiene que ser AAAA-MM-DD.'),
+  })
+  .refine((query) => query.from <= query.to, {
+    path: ['to'],
+    message: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.',
+  })
+  .meta({ id: 'AttendanceQuery' });
+
+/** La asistencia de un pasajero en un período: sus viajes, cómo le fue en cada uno y sus ausencias (H-03). */
+export const attendanceSchema = z
+  .object({
+    trips: z
+      .array(
+        z.object({
+          id: z.string(),
+          route: z.object({ id: z.string(), name: z.string() }),
+          date: z.string().describe('AAAA-MM-DD, en la zona de la empresa'),
+          direction: z.enum(['OUTBOUND', 'RETURN']),
+          tripStatus: z.enum(['IN_PROGRESS', 'FINISHED', 'CANCELED', 'AUTO_CLOSED']),
+          status: z
+            .enum(['PENDING', 'BOARDED', 'NO_SHOW', 'DROPPED_OFF', 'NOT_RIDING'])
+            .describe('Cómo le fue: subió (BOARDED o DROPPED_OFF), no estaba, no viajaba o sin marcar'),
+        }),
+      )
+      .describe('Del más viejo al más nuevo'),
+    absences: z.array(absenceSchema).describe('Las que tocan algún día del período, por fecha desde'),
+    totals: z.object({
+      boarded: z.number().int().describe('Subió (Subió o Bajó)'),
+      noShow: z.number().int().describe('No estaba'),
+      notRiding: z.number().int().describe('No viajaba (ausencia)'),
+      unmarked: z.number().int().describe('Quedó sin marcar'),
+    }),
+  })
+  .meta({ id: 'Attendance' });
+
+export type AttendanceQuery = z.infer<typeof attendanceQuerySchema>;
+export type Attendance = z.infer<typeof attendanceSchema>;

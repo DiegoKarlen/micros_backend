@@ -3,6 +3,7 @@ import {
   absenceListSchema,
   absenceSchema,
   addressByDateListSchema,
+  attendanceSchema,
   createAbsenceRequestSchema,
   createAbsenceResponseSchema,
   createAddressByDateRequestSchema,
@@ -46,6 +47,7 @@ export function createPassengerRouter(services: Services): Router {
   router.post('/:id/addresses-by-date', can('addressByDate.create'), controller.createAddressByDate);
   router.delete('/:id/addresses-by-date/:changeId', can('addressByDate.cancel'), controller.cancelAddressByDate);
   router.get('/:id/absences', can('absence.list'), controller.listAbsences);
+  router.get('/:id/attendance', can('passenger.attendance'), controller.attendance);
   router.post('/:id/absences', can('absence.create'), controller.createAbsence);
   router.patch('/:id/absences/:absenceId', can('absence.update'), controller.updateAbsence);
   router.delete('/:id/absences/:absenceId', can('absence.cancel'), controller.cancelAbsence);
@@ -236,5 +238,14 @@ export const passengerDocs: RouteDoc[] = [
     summary: '«Sí viaja»: la cancela. Si ya había empezado, los días que pasaron quedan y termina ayer (F-11, RN-46).',
     auth: true,
     responses: { 204: { description: 'Cancelada' } },
+  },
+  {
+    method: 'get',
+    path: '/passengers/{id}/attendance',
+    tag: TAG,
+    summary:
+      'Asistencia en un período (from y to, incluidos): en qué viajes subió, no estaba o no viajaba, sus ausencias y los totales. Solo la empresa (H-03).',
+    auth: true,
+    responses: { 200: { description: 'La asistencia', schema: attendanceSchema } },
   },
 ];

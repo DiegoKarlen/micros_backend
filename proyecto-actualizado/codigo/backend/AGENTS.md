@@ -123,6 +123,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 - **Ausencias (F-11, R-11):** `AbsenceService`. Desde hoy en la zona de la empresa; `source` sale de quién la carga (la empresa, `COMPANY`; la familia, `FAMILY`). El conductor las ve solo de los chicos de sus recorridos. Cancelar una que ya empezó no la borra: termina ayer, para que la asistencia (H-03) siga mostrando esos días. El día del viaje las lee `routes.exceptionsOn` (RN-41). Con el viaje de hoy en curso (RN-46, D-50), `stillOpen` dice si todavía se llega a tiempo: hasta que el micro hace la parada anterior a la suya (donde sube); ahí cambia su estado en el viaje, con el viaje bloqueado.
 - **Domicilio para una fecha (F-19, RN-27):** `WeeklyPlanService.createByDate` guarda una fila de `address_by_date` por día y sentido, y reemplaza la que había. Hoy, solo en un sentido cuyo viaje no empezó (`trips.findForPassenger`). El día del viaje la lee `routes.exceptionsOn`, como las ausencias.
+- **Asistencia (H-03):** `AbsenceService.attendance` junta los viajes del período en los que iba el pasajero (`trips.attendanceOf`, uno por `trip_passenger`) y sus ausencias que tocan el período (`absences.listBetween`), y cuenta cada estado. Solo el administrador.
 
 ## Recorridos (R-01 a R-17)
 
