@@ -28,6 +28,8 @@ export const PERMISSIONS = {
   // 4. Empresas (E-01)
   'company.read': company('ADMIN', 'DRIVER'),
   'company.update': company('ADMIN'),
+  'fee.settings.read': company('ADMIN'),
+  'fee.settings.update': company('ADMIN'),
   // 5. Miembros (E-02)
   'member.list': company('ADMIN'),
   'member.read': company('ADMIN'),

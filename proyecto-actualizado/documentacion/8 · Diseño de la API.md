@@ -392,6 +392,8 @@ Todo el módulo responde 404 si la empresa lo tiene apagado (C-01), salvo la con
 
 \* Según el permiso que la empresa le dio al conductor (C-12).
 
+Configuración (23/12): `GET /fees/settings` devuelve `enabled`, `dueDay`, `reminderDaysBefore`, `remindOnDueDay`, `repeatEveryDays`, `reminderTime` (HH:MM, en la zona de la empresa), `reminderText` y `driverPermission` (NONE, VIEW o VIEW_AND_RECORD). Una empresa que nunca lo configuró recibe el módulo apagado y los valores de base: vence el día 10, avisa 3 días antes y el día del vencimiento, repite cada 3 días a las 09:00 y el conductor no ve nada. `PUT /fees/settings` recibe todos los campos: `dueDay` del 1 al 28 (así existe en todos los meses), `reminderDaysBefore` de 0 a 15 (0: ninguno antes), `repeatEveryDays` de 0 a 30 (0: no se repite) y `reminderText` de hasta 500 letras. Prende o apaga el módulo (`company.fees_enabled`) y guarda `fee_settings`; apagarlo no borra nada. Cada cambio deja una fila en `change_log` (`fee_settings`, con el antes y el después); guardar lo mismo no deja ninguna. Solo el administrador de la empresa.
+
 ### 17. Membresía · `/membership`
 
 Lo que ve la empresa de su membresía con el sistema.
