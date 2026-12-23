@@ -552,7 +552,7 @@
     },
     "name": "Nombre",
     "contact": "Contacto",
-    "since": "Desde",
+    "when": "Cuándo",
     "you": "Vos",
     "joinedOn": "Desde el {{date}}",
     "deactivatedOn": "Dado de baja el {{date}}",
@@ -565,6 +565,7 @@
     "deactivateHelp": {
       "DRIVER": "Sus recorridos quedan sin conductor y deja de ser el conductor habitual de sus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.",
       "ADMIN": "Deja de administrar esta empresa. Su cuenta no se borra.",
+      "ownDriver": "Tus recorridos quedan sin conductor y dejás de ser el conductor habitual de tus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.",
       "ownAdmin": "Dejás de administrar esta empresa y ya no vas a poder entrar a este panel. Tu cuenta no se borra."
     },
     "deactivated": {

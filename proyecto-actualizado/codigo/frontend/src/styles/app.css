@@ -1422,6 +1422,11 @@ tbody tr:hover {
   margin-bottom: 24px;
 }
 
+/* Las dos tablas, una abajo de la otra, con las columnas en el mismo lugar. */
+.team-section table {
+  table-layout: fixed;
+}
+
 .team-section .section-header {
   display: flex;
   flex-wrap: wrap;
@@ -1437,7 +1442,12 @@ tbody tr:hover {
   color: var(--text-heading);
 }
 
+/* Un dato de la celda y, debajo, su detalle. Van juntos en un div, así en la tarjeta del celular quedan uno abajo del otro. */
 .cell-detail {
   display: block;
   color: var(--text-secondary);
+}
+
+.table-cards td:first-child > div {
+  text-align: left;
 }

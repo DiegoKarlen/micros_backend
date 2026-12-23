@@ -114,7 +114,7 @@ function DriveMyself() {
           }}
           onClose={() => setAsking(false)}
         >
-          {t('team.deactivateHelp.DRIVER')}
+          {t('team.deactivateHelp.ownDriver')}
         </ConfirmDialog>
       )}
     </div>
@@ -173,14 +173,14 @@ function Members({ role, active }: { role: MemberRole; active: boolean }) {
           {
             title: t('team.contact'),
             cell: (member) => (
-              <>
+              <div>
                 {member.phone}
                 {member.email && <small className="cell-detail">{member.email}</small>}
-              </>
+              </div>
             ),
           },
           {
-            title: t('team.since'),
+            title: t('team.when'),
             cell: (member) =>
               member.deactivatedAt
                 ? t('team.deactivatedOn', { date: shortDate(member.deactivatedAt) })

@@ -52,6 +52,11 @@ const membersAsked = (api: ReturnType<typeof fakeApi>) =>
 describe('team', () => {
   it('[E-02] shows the drivers and the administrators in use, and who is you', async () => {
     const { api } = open();
+    expect(
+      within(await table('Conductores'))
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Nombre', 'Contacto', 'Cuándo', 'Acciones']);
     expect(rows(await table('Conductores'))).toEqual([
       ['Juan Pérez', '+598 99 000 003juan@ejemplo.local', 'Desde el 1/12/2026', 'Dar de baja'],
     ]);
@@ -65,7 +70,7 @@ describe('team', () => {
     expect(screen.getByRole('link', { name: 'Equipo' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('[E-02] [A-01] a driver joins only by invitation, and the link is given to send it', async () => {
+  it('[E-02] [A-01] [UX-04] a driver joins only by invitation, and the link is given to send it', async () => {
     const sent = invitation('40', {
       role: 'DRIVER',
       name: 'María Silva',
@@ -84,6 +89,8 @@ describe('team', () => {
     expect(await within(dialog).findByLabelText('Link de la invitación')).toHaveValue(
       'https://micros.test/invitation?token=abc',
     );
+    // El link reemplaza al botón de invitar: el foco pasa a WhatsApp, así sigue dentro del diálogo.
+    expect(within(dialog).getByRole('link', { name: /^Mandar por WhatsApp/ })).toHaveFocus();
     expect(api.to('POST /invitations').map((call) => call.body)).toEqual([
       { role: 'DRIVER', name: 'María Silva', mobilePhone: '+598 99 555 111' },
     ]);
@@ -232,6 +239,9 @@ describe('team', () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Yo manejo' })).toBeEnabled());
     await user.click(screen.getByRole('switch', { name: 'Yo manejo' }));
     const dialog = screen.getByRole('dialog', { name: '¿Dejar de manejar?' });
+    expect(dialog).toHaveTextContent(
+      'Tus recorridos quedan sin conductor y dejás de ser el conductor habitual de tus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.',
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Dejar de manejar' }));
     expect(await screen.findByText('Ya no sos conductor de la empresa')).toBeInTheDocument();
     expect(api.to('DELETE /members/d7')).toHaveLength(1);

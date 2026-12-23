@@ -6,7 +6,7 @@ import {
   type Passenger,
 } from '@micros/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaWhatsapp } from 'react-icons/fa';
 import { FiCopy } from 'react-icons/fi';
@@ -20,10 +20,15 @@ import { ErrorAlert, Loading } from './Feedback';
 import { SelectField, TextField } from './Field';
 import { FormFooter, Modal } from './Modal';
 
-/** El link recién creado, para mandarlo por WhatsApp o copiarlo (E-06). */
+/**
+ * El link recién creado, para mandarlo por WhatsApp o copiarlo (E-06). Reemplaza al botón que lo
+ * pidió, así que se lleva el foco: si no, quedaría fuera del diálogo y no andarían Tab ni Escape.
+ */
 export function InvitationLink({ sent }: { sent: InvitationLinkResponse }) {
   const { t } = useTranslation();
   const { name, mobilePhone } = sent.invitation;
+  const whatsapp = useRef<HTMLAnchorElement>(null);
+  useEffect(() => whatsapp.current!.focus(), []);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(sent.link);
@@ -36,6 +41,7 @@ export function InvitationLink({ sent }: { sent: InvitationLinkResponse }) {
   return (
     <>
       <a
+        ref={whatsapp}
         className="btn btn-primary btn-block"
         href={whatsappLink(sent.whatsappText, mobilePhone)}
         target="_blank"
