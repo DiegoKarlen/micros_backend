@@ -228,11 +228,15 @@ describe('team', () => {
         return { status: 204 };
       },
     });
+    // Es un interruptor, y dice en palabras si está prendido (boceto emp-equipo).
+    const state = () => within(screen.getByText('Yo manejo').closest('label')!);
     const toggle = await screen.findByRole('switch', { name: 'Yo manejo' });
     expect(toggle).toHaveAccessibleDescription('Te suma como conductor, con tu misma cuenta.');
+    expect(state().getByText('No')).toBeInTheDocument();
     await user.click(toggle);
     expect(await screen.findByText('Ya sos conductor de la empresa')).toBeInTheDocument();
     expect(await screen.findByRole('switch', { name: 'Yo manejo' })).toBeChecked();
+    expect(state().getByText('Sí')).toBeInTheDocument();
     expect(api.to('POST /members/drive-myself')).toHaveLength(1);
 
     // Para apagarlo hace falta su fila de conductor, que llega aparte.
@@ -246,6 +250,7 @@ describe('team', () => {
     expect(await screen.findByText('Ya no sos conductor de la empresa')).toBeInTheDocument();
     expect(api.to('DELETE /members/d7')).toHaveLength(1);
     expect(await screen.findByRole('switch', { name: 'Yo manejo' })).not.toBeChecked();
+    expect(state().getByText('No')).toBeInTheDocument();
   });
 
   it('[UX-09] if «Yo manejo» cannot be turned on, says why and stays off', async () => {

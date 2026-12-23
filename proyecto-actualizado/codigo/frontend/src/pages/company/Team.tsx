@@ -89,16 +89,21 @@ function DriveMyself() {
 
   return (
     <div className="card drive-myself">
-      <label className="form-check">
+      <label className="switch-field">
+        <span className="switch-label">{t('team.driveMyself')}</span>
         <input
           type="checkbox"
           role="switch"
+          className="switch"
           checked={driving}
           disabled={sending || (driving && !own)}
           aria-describedby="drive-myself-help"
           onChange={() => (driving ? setAsking(true) : void start())}
         />
-        {t('team.driveMyself')}
+        {/* El estado también en palabras (boceto emp-equipo); el lector de pantalla ya lo dice por el interruptor. */}
+        <span className="switch-state" aria-hidden>
+          {t(driving ? 'team.on' : 'team.off')}
+        </span>
       </label>
       <p className="form-help" id="drive-myself-help">
         {t('team.driveMyselfHelp')}

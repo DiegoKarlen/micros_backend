@@ -527,6 +527,8 @@
     "title": "Equipo",
     "inactive": "Dados de baja",
     "driveMyself": "Yo manejo",
+    "on": "Sí",
+    "off": "No",
     "driveMyselfHelp": "Te suma como conductor, con tu misma cuenta.",
     "driving": "Ya sos conductor de la empresa",
     "stopDrivingQuestion": "¿Dejar de manejar?",

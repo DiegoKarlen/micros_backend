@@ -70,7 +70,7 @@ Decidido por Diego (18/12/2026):
 ## Equipo
 
 - **`Team.tsx`** (E-02) lista conductores y administradores, en uso o dados de baja. Se suman solo por invitación (`InviteDialog` con el rol ya dado). Se dan de baja (`DELETE /members/:id`) y se reactivan; la API responde `TRIP_IN_PROGRESS`, `LAST_ADMIN` o `ACCOUNT_DELETED` y se muestra su mensaje.
-- **«Yo manejo»** se ve prendido si la empresa activa de `GET /me` tiene el rol `DRIVER`. Prenderlo es `POST /members/drive-myself`; apagarlo da de baja tu fila de conductor, con las mismas reglas que cualquier baja. Después se vuelve a pedir `/me`. El administrador del sistema no lo ve.
+- **«Yo manejo»** se ve prendido si la empresa activa de `GET /me` tiene el rol `DRIVER`. Prenderlo es `POST /members/drive-myself`; apagarlo da de baja tu fila de conductor, con las mismas reglas que cualquier baja. Después se vuelve a pedir `/me`. El administrador del sistema no lo ve. Es un interruptor (`.switch`, un checkbox con `role="switch"`), con «Sí» o «No» al lado como en el boceto.
 - **No van acá** las camionetas, que tienen su pantalla (E-03), ni las invitaciones pendientes, que están en «Invitaciones» (E-08). Tampoco se cambia el rol: para sumar uno están «Yo manejo» y las invitaciones.
 
 ## Cómo sumar una pantalla
