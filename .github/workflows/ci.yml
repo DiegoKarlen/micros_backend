@@ -20,13 +20,16 @@ on:
       - ".github/dependabot.yml"
       - "**/*.md"
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-v1-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verificar:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     services:
       mysql:
         # Espejo público de la imagen oficial: Docker Hub limita las descargas desde GitHub Actions (429)

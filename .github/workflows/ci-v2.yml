@@ -1,6 +1,6 @@
 # CI de MICROS 2.0 (proyecto-actualizado/codigo). El check obligatorio es el job "ci-v2".
-# Corre donde diga la variable del repo CI_RUNNER (por ejemplo micros-local, el runner propio);
-# sin ella, en los runners de GitHub.
+# El repo es público: todo corre en los runners de GitHub, nunca en uno propio (un PR de un fork
+# ejecutaría su código ahí). Solo eventos pull_request y push, permisos mínimos y ningún secreto a los PR.
 name: CI v2
 
 on:
@@ -23,7 +23,7 @@ defaults:
 jobs:
   changes:
     name: changes
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
@@ -44,7 +44,7 @@ jobs:
     name: lint
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-v2
@@ -55,7 +55,7 @@ jobs:
     name: typecheck
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-v2
@@ -65,7 +65,7 @@ jobs:
     name: unit tests
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-v2
@@ -84,7 +84,7 @@ jobs:
     name: integration tests
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     services:
       mysql:
         # Espejo público de la imagen oficial: Docker Hub limita las descargas desde GitHub Actions (429)
@@ -138,7 +138,7 @@ jobs:
     needs: changes
     # Solo en PR: muta los services, lib y shared que cambia el PR (la corrida completa es semanal)
     if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -157,7 +157,7 @@ jobs:
     name: audit
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-v2
@@ -165,7 +165,7 @@ jobs:
 
   secrets:
     name: secrets
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
@@ -181,7 +181,7 @@ jobs:
     name: traceability
     # Dependabot no completa la plantilla: sus PR (build(deps)) quedan fuera
     if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: PR cites requirements
@@ -233,7 +233,7 @@ jobs:
         secrets,
         traceability,
       ]
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - name: Result
         working-directory: .

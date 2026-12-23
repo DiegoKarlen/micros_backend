@@ -80,7 +80,7 @@ Cada PR corre `.github/workflows/ci-v2.yml`. El check que tiene que estar en ver
 
 Si el PR no toca `proyecto-actualizado/codigo/`, los jobs de código se saltean y `ci-v2` pasa igual. `secrets` y `traceability` corren siempre.
 
-**Dónde corre:** cada job usa `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`. Con la variable del repo `CI_RUNNER` en `micros-local`, corre en el runner propio, en la PC de Diego (cómo se arma y se saca: `.github/runner/README.md`); sin ella, en los de GitHub. Si esa PC está apagada, los jobs quedan en cola hasta que se prenda. Un push nuevo al mismo PR cancela la corrida anterior. El CI de la versión 1 (`ci.yml`) corre solo si cambia el código de la raíz.
+**Dónde corre:** en los runners de GitHub (`ubuntu-latest`), gratis porque el repo es público. Nunca en un runner propio: un PR de un fork ejecutaría su código en esa máquina. Un push nuevo al mismo PR cancela la corrida anterior. El CI de la versión 1 (`ci.yml`) corre solo si cambia el código de la raíz. Además, cada lunes corren el mutation testing completo (`mutation-weekly.yml`) y gitleaks sobre todo el historial (`secrets-weekly.yml`).
 
 **Regla de trazabilidad:** el título o el cuerpo del PR tiene que citar al menos un código de requerimiento (`V-02`, `RN-08`, `RNF-19`…). La única excepción: si el título empieza con `chore`, `ci`, `docs`, `build` o `refactor` y no implementa ningún requerimiento, el cuerpo lleva la línea `Requerimientos: ninguno`. Los comentarios de la plantilla no cuentan.
 

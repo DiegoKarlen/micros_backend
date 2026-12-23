@@ -21,7 +21,7 @@ defaults:
 jobs:
   mutation:
     name: mutation ${{ matrix.package }}
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
