@@ -26,6 +26,8 @@ describe('API contract', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.sort()).toEqual(
       [
+        'Absence',
+        'AbsenceList',
         'AcceptInvitationRequest',
         'ActiveCompanyRequest',
         'Address',
@@ -40,6 +42,7 @@ describe('API contract', () => {
         'ChangePasswordRequest',
         'Company',
         'CompanySessionResponse',
+        'CreateAbsenceRequest',
         'CreateAddressRequest',
         'CreateDestinationRequest',
         'CreateInvitationRequest',
@@ -111,6 +114,7 @@ describe('API contract', () => {
         'TripPosition',
         'TripStopActionRequest',
         'TripSummary',
+        'UpdateAbsenceRequest',
         'UpdateAddressRequest',
         'UpdateAssignmentRequest',
         'UpdateCompanyRequest',

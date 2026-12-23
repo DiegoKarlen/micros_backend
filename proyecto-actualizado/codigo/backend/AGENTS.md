@@ -121,6 +121,8 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Baja y reactivación (E-16, E-19):** la baja cierra sus recorridos y lo saca de sus paradas (`route-stops`); el vínculo con la familia queda, pero no lo ve. Al volver queda `READY` si ya lo estaba y la familia tiene un domicilio aceptado; si no, `WAITING_FOR_FAMILY`, sin contar para la franja.
 - **Domicilios (E-14, RN-23):** si la familia tiene un pasajero en un recorrido vigente, lo que ella agrega o mueve crea un `address_change` pendiente. Un domicilio nuevo queda `PENDING`; uno que ya estaba sigue con su ubicación hasta que la empresa acepta. Un pedido nuevo cierra el anterior, así la empresa nunca acepta algo distinto de lo que vio. Lo que carga la empresa se aplica directo.
 
+- **Ausencias (F-11, R-11):** `AbsenceService`. Desde hoy en la zona de la empresa; `source` sale de quién la carga (la empresa, `COMPANY`; la familia, `FAMILY`). El conductor las ve solo de los chicos de sus recorridos. Cancelar una que ya empezó no la borra: termina ayer, para que la asistencia (H-03) siga mostrando esos días. El día del viaje las lee `routes.exceptionsOn` (RN-41).
+
 ## Recorridos (R-01 a R-17)
 
 - **Cuatro services (doc 8, módulo 11):** `RouteService` (asistente, datos, estado), `StopService` (orden y paradas a mano), `RouteAssignmentService` (pasajeros y fechas) y `DayPlanService` (cómo queda un día). Comparten `route-editor.ts`: `find` (el conductor solo ve los suyos), `detail` y `edit`, que bloquea el recorrido, aplica el cambio, acomoda las paradas, deja una fila en el registro y devuelve el recorrido completo.

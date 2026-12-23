@@ -182,6 +182,32 @@ const ENDPOINTS: {
     doc8: ['ADMIN', 'GUARDIAN'],
     body: { entries: [{ weekday: 1, direction: 'OUTBOUND', addressId: ':address' }] },
   },
+  {
+    method: 'get',
+    path: '/passengers/:kid/absences',
+    action: 'absence.list',
+    doc8: ['ADMIN', 'GUARDIAN', 'AUTHORIZED', 'DRIVER'],
+  },
+  {
+    method: 'post',
+    path: '/passengers/:kid/absences',
+    action: 'absence.create',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { startDate: '2026-12-16', direction: 'BOTH' },
+  },
+  {
+    method: 'patch',
+    path: '/passengers/:kid/absences/:absence',
+    action: 'absence.update',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { endDate: '2026-12-17' },
+  },
+  {
+    method: 'delete',
+    path: '/passengers/:kid/absences/:absence',
+    action: 'absence.cancel',
+    doc8: ['ADMIN', 'GUARDIAN'],
+  },
   { method: 'get', path: '/families/:family', action: 'family.read', doc8: ['ADMIN', 'GUARDIAN'] },
   {
     method: 'post',
@@ -335,8 +361,13 @@ describe('matriz de permisos (A-11)', () => {
       const point = { addressLine: 'Calle 9', lat: -34.8, lng: -56.2 };
       await memory.repositories.addresses.requestChange(scope, address.id, point, guardian.userId, new Date());
       const change = memory.addressChanges.at(-1)!;
+      // El conductor ve las ausencias de los chicos de sus recorridos.
+      memory.assign(passenger.id, null, memory.addRoute(world.company.id, driverId, 'Ida').id);
+      const absence = { id: BigInt(9000 + plates), passengerId: passenger.id, direction: 'BOTH' as const };
+      memory.absences.push({ ...absence, from: '2026-12-17', to: '2026-12-18' });
       return {
         ':kid': passenger.id,
+        ':absence': absence.id,
         ':family': passenger.familyId,
         ':address': address.id,
         ':change': change.id,
@@ -461,6 +492,7 @@ describe('matriz de permisos (A-11)', () => {
       const path = endpoint.path
         .split('?')[0]!
         .replace(/:relative/, '{userId}')
+        .replace(/:absence/, '{absenceId}')
         .replace(/:rider/, '{passengerId}')
         .replace(/:emptyStop/, '{stopId}')
         .replace(/:tripStop|:backStop/, '{tripStopId}')

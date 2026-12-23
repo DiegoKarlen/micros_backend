@@ -1,5 +1,9 @@
 import { Router } from 'express';
 import {
+  absenceListSchema,
+  absenceSchema,
+  createAbsenceRequestSchema,
+  updateAbsenceRequestSchema,
   createPassengerRequestSchema,
   createPassengerResponseSchema,
   familyMemberListSchema,
@@ -19,7 +23,7 @@ import type { Services } from '../services';
 
 /** /passengers (doc 8, módulo 9): los pasajeros de la empresa activa; la familia ve solo los suyos. */
 export function createPassengerRouter(services: Services): Router {
-  const controller = createPassengerController(services.passengers, services.weeklyPlans);
+  const controller = createPassengerController(services.passengers, services.weeklyPlans, services.absences);
   const can = (action: Parameters<typeof authorize>[1]) => authorize(services.permissions, action);
   const router = Router();
   router.use(requireAuth(services.sessions));
@@ -34,6 +38,10 @@ export function createPassengerRouter(services: Services): Router {
   router.delete('/:id/family-members/:userId', can('passenger.removeFamilyMember'), controller.removeFamilyMember);
   router.get('/:id/weekly-plan', can('passenger.readWeeklyPlan'), controller.getWeeklyPlan);
   router.put('/:id/weekly-plan', can('passenger.setWeeklyPlan'), controller.setWeeklyPlan);
+  router.get('/:id/absences', can('absence.list'), controller.listAbsences);
+  router.post('/:id/absences', can('absence.create'), controller.createAbsence);
+  router.patch('/:id/absences/:absenceId', can('absence.update'), controller.updateAbsence);
+  router.delete('/:id/absences/:absenceId', can('absence.cancel'), controller.cancelAbsence);
   return router;
 }
 
@@ -148,5 +156,40 @@ export const passengerDocs: RouteDoc[] = [
     auth: true,
     body: setWeeklyPlanRequestSchema,
     responses: { 200: { description: 'El plan', schema: weeklyPlanSchema }, 409: { description: inactive } },
+  },
+  {
+    method: 'get',
+    path: '/passengers/{id}/absences',
+    tag: TAG,
+    summary: 'Las ausencias que siguen desde hoy. La familia, la empresa y el conductor del chico (F-11, V-11).',
+    auth: true,
+    responses: { 200: { description: 'Las ausencias', schema: absenceListSchema } },
+  },
+  {
+    method: 'post',
+    path: '/passengers/{id}/absences',
+    tag: TAG,
+    summary:
+      'Avisa que no viaja: un día (sin endDate) o un rango, de ida, de vuelta o todo el día. La familia (FAMILY) o la empresa (COMPANY, R-11). Desde hoy (F-11).',
+    auth: true,
+    body: createAbsenceRequestSchema,
+    responses: { 201: { description: 'La ausencia', schema: absenceSchema }, 409: { description: inactive } },
+  },
+  {
+    method: 'patch',
+    path: '/passengers/{id}/absences/{absenceId}',
+    tag: TAG,
+    summary: 'Acorta un rango: una fecha hasta anterior a la que tiene, desde hoy y no antes de la fecha desde (F-11).',
+    auth: true,
+    body: updateAbsenceRequestSchema,
+    responses: { 200: { description: 'La ausencia', schema: absenceSchema } },
+  },
+  {
+    method: 'delete',
+    path: '/passengers/{id}/absences/{absenceId}',
+    tag: TAG,
+    summary: '«Sí viaja»: la cancela. Si ya había empezado, los días que pasaron quedan y termina ayer (F-11, RN-46).',
+    auth: true,
+    responses: { 204: { description: 'Cancelada' } },
   },
 ];
