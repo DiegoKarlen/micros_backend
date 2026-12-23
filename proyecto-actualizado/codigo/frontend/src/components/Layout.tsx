@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   FiChevronsLeft,
   FiChevronsRight,
+  FiClock,
   FiLogOut,
   FiMap,
   FiMapPin,
@@ -22,6 +23,7 @@ const LINKS = [
   { to: '/passengers', label: 'menu.passengers', icon: FiUsers },
   { to: '/vehicles', label: 'menu.vehicles', icon: MdOutlineAirportShuttle },
   { to: '/destinations', label: 'menu.destinations', icon: FiMapPin },
+  { to: '/change-log', label: 'menu.changeLog', icon: FiClock },
 ] as const;
 
 export function Layout() {

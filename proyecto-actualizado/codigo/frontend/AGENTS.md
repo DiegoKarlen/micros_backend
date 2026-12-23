@@ -67,6 +67,13 @@ Decidido por Diego (18/12/2026):
 - **La parada a mano** (R-16) se agrega desde «Más» en la ficha, fuera del asistente: se marca en el mapa (o se busca la esquina) y se tildan los pasajeros del recorrido que suben ahí, que dejan su parada de siempre.
 - **Las fechas de cada pasajero** (R-08), desde y hasta, son opcionales: vacías, viaja desde hoy y sin fin. Se ven y se cambian en la sección «Pasajeros» de la ficha del recorrido y en «Recorridos» de la ficha del pasajero (`components/RouteDialogs.tsx`). En el paso 2 del asistente se pueden poner para los que se suman. Las fechas se muestran sin pasar por la hora (`dayLabel`), para que no cambie el día por la zona horaria.
 
+## Registro de cambios
+
+- **`ChangeLog.tsx`** (E-09) lista `GET /change-log` del más nuevo al más viejo, con quién lo hizo (lo del administrador del sistema va marcado, D-45) y cuándo.
+- **El título y los campos** salen de `lib/change-log.ts`: cada tipo de dato y acción tiene su título en `changeLog.titles` de `es.json`. Si no tiene uno, se arma con el tipo y la acción. Del antes y el después se muestran solo los campos que cambiaron y tienen nombre en `changeLog.fields`, así no aparecen ids ni coordenadas. Un dato nuevo del registro se suma ahí.
+- **Por pasajero** se entra desde su ficha («Ver cambios», `/change-log?passengerId=…`): no se arma una lista de todos los pasajeros para elegir.
+- **Las fechas** se filtran con desde y hasta. La hora se muestra en la zona del navegador hasta que `GET /me` traiga la zona de la empresa.
+
 ## Cómo sumar una pantalla
 
 1. Su archivo en `api/`, con los esquemas de `@micros/shared`.

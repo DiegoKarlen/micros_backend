@@ -2,7 +2,17 @@ import type { FamilyMember, Invitation, PassengerDetail as Detail } from '@micro
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FiArrowLeft, FiCalendar, FiCheckCircle, FiEdit2, FiHome, FiSend, FiUserPlus, FiUserX } from 'react-icons/fi';
+import {
+  FiArrowLeft,
+  FiCalendar,
+  FiCheckCircle,
+  FiClock,
+  FiEdit2,
+  FiHome,
+  FiSend,
+  FiUserPlus,
+  FiUserX,
+} from 'react-icons/fi';
 import { Link, useParams } from 'react-router';
 import { toast } from 'react-toastify';
 import { invitationsApi, passengersApi } from '../../api/passengers';
@@ -86,17 +96,23 @@ function Record({ passenger }: { passenger: Detail }) {
             </span>
           </div>
         </div>
-        {active ? (
-          <button type="button" className="btn btn-secondary" onClick={() => setDialog({ kind: 'edit' })}>
-            <FiEdit2 aria-hidden />
-            {t('common.edit')}
-          </button>
-        ) : (
-          <button type="button" className="btn btn-primary" onClick={activate} disabled={activating}>
-            <FiCheckCircle aria-hidden />
-            {t('passengers.activate')}
-          </button>
-        )}
+        <div className="row-actions">
+          <Link className="btn btn-ghost" to={`/change-log?passengerId=${passenger.id}`}>
+            <FiClock aria-hidden />
+            {t('changeLog.open')}
+          </Link>
+          {active ? (
+            <button type="button" className="btn btn-secondary" onClick={() => setDialog({ kind: 'edit' })}>
+              <FiEdit2 aria-hidden />
+              {t('common.edit')}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={activate} disabled={activating}>
+              <FiCheckCircle aria-hidden />
+              {t('passengers.activate')}
+            </button>
+          )}
+        </div>
       </header>
 
       {passenger.status === 'WAITING_FOR_FAMILY' && (

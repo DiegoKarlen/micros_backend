@@ -7,6 +7,7 @@ import { Layout } from './components/Layout';
 import { ChooseCompany } from './pages/ChooseCompany';
 import { NoAccess, NotFound } from './pages/NoAccess';
 import { AddressChanges } from './pages/company/AddressChanges';
+import { ChangeLog } from './pages/company/ChangeLog';
 import { Destinations } from './pages/company/Destinations';
 import { LoadDetails } from './pages/company/LoadDetails';
 import { PassengerDetail } from './pages/company/PassengerDetail';
@@ -59,6 +60,7 @@ export function App() {
               <Route path="/passengers/address-changes" element={<AddressChanges />} />
               <Route path="/vehicles" element={<Vehicles />} />
               <Route path="/destinations" element={<Destinations />} />
+              <Route path="/change-log" element={<ChangeLog />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFound />} />
