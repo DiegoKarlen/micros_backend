@@ -1411,3 +1411,11 @@ tbody tr:hover {
   flex-wrap: wrap;
   align-items: flex-end;
 }
+
+/* ── Registro de cambios ── */
+.change-fields {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+}
