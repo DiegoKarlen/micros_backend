@@ -38,7 +38,7 @@ export const updateFeeSettingsRequestSchema = z
     reminderText: z
       .string({ error: 'Escribí el texto del recordatorio.' })
       .trim()
-      .min(1, 'Escribí el texto del recordatorio.')
+      .min(1)
       .max(500, 'El texto puede tener hasta 500 letras.'),
     driverPermission: feeDriverPermissionSchema,
   })
