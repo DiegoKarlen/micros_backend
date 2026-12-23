@@ -104,7 +104,7 @@ export function ConfirmDialog({
       </div>
       <footer className="modal-footer">
         <button type="button" className="btn btn-secondary" onClick={onClose}>
-          {t('common.cancel')}
+          {t('common.goBack')}
         </button>
         <button type="button" className="btn btn-danger" onClick={run} disabled={sending}>
           {confirm}
@@ -120,7 +120,7 @@ export function FormFooter({ sending, onClose, submit }: { sending: boolean; onC
   return (
     <footer className="modal-footer">
       <button type="button" className="btn btn-secondary" onClick={onClose}>
-        {t('common.cancel')}
+        {t('common.goBack')}
       </button>
       <button type="submit" className="btn btn-primary" disabled={sending}>
         {sending ? t('common.saving') : (submit ?? t('common.save'))}

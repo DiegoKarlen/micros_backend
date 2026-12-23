@@ -292,7 +292,7 @@ describe('session', () => {
     const user = openApp('/vehicles', tokensFor('1'));
     await user.click(await screen.findByRole('button', { name: 'Salir' }));
     const dialog = screen.getByRole('dialog', { name: '¿Querés salir?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Volver' }));
     expect(getTokens()).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Salir' }));
