@@ -112,6 +112,7 @@ describe('change log', () => {
         }),
         entry('2', { action: 'CORRECTION' }),
         entry('3', { entity: 'trip_passenger', action: 'CORRECTION' }),
+        entry('4', { entity: 'fee_settings', passengerId: null, action: 'UPDATE' }),
       ]),
     });
     await screen.findByRole('table', { name: 'Registro de cambios' });
@@ -119,6 +120,7 @@ describe('change log', () => {
       ['El administrador del sistema entró a la empresa', 'Ana Soto Administrador del sistema'],
       ['Pasajero: corrección', 'Carlos Pérez'],
       ['trip_passenger: corrección', 'Carlos Pérez'],
+      ['Mensualidades: cambio', 'Carlos Pérez'],
     ]);
   });
 

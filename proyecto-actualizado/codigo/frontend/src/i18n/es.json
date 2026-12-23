@@ -562,7 +562,8 @@
       "weekly_plan": "Plan semanal",
       "route": "Recorrido",
       "route_assignment": "Asignación a un recorrido",
-      "address": "Domicilio"
+      "address": "Domicilio",
+      "fee_settings": "Mensualidades"
     },
     "titles": {
       "other": "{{entity}}: {{action}}",
