@@ -20,7 +20,8 @@
     "routes": "Recorridos",
     "passengers": "Pasajeros",
     "vehicles": "Camionetas",
-    "destinations": "Destinos"
+    "destinations": "Destinos",
+    "team": "Equipo"
   },
   "brand": {
     "live": "Seguí cada viaje en el mapa",
@@ -521,5 +522,63 @@
     "saved": "Guardaste los cambios de {{name}}",
     "dates": "Fechas para los que sumás ahora",
     "checkDates": "Revisá las fechas."
+  },
+  "team": {
+    "title": "Equipo",
+    "inactive": "Dados de baja",
+    "driveMyself": "Yo manejo",
+    "driveMyselfHelp": "Te suma como conductor, con tu misma cuenta.",
+    "driving": "Ya sos conductor de la empresa",
+    "stopDrivingQuestion": "¿Dejar de manejar?",
+    "stopDriving": "Dejar de manejar",
+    "stoppedDriving": "Ya no sos conductor de la empresa",
+    "section": {
+      "DRIVER": "Conductores",
+      "ADMIN": "Administradores"
+    },
+    "invite": {
+      "DRIVER": "Invitar a un conductor",
+      "ADMIN": "Invitar a un administrador"
+    },
+    "empty": {
+      "DRIVER": {
+        "ACTIVE": "Todavía no hay conductores",
+        "INACTIVE": "No hay conductores dados de baja"
+      },
+      "ADMIN": {
+        "ACTIVE": "No hay administradores",
+        "INACTIVE": "No hay administradores dados de baja"
+      }
+    },
+    "name": "Nombre",
+    "contact": "Contacto",
+    "since": "Desde",
+    "you": "Vos",
+    "joinedOn": "Desde el {{date}}",
+    "deactivatedOn": "Dado de baja el {{date}}",
+    "deactivate": "Dar de baja",
+    "deactivateOf": "Dar de baja a {{name}}",
+    "deactivateQuestion": {
+      "DRIVER": "¿Dar de baja a {{name}} como conductor?",
+      "ADMIN": "¿Dar de baja a {{name}} como administrador?"
+    },
+    "deactivateHelp": {
+      "DRIVER": "Sus recorridos quedan sin conductor y deja de ser el conductor habitual de sus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.",
+      "ADMIN": "Deja de administrar esta empresa. Su cuenta no se borra.",
+      "ownAdmin": "Dejás de administrar esta empresa y ya no vas a poder entrar a este panel. Tu cuenta no se borra."
+    },
+    "deactivated": {
+      "DRIVER": "Diste de baja a {{name}} como conductor",
+      "ADMIN": "Diste de baja a {{name}} como administrador"
+    },
+    "reactivate": "Reactivar",
+    "reactivateOf": "Reactivar a {{name}}",
+    "reactivated": {
+      "DRIVER": "{{name}} vuelve a ser conductor",
+      "ADMIN": "{{name}} vuelve a ser administrador"
+    },
+    "pending": "Las invitaciones que todavía no aceptaron están en",
+    "pendingLink": "Invitaciones",
+    "deactivateNote": "Si das de baja a un conductor, sus recorridos quedan sin conductor y te avisamos para que elijas otro. No se puede con un viaje en curso."
   }
 }

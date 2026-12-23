@@ -1411,3 +1411,33 @@ tbody tr:hover {
   flex-wrap: wrap;
   align-items: flex-end;
 }
+
+/* ── Equipo ── */
+.drive-myself {
+  margin-bottom: 18px;
+  padding: 16px 20px;
+}
+
+.team-section {
+  margin-bottom: 24px;
+}
+
+.team-section .section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.team-section h2 {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-heading);
+}
+
+.cell-detail {
+  display: block;
+  color: var(--text-secondary);
+}

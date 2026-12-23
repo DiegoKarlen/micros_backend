@@ -8,6 +8,7 @@ import {
   FiMapPin,
   FiMenu,
   FiRepeat,
+  FiUserCheck,
   FiUsers,
   FiX,
 } from 'react-icons/fi';
@@ -22,6 +23,7 @@ const LINKS = [
   { to: '/passengers', label: 'menu.passengers', icon: FiUsers },
   { to: '/vehicles', label: 'menu.vehicles', icon: MdOutlineAirportShuttle },
   { to: '/destinations', label: 'menu.destinations', icon: FiMapPin },
+  { to: '/team', label: 'menu.team', icon: FiUserCheck },
 ] as const;
 
 export function Layout() {

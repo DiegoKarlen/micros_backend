@@ -208,7 +208,14 @@ function Record({ passenger }: { passenger: Detail }) {
 
       {dialog?.kind === 'edit' && <EditPassenger passenger={passenger} onClose={close} />}
       {dialog?.kind === 'sibling' && <NewPassenger sibling={passenger} onClose={close} />}
-      {dialog?.kind === 'invite' && <InviteDialog passenger={passenger} onClose={close} />}
+      {dialog?.kind === 'invite' && (
+        <InviteDialog
+          title={t('invitations.inviteTitle', { name: passenger.firstName })}
+          roles={['GUARDIAN', 'AUTHORIZED']}
+          passenger={passenger}
+          onClose={close}
+        />
+      )}
       {dialog?.kind === 'resend' && (
         <ResendDialog passenger={passenger} invitation={dialog.invitation} onClose={close} />
       )}

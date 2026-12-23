@@ -2,6 +2,7 @@ import {
   createInvitationRequestSchema,
   type Invitation,
   type InvitationLinkResponse,
+  type InvitationRole,
   type Passenger,
 } from '@micros/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -131,23 +132,38 @@ export function ResendDialog({
   );
 }
 
-/** Invitar a otro responsable o a un autorizado de un pasajero (E-06, RN-03). */
-export function InviteDialog({ passenger, onClose }: { passenger: Passenger; onClose(): void }) {
+/**
+ * Invitar a alguien (A-01, RN-03): a la familia de un pasajero (E-06), con su rol para elegir, o al
+ * equipo (E-02), con el rol ya dado. Al crearla muestra el link para mandarlo.
+ */
+export function InviteDialog({
+  title,
+  roles,
+  passenger,
+  onClose,
+}: {
+  title: string;
+  roles: readonly InvitationRole[];
+  passenger?: Passenger;
+  onClose(): void;
+}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const queryKey = [useCompany().id, 'passengers'];
-  const [role, setRole] = useState('GUARDIAN');
+  const companyId = useCompany().id;
+  const [role, setRole] = useState<InvitationRole>(roles[0]!);
   const [name, setName] = useState('');
   const [mobilePhone, setMobilePhone] = useState('');
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState<InvitationLinkResponse>();
   const form = useForm(createInvitationRequestSchema, async (body) => {
     setSent(await invitationsApi.create(body));
-    await queryClient.invalidateQueries({ queryKey });
+    await Promise.all(
+      ['invitations', 'passengers'].map((key) => queryClient.invalidateQueries({ queryKey: [companyId, key] })),
+    );
   });
 
   return (
-    <Modal title={t('invitations.inviteTitle', { name: passenger.firstName })} small onClose={onClose}>
+    <Modal title={title} small onClose={onClose}>
       {sent ? (
         <div className="modal-body">
           <InvitationLink sent={sent} />
@@ -160,23 +176,25 @@ export function InviteDialog({ passenger, onClose }: { passenger: Passenger; onC
             name,
             mobilePhone,
             email: email.trim() || undefined,
-            passengerId: passenger.id,
+            passengerId: passenger?.id,
           })}
         >
           <div className="modal-body">
             <ErrorAlert>{form.message}</ErrorAlert>
-            <SelectField
-              label={t('invitations.role')}
-              help={t(`invitations.roleHelp.${role}`)}
-              value={role}
-              onChange={(event) => setRole(event.target.value)}
-            >
-              {['GUARDIAN', 'AUTHORIZED'].map((one) => (
-                <option key={one} value={one}>
-                  {t(`company.roles.${one}`)}
-                </option>
-              ))}
-            </SelectField>
+            {roles.length > 1 && (
+              <SelectField
+                label={t('invitations.role')}
+                help={t(`invitations.roleHelp.${role}`)}
+                value={role}
+                onChange={(event) => setRole(event.target.value as InvitationRole)}
+              >
+                {roles.map((one) => (
+                  <option key={one} value={one}>
+                    {t(`company.roles.${one}`)}
+                  </option>
+                ))}
+              </SelectField>
+            )}
             <TextField
               label={t('invitations.name')}
               autoComplete="off"
