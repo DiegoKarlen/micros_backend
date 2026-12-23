@@ -204,6 +204,12 @@ const ENDPOINTS: {
   },
   {
     method: 'get',
+    path: '/passengers/:kid/attendance?from=2026-12-01&to=2026-12-31',
+    action: 'passenger.attendance',
+    doc8: ['ADMIN'],
+  },
+  {
+    method: 'get',
     path: '/passengers/:kid/absences',
     action: 'absence.list',
     doc8: ['ADMIN', 'GUARDIAN', 'AUTHORIZED', 'DRIVER'],

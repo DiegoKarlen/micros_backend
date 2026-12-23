@@ -31,6 +31,8 @@ export interface AbsenceRepository {
   listFrom(scope: CompanyScope, passengerId: bigint, from: string): Promise<AbsenceRecord[]>;
   /** Una que no se canceló, de ese pasajero y de la empresa activa (RN-08). */
   find(scope: CompanyScope, passengerId: bigint, id: bigint, tx?: Tx): Promise<AbsenceRecord | null>;
+  /** Las que no se cancelaron y tocan alguno de esos días (los dos incluidos), por fecha desde (H-03). */
+  listBetween(scope: CompanyScope, passengerId: bigint, from: string, to: string): Promise<AbsenceRecord[]>;
   create(scope: CompanyScope, absence: NewAbsence, tx?: Tx): Promise<AbsenceRecord>;
   setEndDate(scope: CompanyScope, id: bigint, endDate: string, tx?: Tx): Promise<void>;
   cancel(scope: CompanyScope, id: bigint, at: Date, tx?: Tx): Promise<void>;
@@ -62,6 +64,15 @@ export function createAbsenceRepository(prisma: PrismaClient): AbsenceRepository
     async listFrom(scope, passengerId, from) {
       const rows = await prisma.absence.findMany({
         where: own(scope, { passengerId, endDate: { gte: toDbDate(from) } }),
+        orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
+        select,
+      });
+      return rows.map(toRecord);
+    },
+
+    async listBetween(scope, passengerId, from, to) {
+      const rows = await prisma.absence.findMany({
+        where: own(scope, { passengerId, startDate: { lte: toDbDate(to) }, endDate: { gte: toDbDate(from) } }),
         orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
         select,
       });

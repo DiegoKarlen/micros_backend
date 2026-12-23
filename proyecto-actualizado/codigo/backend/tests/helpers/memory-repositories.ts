@@ -1114,6 +1114,27 @@ export function memoryRepositories() {
     },
 
     trips: {
+      async attendanceOf(scope, passengerId, from, to) {
+        return fullTrips
+          .filter((trip) => trip.companyId === scope.companyId && trip.date >= from && trip.date <= to)
+          .flatMap((trip) =>
+            trip.passengers
+              .filter((one) => one.passenger.id === passengerId)
+              .map((one) => ({
+                id: trip.id,
+                route: trip.route,
+                date: trip.date,
+                direction: trip.direction,
+                status: trip.status,
+                startedAt: trip.startedAt,
+                passengerStatus: one.status,
+              })),
+          )
+          .sort(
+            (a, b) =>
+              a.date.localeCompare(b.date) || a.startedAt.getTime() - b.startedAt.getTime() || Number(a.id - b.id),
+          );
+      },
       async list(scope, filters) {
         const rows = fullTrips
           .filter(
@@ -1523,6 +1544,11 @@ export function memoryRepositories() {
           const found = find(scope, id);
           return found?.passengerId === passengerId ? record(found) : null;
         },
+        listBetween: async (scope, passengerId, from, to) =>
+          absences
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.from <= to && one.to >= from)
+            .sort((a, b) => a.from.localeCompare(b.from) || Number(a.id! - b.id!))
+            .map(record),
         async create(scope, { startDate, endDate, ...absence }) {
           if (!passengers.some((p) => p.id === absence.passengerId && p.companyId === scope.companyId)) {
             throw new Error('passenger of another company');

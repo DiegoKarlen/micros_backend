@@ -1,6 +1,8 @@
 import type {
   Absence,
   AbsenceList,
+  Attendance,
+  AttendanceQuery,
   CreateAbsenceRequest,
   CreateAbsenceResponse,
   UpdateAbsenceRequest,
@@ -61,6 +63,8 @@ export interface AbsenceService {
    * el viaje de hoy en curso y a tiempo, vuelve a quedar pendiente en su parada (RN-46).
    */
   cancel(access: Access, passengerId: bigint, id: bigint): Promise<void>;
+  /** La asistencia en un período: en qué viajes subió, no estaba o no viajaba, y sus ausencias (H-03). */
+  attendance(access: Access, passengerId: bigint, query: AttendanceQuery): Promise<Attendance>;
 }
 
 const toDto = (absence: AbsenceRecord): Absence => ({
@@ -172,6 +176,34 @@ export function createAbsenceService(deps: {
   });
 
   return {
+    async attendance(access, passengerId, { from, to }) {
+      const scope = companyScopeOf(access);
+      // La matriz deja pasar solo a la empresa; un pasajero de otra empresa es 404 (RN-08).
+      await familyAccess.passenger(access, passengerId);
+      const [rows, ranges] = await Promise.all([
+        trips.attendanceOf(scope, passengerId, from, to),
+        absences.listBetween(scope, passengerId, from, to),
+      ]);
+      const count = (...statuses: string[]) => rows.filter((row) => statuses.includes(row.passengerStatus)).length;
+      return {
+        trips: rows.map(({ id, route, date, direction, status, passengerStatus }) => ({
+          id: id.toString(),
+          route: { id: route.id.toString(), name: route.name },
+          date,
+          direction,
+          tripStatus: status,
+          status: passengerStatus,
+        })),
+        absences: ranges.map(toDto),
+        totals: {
+          boarded: count('BOARDED', 'DROPPED_OFF'),
+          noShow: count('NO_SHOW'),
+          notRiding: count('NOT_RIDING'),
+          unmarked: count('PENDING'),
+        },
+      };
+    },
+
     async list(access, passengerId) {
       await canRead(access, passengerId);
       const scope = companyScopeOf(access);
