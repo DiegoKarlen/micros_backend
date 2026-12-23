@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { idSchema } from './companies';
+import { dayFilterSchema } from './change-log';
+import { pageSchema, pageSizeSchema } from './members';
 import { routeDirectionSchema } from './routes';
 
 /** IN_PROGRESS hasta terminar (V-09), cancelar (V-10) o que se cierre solo al otro día (RN-45). */
@@ -158,3 +160,142 @@ export type TripStopActionRequest = z.infer<typeof tripStopActionRequestSchema>;
 export type CancelTripRequest = z.infer<typeof cancelTripRequestSchema>;
 export type TripMarksResult = z.infer<typeof tripMarksResultSchema>;
 export type TripPending = z.infer<typeof tripPendingSchema>;
+
+const latSchema = z
+  .number({ error: 'La latitud tiene que ser un número.' })
+  .min(-90, 'La latitud va de -90 a 90.')
+  .max(90, 'La latitud va de -90 a 90.');
+const lngSchema = z
+  .number({ error: 'La longitud tiene que ser un número.' })
+  .min(-180, 'La longitud va de -180 a 180.')
+  .max(180, 'La longitud va de -180 a 180.');
+
+/**
+ * POST /trips/:id/locations: un lote de puntos del GPS (V-12). Sin señal, el celular los guarda y
+ * los manda después, en orden (V-13). Un punto con un `capturedAt` ya guardado no se guarda de nuevo.
+ */
+export const tripLocationsRequestSchema = z
+  .object({
+    points: z
+      .array(
+        z.object({
+          lat: latSchema,
+          lng: lngSchema,
+          accuracyM: z
+            .number()
+            .min(0, 'La precisión no puede ser negativa.')
+            .optional()
+            .describe('Precisión en metros'),
+          speed: z
+            .number()
+            .min(0, 'La velocidad no puede ser negativa.')
+            .max(999, 'La velocidad no es válida.')
+            .optional()
+            .describe('Velocidad en km/h'),
+          heading: z
+            .number()
+            .min(0, 'El rumbo va de 0 a 360.')
+            .max(360, 'El rumbo va de 0 a 360.')
+            .optional()
+            .describe('Rumbo en grados'),
+          capturedAt: z.iso.datetime({ error: 'Falta cuándo se tomó el punto.' }),
+        }),
+        { error: 'Mandá los puntos en una lista.' },
+      )
+      .min(1, 'Mandá al menos un punto.')
+      .max(500, 'Mandá hasta 500 puntos por vez.'),
+  })
+  .meta({ id: 'TripLocationsRequest' });
+
+/** Cuántos puntos del lote quedaron guardados: los repetidos o los de después de terminar no cuentan. */
+export const tripLocationsResultSchema = z.object({ saved: z.number().int() }).meta({ id: 'TripLocationsResult' });
+
+/** GET /trips/:id/locations: el camino recorrido, en orden, con kilómetros y duración (H-01). */
+export const tripPathSchema = z
+  .object({
+    points: z.array(z.object({ lat: z.number(), lng: z.number(), capturedAt: z.iso.datetime() })),
+    distanceKm: z.number().describe('Kilómetros recorridos, con un decimal'),
+    durationMinutes: z.number().int().describe('Desde que empezó hasta que terminó (o hasta ahora, si sigue)'),
+  })
+  .meta({ id: 'TripPath' });
+
+export type TripLocationsRequest = z.infer<typeof tripLocationsRequestSchema>;
+export type TripLocationsResult = z.infer<typeof tripLocationsResultSchema>;
+export type TripPath = z.infer<typeof tripPathSchema>;
+
+/**
+ * GET /trips: el historial (V-16, H-07). Fechas del viaje (en la zona de la empresa), las dos incluidas.
+ * El conductor ve solo los suyos: para él, `driverId` no cambia nada.
+ */
+export const listTripsQuerySchema = z
+  .object({
+    from: dayFilterSchema('Revisá la fecha desde: tiene que ser AAAA-MM-DD.').optional(),
+    to: dayFilterSchema('Revisá la fecha hasta: tiene que ser AAAA-MM-DD.').optional(),
+    routeId: idSchema.optional(),
+    destinationId: idSchema.optional(),
+    driverId: idSchema.optional(),
+    page: pageSchema,
+    pageSize: pageSizeSchema,
+  })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, {
+    path: ['to'],
+    message: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.',
+  })
+  .meta({ id: 'ListTripsQuery' });
+
+/** Un viaje del historial: cuándo, quién y cuántos pasajeros quedaron en cada estado. */
+export const tripSummarySchema = z
+  .object({
+    id: z.string(),
+    route: z.object({ id: z.string(), name: z.string() }),
+    direction: routeDirectionSchema,
+    date: z.string().describe('AAAA-MM-DD, en la zona de la empresa'),
+    status: tripStatusSchema,
+    startedAt: z.iso.datetime(),
+    finishedAt: z.iso.datetime().nullable(),
+    driver: personSchema.describe('Aunque ya no esté en la empresa (RN-73)'),
+    vehicle: z.object({ id: z.string(), licensePlate: z.string() }),
+    passengers: z
+      .object({
+        boarded: z.number().int().describe('Subieron (también los que ya bajaron)'),
+        noShow: z.number().int().describe('No estaban'),
+        notRiding: z.number().int().describe('No viajaban (ausencia)'),
+        unmarked: z.number().int().describe('Quedaron sin marcar'),
+      })
+      .describe('Cuántos quedaron en cada estado'),
+  })
+  .meta({ id: 'TripSummary' });
+
+/** El historial, del más nuevo al más viejo, paginado. */
+export const tripListSchema = z
+  .object({ data: z.array(tripSummarySchema), total: z.number().int() })
+  .meta({ id: 'TripList' });
+
+export type ListTripsQuery = z.infer<typeof listTripsQuerySchema>;
+export type TripSummary = z.infer<typeof tripSummarySchema>;
+export type TripList = z.infer<typeof tripListSchema>;
+
+/** La última posición del vehículo, del GPS del conductor (V-12). */
+export const tripPositionSchema = z
+  .object({
+    lat: z.number(),
+    lng: z.number(),
+    speed: z.number().nullable().describe('km/h'),
+    heading: z.number().int().nullable().describe('Grados'),
+    capturedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'TripPosition' });
+
+/** GET /trips/in-progress: la flota en vivo de la empresa (E-10), cada viaje con su progreso y su posición. */
+export const fleetSchema = z
+  .object({
+    data: z.array(
+      tripSummarySchema.extend({
+        position: tripPositionSchema.nullable().describe('null: todavía no llegó ningún punto del GPS'),
+      }),
+    ),
+  })
+  .meta({ id: 'Fleet' });
+
+export type TripPosition = z.infer<typeof tripPositionSchema>;
+export type Fleet = z.infer<typeof fleetSchema>;

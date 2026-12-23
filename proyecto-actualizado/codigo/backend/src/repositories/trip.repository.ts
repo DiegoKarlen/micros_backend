@@ -58,9 +58,39 @@ export interface NewTrip {
   passengers: { passengerId: bigint; homeStop: number; destinationStop: number; status: 'PENDING' | 'NOT_RIDING' }[];
 }
 
+/** Filtros del historial (V-16, H-07). Las fechas son las del viaje, las dos incluidas. */
+export interface TripFilters {
+  from?: string;
+  to?: string;
+  routeId?: bigint;
+  destinationId?: bigint;
+  driverId?: bigint;
+  status?: TripStatus;
+  page: number;
+  pageSize: number;
+}
+
+/** Un viaje del historial, con el estado de cada pasajero para contarlos. */
+export interface TripSummaryRecord {
+  id: bigint;
+  route: { id: bigint; name: string };
+  date: string;
+  direction: RouteDirection;
+  status: TripStatus;
+  startedAt: Date;
+  finishedAt: Date | null;
+  driver: Person;
+  vehicle: { id: bigint; licensePlate: string };
+  statuses: TripPassengerStatus[];
+}
+
 export interface TripRepository {
+  /** El historial, del más nuevo al más viejo: por fecha y, en el mismo día, por hora de inicio. */
+  list(scope: CompanyScope, filters: TripFilters): Promise<{ rows: TripSummaryRecord[]; total: number }>;
   findById(scope: CompanyScope, id: bigint, tx?: Tx): Promise<TripRecord | null>;
   findByClientId(scope: CompanyScope, clientId: string, tx?: Tx): Promise<TripRecord | null>;
+  /** Los viajes de ese día en los que va el pasajero, del más nuevo al más viejo (F-04). */
+  findForPassenger(scope: CompanyScope, passengerId: bigint, date: string): Promise<TripRecord[]>;
   /** El viaje en curso de cada recorrido que tiene uno (RN-40). */
   inProgress(scope: CompanyScope, routeIds: bigint[], tx?: Tx): Promise<Map<bigint, bigint>>;
   /**
@@ -97,6 +127,13 @@ export interface TripRepository {
     data: { status: 'FINISHED' | 'CANCELED'; finishedAt: Date; cancellationReason: string | null },
     tx: Tx,
   ): Promise<void>;
+  /**
+   * De toda la base, sin empresa (solo para `closeStaleTripsJob`): los viajes en curso de una fecha
+   * anterior a `before`, con la zona horaria de su empresa (RN-45).
+   */
+  findInProgressBefore(before: string): Promise<{ id: bigint; companyId: bigint; date: string; timeZone: string }[]>;
+  /** Lo cierra solo (AUTO_CLOSED) si sigue en curso. Falso si ya no lo estaba (lo cerró el conductor u otro servidor). */
+  autoClose(scope: CompanyScope, id: bigint, finishedAt: Date): Promise<boolean>;
 }
 
 export interface MarkRecord {
@@ -188,6 +225,50 @@ const isUniqueViolation = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
 
 export function createTripRepository(prisma: PrismaClient): TripRepository {
+  async function list(scope: CompanyScope, filters: TripFilters) {
+    const where = companyWhere(scope, {
+      ...((filters.from || filters.to) && {
+        date: {
+          ...(filters.from && { gte: toDbDate(filters.from) }),
+          ...(filters.to && { lte: toDbDate(filters.to) }),
+        },
+      }),
+      ...(filters.routeId && { routeId: filters.routeId }),
+      ...(filters.driverId && { driverId: filters.driverId }),
+      ...(filters.status && { status: filters.status }),
+      ...(filters.destinationId && { tripStops: { some: { destinationId: filters.destinationId } } }),
+    });
+    const [rows, total] = await Promise.all([
+      prisma.trip.findMany({
+        where,
+        orderBy: [{ date: 'desc' }, { startedAt: 'desc' }, { id: 'desc' }],
+        skip: (filters.page - 1) * filters.pageSize,
+        take: filters.pageSize,
+        select: {
+          id: true,
+          date: true,
+          direction: true,
+          status: true,
+          startedAt: true,
+          finishedAt: true,
+          route: { select: { id: true, name: true } },
+          driver: person,
+          vehicle: { select: { id: true, licensePlate: true } },
+          tripPassengers: { select: { status: true } },
+        },
+      }),
+      prisma.trip.count({ where }),
+    ]);
+    return {
+      rows: rows.map(({ tripPassengers, date, ...row }) => ({
+        ...row,
+        date: fromDbDate(date),
+        statuses: tripPassengers.map((one) => one.status),
+      })),
+      total,
+    };
+  }
+
   /** Agrupa por estado: un update por estado, siempre dentro del viaje y de la empresa. */
   async function setStatuses(scope: CompanyScope, tripId: bigint, statuses: PassengerStatusChange[], tx?: Tx) {
     const byStatus = new Map<TripPassengerStatus, bigint[]>();
@@ -206,8 +287,19 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
   }
 
   return {
+    list,
+
     findById: (scope, id, tx) => findOne(scope, { id }, tx),
     findByClientId: (scope, clientId, tx) => findOne(scope, { clientId }, tx),
+
+    async findForPassenger(scope, passengerId, date) {
+      const rows = await prisma.trip.findMany({
+        where: companyWhere(scope, { date: toDbDate(date), tripPassengers: { some: { passengerId } } }),
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        select,
+      });
+      return rows.map((row) => toRecord(row as unknown as Row));
+    },
 
     async inProgress(scope, routeIds, tx) {
       const rows = await dbOf(prisma, tx).trip.findMany({
@@ -308,6 +400,28 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
         where: companyWhere(scope, { id }),
         data: { ...data, inProgressRouteId: null },
       });
+    },
+
+    async findInProgressBefore(before) {
+      const rows = await prisma.trip.findMany({
+        where: { status: 'IN_PROGRESS', date: { lt: toDbDate(before) } },
+        select: { id: true, companyId: true, date: true, company: { select: { timeZone: true } } },
+        orderBy: { id: 'asc' },
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        companyId: row.companyId,
+        date: fromDbDate(row.date),
+        timeZone: row.company.timeZone,
+      }));
+    },
+
+    async autoClose(scope, id, finishedAt) {
+      const { count } = await prisma.trip.updateMany({
+        where: companyWhere(scope, { id, status: 'IN_PROGRESS' as const }),
+        data: { status: 'AUTO_CLOSED', finishedAt, inProgressRouteId: null },
+      });
+      return count > 0;
     },
   };
 }
