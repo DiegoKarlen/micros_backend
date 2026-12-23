@@ -20,7 +20,8 @@
     "routes": "Recorridos",
     "passengers": "Pasajeros",
     "vehicles": "Camionetas",
-    "destinations": "Destinos"
+    "destinations": "Destinos",
+    "invitations": "Invitaciones"
   },
   "brand": {
     "live": "Seguí cada viaje en el mapa",
@@ -282,7 +283,32 @@
     "cancelQuestion": "¿Cancelar la invitación de {{name}}?",
     "cancelHelp": "El link que le mandaste deja de servir.",
     "cancelConfirm": "Cancelar la invitación",
-    "canceled": "Cancelaste la invitación"
+    "canceled": "Cancelaste la invitación",
+    "filter": {
+      "PENDING": "Pendientes",
+      "ACCEPTED": "Aceptadas",
+      "EXPIRED": "Vencidas",
+      "CANCELED": "Canceladas"
+    },
+    "empty": {
+      "PENDING": "No hay invitaciones pendientes",
+      "ACCEPTED": "Todavía no aceptaron ninguna invitación",
+      "EXPIRED": "No hay invitaciones vencidas",
+      "CANCELED": "No hay invitaciones canceladas"
+    },
+    "who": "A quién",
+    "as": "Como",
+    "when": "Cuándo",
+    "invitedBy": "Invitó",
+    "roleOf": "{{role}} de {{name}}",
+    "sent": "Mandada el {{date}}",
+    "since": {
+      "PENDING": "Vence el {{date}}",
+      "ACCEPTED": "Aceptada el {{date}}",
+      "EXPIRED": "Venció el {{date}}",
+      "CANCELED": "Cancelada el {{date}}"
+    },
+    "resendNote": "Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez."
   },
   "addresses": {
     "add": "Agregar un domicilio",

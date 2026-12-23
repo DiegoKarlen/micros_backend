@@ -1411,3 +1411,13 @@ tbody tr:hover {
   flex-wrap: wrap;
   align-items: flex-end;
 }
+
+/* Un dato de la celda y, debajo, su detalle. Van juntos en un div, así en la tarjeta del celular quedan uno abajo del otro. */
+.cell-detail {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.table-cards td:first-child > div {
+  text-align: left;
+}
