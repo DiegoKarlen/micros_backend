@@ -85,26 +85,33 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        # Espejo público de la imagen oficial: Docker Hub limita las descargas desde GitHub Actions (429)
-        image: public.ecr.aws/docker/library/mysql:8.0
-        env:
-          MYSQL_ROOT_PASSWORD: micros-ci
-          MYSQL_DATABASE: micros
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pmicros-ci"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
     env:
       # Bases descartables del CI, solo existen durante este job
       DATABASE_URL: mysql://root:micros-ci@127.0.0.1:3306/micros
       DATABASE_URL_TEST: mysql://root:micros-ci@127.0.0.1:3306/micros_test
     steps:
       - uses: actions/checkout@v7
+      - name: Start MySQL 8
+        # Sin "services:" para poder reintentar y cambiar de registro: el espejo de ECR a veces
+        # responde "Data limit exceeded" y Docker Hub a veces limita (429).
+        working-directory: .
+        run: |
+          for image in public.ecr.aws/docker/library/mysql:8.0 mysql:8.0; do
+            for attempt in 1 2 3; do
+              if docker pull -q "$image"; then
+                docker run -d --name mysql -p 3306:3306 \
+                  -e MYSQL_ROOT_PASSWORD=micros-ci -e MYSQL_DATABASE=micros "$image"
+                for _ in $(seq 1 60); do
+                  docker exec mysql mysqladmin ping -h 127.0.0.1 -uroot -pmicros-ci --silent && exit 0
+                  sleep 2
+                done
+                echo "::error::MySQL no arrancó."; docker logs mysql; exit 1
+              fi
+              sleep $((attempt * 10))
+            done
+          done
+          echo "::error::No se pudo bajar la imagen de MySQL de ningún registro."
+          exit 1
       - uses: ./.github/actions/setup-v2
       - name: Main coverage floor
         # El piso de main, para que un PR no pueda bajarlo (vacío si main todavía no lo tiene)
