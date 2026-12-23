@@ -147,7 +147,7 @@ describe('vehicles', () => {
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Desactivar' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('No encontramos esa camioneta.');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Volver' }));
 
     await user.click(screen.getByRole('button', { name: 'Desactivadas' }));
     await user.click(await screen.findByRole('button', { name: 'Activar SBA 1234' }));
@@ -186,6 +186,26 @@ describe('vehicles', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desactivar' }));
     expect(await screen.findByText('AAA 1')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Páginas' })).not.toBeInTheDocument();
+  });
+
+  it('[UX-02] a dialog is left with «Volver», never with an ambiguous «Cancelar»', async () => {
+    const { user } = open({
+      'GET /vehicles': list([vehicle('5', 'SBA 1234')]),
+      'GET /members': list([driver('20', 'Juan', 'Pérez')]),
+    });
+    const footer = (dialog: HTMLElement) =>
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .slice(1);
+
+    await user.click(await screen.findByRole('button', { name: 'Desactivar SBA 1234' }));
+    expect(footer(screen.getByRole('dialog'))).toEqual(['Volver', 'Desactivar']);
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Agregar camioneta' }));
+    expect(footer(screen.getByRole('dialog')).slice(-2)).toEqual(['Volver', 'Guardar']);
   });
 
   it('[UX-04] keeps the keyboard inside an open dialog', async () => {
