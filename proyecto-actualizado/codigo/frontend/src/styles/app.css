@@ -469,6 +469,66 @@ h1 {
   accent-color: var(--primary);
 }
 
+/* Un interruptor (prendido o apagado): toda la fila se toca, y el estado se dice también en palabras. */
+.switch-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  max-width: 480px;
+  cursor: pointer;
+}
+
+.switch-label {
+  flex: 1;
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  cursor: pointer;
+  background: var(--border-control);
+  border-radius: var(--radius-pill);
+  transition: background var(--transition);
+  appearance: none;
+}
+
+.switch::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  content: '';
+  background: var(--bg-card);
+  border-radius: 50%;
+  box-shadow: var(--shadow);
+  transition: transform var(--transition);
+}
+
+.switch:checked {
+  background: var(--primary);
+}
+
+.switch:checked::after {
+  transform: translateX(20px);
+}
+
+.switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.switch-state {
+  width: 24px;
+  font-weight: 700;
+}
+
 .alert {
   display: flex;
   gap: 10px;
@@ -1410,4 +1470,44 @@ tbody tr:hover {
 .steps-add {
   flex-wrap: wrap;
   align-items: flex-end;
+}
+
+/* ── Equipo ── */
+.drive-myself {
+  margin-bottom: 18px;
+  padding: 16px 20px;
+}
+
+.team-section {
+  margin-bottom: 24px;
+}
+
+/* Las dos tablas, una abajo de la otra, con las columnas en el mismo lugar. */
+.team-section table {
+  table-layout: fixed;
+}
+
+.team-section .section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.team-section h2 {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-heading);
+}
+
+/* Un dato de la celda y, debajo, su detalle. Van juntos en un div, así en la tarjeta del celular quedan uno abajo del otro. */
+.cell-detail {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.table-cards td:first-child > div {
+  text-align: left;
 }

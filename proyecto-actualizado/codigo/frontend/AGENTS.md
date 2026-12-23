@@ -67,6 +67,12 @@ Decidido por Diego (18/12/2026):
 - **La parada a mano** (R-16) se agrega desde «Más» en la ficha, fuera del asistente: se marca en el mapa (o se busca la esquina) y se tildan los pasajeros del recorrido que suben ahí, que dejan su parada de siempre.
 - **Las fechas de cada pasajero** (R-08), desde y hasta, son opcionales: vacías, viaja desde hoy y sin fin. Se ven y se cambian en la sección «Pasajeros» de la ficha del recorrido y en «Recorridos» de la ficha del pasajero (`components/RouteDialogs.tsx`). En el paso 2 del asistente se pueden poner para los que se suman. Las fechas se muestran sin pasar por la hora (`dayLabel`), para que no cambie el día por la zona horaria.
 
+## Equipo
+
+- **`Team.tsx`** (E-02) lista conductores y administradores, en uso o dados de baja. Se suman solo por invitación (`InviteDialog` con el rol ya dado). Se dan de baja (`DELETE /members/:id`) y se reactivan; la API responde `TRIP_IN_PROGRESS`, `LAST_ADMIN` o `ACCOUNT_DELETED` y se muestra su mensaje.
+- **«Yo manejo»** se ve prendido si la empresa activa de `GET /me` tiene el rol `DRIVER`. Prenderlo es `POST /members/drive-myself`; apagarlo da de baja tu fila de conductor, con las mismas reglas que cualquier baja. Después se vuelve a pedir `/me`. El administrador del sistema no lo ve. Es un interruptor (`.switch`, un checkbox con `role="switch"`), con «Sí» o «No» al lado como en el boceto.
+- **No van acá** las camionetas, que tienen su pantalla (E-03), ni las invitaciones pendientes, que están en «Invitaciones» (E-08). Tampoco se cambia el rol: para sumar uno están «Yo manejo» y las invitaciones.
+
 ## Cómo sumar una pantalla
 
 1. Su archivo en `api/`, con los esquemas de `@micros/shared`.
