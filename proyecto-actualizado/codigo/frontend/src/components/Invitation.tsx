@@ -68,47 +68,17 @@ export function ResendDialog({
   onClose(): void;
 }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const queryKey = [useCompany().id, 'passengers'];
-  const [sent, setSent] = useState<InvitationLinkResponse>();
-  const [error, setError] = useState<string>();
-  const [sending, setSending] = useState(false);
   const detail = useQuery({
     queryKey: [...queryKey, 'detail', passenger.id],
     queryFn: () => passengersApi.get(passenger.id),
     enabled: !invitation,
   });
+  const title = t('invitations.resendTitle', { name: passenger.firstName });
   const target = invitation ?? detail.data?.invitations?.find((one) => one.role === 'GUARDIAN' && isOpen(one));
-
-  const resend = async (id: string) => {
-    setSending(true);
-    setError(undefined);
-    try {
-      setSent(await invitationsApi.resend(id));
-      await queryClient.invalidateQueries({ queryKey });
-    } catch (failure) {
-      setError(messageOf(failure));
-    }
-    setSending(false);
-  };
+  if (target) return <ResendInvitationDialog invitation={target} title={title} onClose={onClose} />;
 
   const content = () => {
-    if (sent) return <InvitationLink sent={sent} />;
-    if (target) {
-      return (
-        <>
-          <p>{t('invitations.resendHelp', { name: target.name, phone: target.mobilePhone })}</p>
-          <button
-            type="button"
-            className="btn btn-primary btn-block"
-            disabled={sending}
-            onClick={() => resend(target.id)}
-          >
-            {t('invitations.newLink')}
-          </button>
-        </>
-      );
-    }
     if (detail.isPending) return <Loading />;
     if (detail.isError) return <ErrorAlert>{messageOf(detail.error)}</ErrorAlert>;
     return (
@@ -122,10 +92,61 @@ export function ResendDialog({
   };
 
   return (
-    <Modal title={t('invitations.resendTitle', { name: passenger.firstName })} small onClose={onClose}>
+    <Modal title={title} small onClose={onClose}>
+      <div className="modal-body">{content()}</div>
+    </Modal>
+  );
+}
+
+/**
+ * Reenviar una invitación (E-08): primero avisa que el link anterior deja de servir (RN-02) y
+ * después muestra el nuevo, para mandarlo por WhatsApp o copiarlo.
+ */
+export function ResendInvitationDialog({
+  invitation,
+  title,
+  onClose,
+}: {
+  invitation: Invitation;
+  title: string;
+  onClose(): void;
+}) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const companyId = useCompany().id;
+  const [sent, setSent] = useState<InvitationLinkResponse>();
+  const [error, setError] = useState<string>();
+  const [sending, setSending] = useState(false);
+
+  const resend = async () => {
+    setSending(true);
+    setError(undefined);
+    try {
+      setSent(await invitationsApi.resend(invitation.id));
+      // La invitación está en la lista de invitaciones y en la ficha del pasajero.
+      await Promise.all(
+        ['invitations', 'passengers'].map((key) => queryClient.invalidateQueries({ queryKey: [companyId, key] })),
+      );
+    } catch (failure) {
+      setError(messageOf(failure));
+    }
+    setSending(false);
+  };
+
+  return (
+    <Modal title={title} small onClose={onClose}>
       <div className="modal-body">
         <ErrorAlert>{error}</ErrorAlert>
-        {content()}
+        {sent ? (
+          <InvitationLink sent={sent} />
+        ) : (
+          <>
+            <p>{t('invitations.resendHelp', { name: invitation.name, phone: invitation.mobilePhone })}</p>
+            <button type="button" className="btn btn-primary btn-block" disabled={sending} onClick={resend}>
+              {t('invitations.newLink')}
+            </button>
+          </>
+        )}
       </div>
     </Modal>
   );

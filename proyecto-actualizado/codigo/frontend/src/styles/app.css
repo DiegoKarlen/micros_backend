@@ -1411,3 +1411,8 @@ tbody tr:hover {
   flex-wrap: wrap;
   align-items: flex-end;
 }
+
+.cell-detail {
+  display: block;
+  color: var(--text-secondary);
+}

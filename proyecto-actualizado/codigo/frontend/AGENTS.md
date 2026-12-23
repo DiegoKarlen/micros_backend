@@ -52,6 +52,7 @@ Decidido por Diego (18/12/2026):
 - **«Cargar los datos yo»** (E-13, `LoadDetails.tsx`) usa los mismos pasos que la familia (F-16) y guarda cada uno al seguir. Confirmar vale para toda la familia: por eso pide también los datos de los hermanos que esperan. `lib/plan-draft.ts` es el plan semanal mientras se edita.
 - **Un domicilio que cambia la empresa vale en el momento** y cierra el cambio que la familia tenga pendiente (D-47): si solo cambió el nombre corto, no se manda la ubicación.
 - Las claves de React Query de los pasajeros empiezan con `[company.id, 'passengers']`: un cambio refresca la lista, los totales y la ficha.
+- **La pantalla de invitaciones** (E-08, `Invitations.tsx`) las muestra por estado, en cuatro pestañas: las canceladas van aparte de las vencidas (D-46). Una pendiente se reenvía o se cancela; una vencida, solo se reenvía. Reenviar usa `ResendInvitationDialog`, el mismo de la ficha. Reenviar o cancelar refresca `[company.id, 'invitations']` y la ficha del pasajero.
 
 ## Recorridos
 
