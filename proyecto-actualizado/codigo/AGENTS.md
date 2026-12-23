@@ -27,6 +27,8 @@ Los documentos de `../documentacion/` mandan. Si el código y un documento no co
 | **7 · Modelo de datos**        | Tablas, campos y relaciones                       | Antes de tocar la base                |
 | **8 · Diseño de la API**       | Módulos, endpoints y reglas de organización       | Antes de tocar el backend             |
 
+**Doc 8 en `.md` y en Word:** cada PR cambia solo `8 · Diseño de la API.md`, que es el que manda. El Word se regenera desde el `.md` en un PR aparte, con `node scripts/word-from-markdown.mjs` (usa pandoc en Docker y el Word actual como plantilla de estilos). Hasta entonces el Word puede quedar atrasado.
+
 Decisión D-43: todo lo técnico va en inglés. Los documentos 7 y 8 ya usan los nombres en inglés, y el glosario español → inglés está en el documento 7, sección «Nombres técnicos (D-43)». Para un nombre nuevo, se usa ese glosario.
 
 ## Estructura
