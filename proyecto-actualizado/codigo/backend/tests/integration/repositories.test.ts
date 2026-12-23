@@ -1486,6 +1486,57 @@ describe('address repository (E-05, E-14, RN-23)', () => {
     expect((await client.absence.findUniqueOrThrow({ where: { id: today.id } })).canceledAt).toEqual(createdAt);
   });
 
+  it('[F-19] saves, lists and cancels addresses by date, only of the active company', async () => {
+    const [sur, other] = [await company(), await company()];
+    const user = await person();
+    const { addresses, addressesByDate } = repositories;
+    const tomas = await sur.passenger();
+    const createdAt = new Date('2026-12-16T12:00:00.000Z');
+    const location = { addressLine: 'Calle Abuela 10', lat: -34.9, lng: -56.15 };
+    const granny = await addresses.create(
+      sur.scope,
+      sur.family.id,
+      { ...location, shortName: 'Abuela', status: 'ACCEPTED' as const, createdBy: user.id },
+      createdAt,
+    );
+    const data = { passengerId: tomas.id, addressId: granny.id, createdBy: user.id, createdAt };
+    const back = await addressesByDate.create(sur.scope, { ...data, date: '2026-12-17', direction: 'RETURN' });
+    expect(back).toEqual({
+      id: expect.any(BigInt),
+      passengerId: tomas.id,
+      date: '2026-12-17',
+      direction: 'RETURN',
+      address: { id: granny.id, shortName: 'Abuela', addressLine: 'Calle Abuela 10' },
+      createdAt,
+    });
+    const there = await addressesByDate.create(sur.scope, { ...data, date: '2026-12-17', direction: 'OUTBOUND' });
+    const today = await addressesByDate.create(sur.scope, { ...data, date: '2026-12-16', direction: 'RETURN' });
+    const past = await addressesByDate.create(sur.scope, { ...data, date: '2026-12-15', direction: 'OUTBOUND' });
+    await expect(
+      addressesByDate.create(other.scope, { ...data, date: '2026-12-16', direction: 'OUTBOUND' }),
+    ).rejects.toMatchObject({ code: 'P2025' });
+
+    const ids = async (from = '2026-12-16') =>
+      (await addressesByDate.listFrom(sur.scope, tomas.id, from)).map((one) => one.id);
+    // Por fecha, y la ida antes que la vuelta.
+    expect(await ids()).toEqual([today.id, there.id, back.id]);
+    expect(await ids('2026-12-15')).toEqual([past.id, today.id, there.id, back.id]);
+    expect(await addressesByDate.listFrom(other.scope, tomas.id, '2026-12-01')).toEqual([]);
+    expect(await addressesByDate.find(sur.scope, tomas.id, back.id)).toEqual(back);
+    expect(await addressesByDate.find(sur.scope, tomas.id + 1n, back.id)).toBeNull();
+    expect(await addressesByDate.find(other.scope, tomas.id, back.id)).toBeNull();
+
+    await addressesByDate.cancel(other.scope, today.id, createdAt);
+    expect(await ids()).toEqual([today.id, there.id, back.id]);
+    await addressesByDate.cancel(sur.scope, today.id, createdAt);
+    expect(await ids()).toEqual([there.id, back.id]);
+    expect(await addressesByDate.find(sur.scope, tomas.id, today.id)).toBeNull();
+    expect((await client.addressByDate.findUniqueOrThrow({ where: { id: today.id } })).canceledAt).toEqual(createdAt);
+    // El día del viaje lo lee la ruta (RN-27).
+    const exceptions = await repositories.routes.exceptionsOn(sur.scope, [tomas.id], 'OUTBOUND', '2026-12-17');
+    expect(exceptions.addresses).toEqual(new Map([[tomas.id, granny.id]]));
+  });
+
   it('[E-05] [R-09] knows if a weekly plan or a change by date uses it, and replaces the plan whole', async () => {
     const [sur, other] = [await company(), await company()];
     const user = await person();

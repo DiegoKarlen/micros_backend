@@ -64,6 +64,10 @@ export const PERMISSIONS = {
   'passenger.removeFamilyMember': company('ADMIN', 'GUARDIAN'),
   'passenger.readWeeklyPlan': company('ADMIN', 'GUARDIAN'),
   'passenger.setWeeklyPlan': company('ADMIN', 'GUARDIAN'),
+  // Domicilio para una fecha (F-19): lo cambia el responsable; lo ve también el conductor del chico.
+  'addressByDate.list': company('ADMIN', 'GUARDIAN', 'DRIVER'),
+  'addressByDate.create': company('GUARDIAN'),
+  'addressByDate.cancel': company('GUARDIAN'),
   // Ausencias (F-11, R-11): las ve también el conductor del chico (absence.service).
   'absence.list': company('ADMIN', 'GUARDIAN', 'AUTHORIZED', 'DRIVER'),
   'absence.create': company('ADMIN', 'GUARDIAN'),

@@ -185,6 +185,25 @@ const ENDPOINTS: {
   },
   {
     method: 'get',
+    path: '/passengers/:kid/addresses-by-date',
+    action: 'addressByDate.list',
+    doc8: ['ADMIN', 'GUARDIAN', 'DRIVER'],
+  },
+  {
+    method: 'post',
+    path: '/passengers/:kid/addresses-by-date',
+    action: 'addressByDate.create',
+    doc8: ['GUARDIAN'],
+    body: { startDate: '2026-12-17', direction: 'BOTH', addressId: ':address' },
+  },
+  {
+    method: 'delete',
+    path: '/passengers/:kid/addresses-by-date/:dateChange',
+    action: 'addressByDate.cancel',
+    doc8: ['GUARDIAN'],
+  },
+  {
+    method: 'get',
     path: '/passengers/:kid/absences',
     action: 'absence.list',
     doc8: ['ADMIN', 'GUARDIAN', 'AUTHORIZED', 'DRIVER'],
@@ -366,9 +385,20 @@ describe('matriz de permisos (A-11)', () => {
       memory.assign(passenger.id, null, memory.addRoute(world.company.id, driverId, 'Ida').id);
       const absence = { id: BigInt(9000 + plates), passengerId: passenger.id, direction: 'BOTH' as const };
       memory.absences.push({ ...absence, from: '2026-12-17', to: '2026-12-18' });
+      const dateChange = BigInt(9500 + plates);
+      memory.addressesByDate.push({
+        id: dateChange,
+        passengerId: passenger.id,
+        // Otro domicilio: el de `:address` se tiene que poder borrar.
+        addressId: memory.addAddress(passenger.familyId, { shortName: 'Abuela' }).id,
+        date: '2026-12-18',
+        direction: 'OUTBOUND',
+        canceled: false,
+      });
       return {
         ':kid': passenger.id,
         ':absence': absence.id,
+        ':dateChange': dateChange,
         ':family': passenger.familyId,
         ':address': address.id,
         ':change': change.id,
@@ -494,6 +524,7 @@ describe('matriz de permisos (A-11)', () => {
         .split('?')[0]!
         .replace(/:relative/, '{userId}')
         .replace(/:absence/, '{absenceId}')
+        .replace(/:dateChange/, '{changeId}')
         .replace(/:rider/, '{passengerId}')
         .replace(/:emptyStop/, '{stopId}')
         .replace(/:tripStop|:backStop/, '{tripStopId}')

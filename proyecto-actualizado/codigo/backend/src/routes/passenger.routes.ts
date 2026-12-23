@@ -2,8 +2,11 @@ import { Router } from 'express';
 import {
   absenceListSchema,
   absenceSchema,
+  addressByDateListSchema,
   createAbsenceRequestSchema,
   createAbsenceResponseSchema,
+  createAddressByDateRequestSchema,
+  createAddressByDateResponseSchema,
   updateAbsenceRequestSchema,
   createPassengerRequestSchema,
   createPassengerResponseSchema,
@@ -39,6 +42,9 @@ export function createPassengerRouter(services: Services): Router {
   router.delete('/:id/family-members/:userId', can('passenger.removeFamilyMember'), controller.removeFamilyMember);
   router.get('/:id/weekly-plan', can('passenger.readWeeklyPlan'), controller.getWeeklyPlan);
   router.put('/:id/weekly-plan', can('passenger.setWeeklyPlan'), controller.setWeeklyPlan);
+  router.get('/:id/addresses-by-date', can('addressByDate.list'), controller.listAddressesByDate);
+  router.post('/:id/addresses-by-date', can('addressByDate.create'), controller.createAddressByDate);
+  router.delete('/:id/addresses-by-date/:changeId', can('addressByDate.cancel'), controller.cancelAddressByDate);
   router.get('/:id/absences', can('absence.list'), controller.listAbsences);
   router.post('/:id/absences', can('absence.create'), controller.createAbsence);
   router.patch('/:id/absences/:absenceId', can('absence.update'), controller.updateAbsence);
@@ -157,6 +163,41 @@ export const passengerDocs: RouteDoc[] = [
     auth: true,
     body: setWeeklyPlanRequestSchema,
     responses: { 200: { description: 'El plan', schema: weeklyPlanSchema }, 409: { description: inactive } },
+  },
+  {
+    method: 'get',
+    path: '/passengers/{id}/addresses-by-date',
+    tag: TAG,
+    summary: 'Los cambios de domicilio por fecha desde hoy. La familia, la empresa y el conductor del chico (F-19).',
+    auth: true,
+    responses: { 200: { description: 'Los cambios', schema: addressByDateListSchema } },
+  },
+  {
+    method: 'post',
+    path: '/passengers/{id}/addresses-by-date',
+    tag: TAG,
+    summary:
+      'Otro domicilio ya aceptado de la familia para un día (sin endDate) o un rango, de ida, de vuelta o los dos. Sin aprobación; reemplaza lo que hubiera ese día y sentido. Hoy, solo si el viaje no empezó (F-19, RN-27).',
+    auth: true,
+    body: createAddressByDateRequestSchema,
+    responses: {
+      201: {
+        description: 'Un cambio por día y sentido; con notice si el viaje de hoy ya había empezado',
+        schema: createAddressByDateResponseSchema,
+      },
+      409: { description: `${inactive}. ADDRESS_BY_DATE_TOO_LATE: solo hoy y el viaje ya empezó` },
+    },
+  },
+  {
+    method: 'delete',
+    path: '/passengers/{id}/addresses-by-date/{changeId}',
+    tag: TAG,
+    summary: 'Cancela un día y sentido, hasta que empieza el viaje de ese día (F-19).',
+    auth: true,
+    responses: {
+      204: { description: 'Cancelado' },
+      409: { description: 'ADDRESS_BY_DATE_TOO_LATE: el viaje de ese día ya empezó' },
+    },
   },
   {
     method: 'get',

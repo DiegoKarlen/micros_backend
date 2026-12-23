@@ -188,7 +188,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     destinations: createDestinationService(shared),
     places: createPlaceService({ companies: repositories.companies, places: deps.places }),
     passengers: createPassengerService({ ...shared, invitationService: invitations }),
-    weeklyPlans: createWeeklyPlanService(shared),
+    weeklyPlans: createWeeklyPlanService({ ...shared, routeEditor }),
     families: createFamilyService(shared),
     addresses: createAddressService(shared),
     routes: createRouteService({ ...shared, routeEditor }),
