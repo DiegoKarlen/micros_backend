@@ -115,8 +115,18 @@ describe('domicilio para una fecha (F-19, RN-27)', () => {
       passengerId: world.ana.id,
       userId: world.mother.userId,
     });
+    expect(world.logOf(first[0]!.id)).toHaveLength(2);
     expect(world.logOf(first[1]!.id)).toHaveLength(1);
     expect(second).toHaveLength(2);
+    // Solo la ida: la vuelta de ese día queda como estaba.
+    await world.create({ startDate: TOMORROW, direction: 'OUTBOUND' });
+    expect(world.logOf(second[1]!.id)).toHaveLength(1);
+    expect(
+      (await world.list()).map(
+        (one: { date: string; direction: string; address: { shortName: string } }) =>
+          `${one.direction} ${one.address.shortName}`,
+      ),
+    ).toEqual(['OUTBOUND Abuela', 'RETURN Tía', 'OUTBOUND Abuela']);
   });
 
   it('[F-19] from today on, with an accepted address of her own family', async () => {
@@ -168,6 +178,11 @@ describe('domicilio para una fecha (F-19, RN-27)', () => {
     expect(both.notice).toBe(weeklyPlanMessages.lateToday);
     expect(world.days(both.changes)).toEqual([`${TODAY} RETURN`]);
 
+    // Otro día no depende del viaje de hoy.
+    const later = await world.create({ startDate: TOMORROW, direction: 'OUTBOUND' });
+    expect(later.notice).toBeNull();
+    expect(world.days(later.changes)).toEqual([`${TOMORROW} OUTBOUND`]);
+
     const range = await world.create({ startDate: TODAY, endDate: TOMORROW, direction: 'OUTBOUND' });
     expect(range.notice).toBe(weeklyPlanMessages.lateToday);
     expect(world.days(range.changes)).toEqual([`${TOMORROW} OUTBOUND`]);
@@ -193,8 +208,10 @@ describe('domicilio para una fecha (F-19, RN-27)', () => {
     const late = await world.mother.client.delete(`${world.path()}/${outbound}`);
     expect(late.status).toBe(409);
     expect(late.body.error).toEqual({ code: 'ADDRESS_BY_DATE_TOO_LATE', message: weeklyPlanMessages.tooLate });
-    // La vuelta de hoy no empezó.
+    // La vuelta de hoy no empezó, y la ida de mañana tampoco.
     expect((await world.mother.client.delete(`${world.path()}/${back}`)).status).toBe(204);
+    const tomorrow = (await world.create({ startDate: TOMORROW, direction: 'OUTBOUND' })).changes[0]!;
+    expect((await world.mother.client.delete(`${world.path()}/${tomorrow.id}`)).status).toBe(204);
     expect(world.days(await world.list())).toEqual([`${TODAY} OUTBOUND`]);
 
     // Uno de un día que ya pasó no aparece ni se cancela.
