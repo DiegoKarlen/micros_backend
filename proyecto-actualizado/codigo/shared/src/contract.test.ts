@@ -43,6 +43,7 @@ describe('API contract', () => {
         'Company',
         'CompanySessionResponse',
         'CreateAbsenceRequest',
+        'CreateAbsenceResponse',
         'CreateAddressRequest',
         'CreateDestinationRequest',
         'CreateInvitationRequest',

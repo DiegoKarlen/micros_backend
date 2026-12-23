@@ -3,6 +3,7 @@ import {
   absenceListSchema,
   absenceSchema,
   createAbsenceRequestSchema,
+  createAbsenceResponseSchema,
   updateAbsenceRequestSchema,
   createPassengerRequestSchema,
   createPassengerResponseSchema,
@@ -173,7 +174,10 @@ export const passengerDocs: RouteDoc[] = [
       'Avisa que no viaja: un día (sin endDate) o un rango, de ida, de vuelta o todo el día. La familia (FAMILY) o la empresa (COMPANY, R-11). Desde hoy (F-11).',
     auth: true,
     body: createAbsenceRequestSchema,
-    responses: { 201: { description: 'La ausencia', schema: absenceSchema }, 409: { description: inactive } },
+    responses: {
+      201: { description: 'La ausencia; con notice si hoy ya era tarde (RN-46)', schema: createAbsenceResponseSchema },
+      409: { description: inactive },
+    },
   },
   {
     method: 'patch',

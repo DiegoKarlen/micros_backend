@@ -1356,6 +1356,67 @@
       }
     }
   },
+  "createAbsenceResponseSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAbsenceResponse",
+    "$defs": {
+      "CreateAbsenceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "FAMILY",
+              "COMPANY"
+            ],
+            "description": "La avisó la familia o la cargó la empresa (R-11)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "notice": {
+            "description": "Si hoy ya era tarde (RN-46): el conductor lo resuelve en la parada y la ausencia vale para los otros días",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "startDate",
+          "endDate",
+          "direction",
+          "source",
+          "createdAt",
+          "notice"
+        ]
+      }
+    }
+  },
   "createAddressRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/CreateAddressRequest",
