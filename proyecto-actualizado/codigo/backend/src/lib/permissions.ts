@@ -64,6 +64,17 @@ export const PERMISSIONS = {
   'passenger.removeFamilyMember': company('ADMIN', 'GUARDIAN'),
   'passenger.readWeeklyPlan': company('ADMIN', 'GUARDIAN'),
   'passenger.setWeeklyPlan': company('ADMIN', 'GUARDIAN'),
+  // Domicilio para una fecha (F-19): lo cambia el responsable; lo ve también el conductor del chico.
+  'addressByDate.list': company('ADMIN', 'GUARDIAN', 'DRIVER'),
+  'addressByDate.create': company('GUARDIAN'),
+  'addressByDate.cancel': company('GUARDIAN'),
+  // Ausencias (F-11, R-11): las ve también el conductor del chico (absence.service).
+  'absence.list': company('ADMIN', 'GUARDIAN', 'AUTHORIZED', 'DRIVER'),
+  'absence.create': company('ADMIN', 'GUARDIAN'),
+  'absence.update': company('ADMIN', 'GUARDIAN'),
+  'absence.cancel': company('ADMIN', 'GUARDIAN'),
+  // Asistencia (H-03): solo la empresa.
+  'passenger.attendance': company('ADMIN'),
   // 10. Familias y domicilios (E-05, E-13, E-14, F-16, RN-23)
   'family.read': company('ADMIN', 'GUARDIAN'),
   'family.confirmDetails': company('ADMIN', 'GUARDIAN'),
@@ -97,12 +108,19 @@ export const PERMISSIONS = {
   'trip.today': company('DRIVER'),
   'trip.start': company('DRIVER'),
   'trip.read': company('ADMIN', 'DRIVER'),
+  'trip.list': company('ADMIN', 'DRIVER'),
+  'trip.export': company('ADMIN'),
+  'trip.fleet': company('ADMIN'),
   'trip.mark': company('DRIVER'),
   'trip.arrive': company('DRIVER'),
   'trip.depart': company('DRIVER'),
   'trip.pending': company('DRIVER'),
   'trip.finish': company('ADMIN', 'DRIVER'),
   'trip.cancel': company('ADMIN', 'DRIVER'),
+  'trip.locate': company('DRIVER'),
+  'trip.path': company('ADMIN'),
+  // 13. Seguimiento (F-04 a F-10): la familia, solo de sus hijos (tracking.service).
+  'tracking.read': company('GUARDIAN', 'AUTHORIZED'),
   // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
   'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)

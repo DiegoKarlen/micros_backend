@@ -16,10 +16,13 @@ import { createDestinationRepository, type DestinationRepository } from './desti
 import { createMembershipRepository, type MembershipRepository } from './membership.repository';
 import { createRouteRepository, type RouteRepository } from './route.repository';
 import { createTripRepository, type TripRepository } from './trip.repository';
+import { createLocationRepository, type LocationRepository } from './location.repository';
 import { createRetentionRepository, type RetentionRepository } from './retention.repository';
 import { createVehicleRepository, type VehicleRepository } from './vehicle.repository';
 import { createSessionRepository, type SessionRepository } from './session.repository';
 import { createWeeklyPlanRepository, type WeeklyPlanRepository } from './weekly-plan.repository';
+import { createAbsenceRepository, type AbsenceRepository } from './absence.repository';
+import { createAddressByDateRepository, type AddressByDateRepository } from './address-by-date.repository';
 import { createTransactions, type Transactions } from './transaction';
 import { createUserRepository, type UserRepository } from './user.repository';
 
@@ -41,6 +44,8 @@ export interface Repositories {
   families: FamilyRepository;
   addresses: AddressRepository;
   weeklyPlans: WeeklyPlanRepository;
+  absences: AbsenceRepository;
+  addressesByDate: AddressByDateRepository;
   /** Borrado por antigüedad, de toda la base (RN-70): solo para la tarea de retención. */
   retention: RetentionRepository;
   /** Membresía: fin de la prueba y períodos (P-14, D-42). */
@@ -50,6 +55,8 @@ export interface Repositories {
   routes: RouteRepository;
   /** Viajes y su foto del día (doc 8, módulo 12). */
   trips: TripRepository;
+  /** Los puntos del GPS de cada viaje (V-12, H-01). */
+  locations: LocationRepository;
   /** Para que un service junte varias escrituras en una transacción. */
   transactions: Transactions;
 }
@@ -72,12 +79,15 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     families: createFamilyRepository(prisma),
     addresses: createAddressRepository(prisma),
     weeklyPlans: createWeeklyPlanRepository(prisma),
+    absences: createAbsenceRepository(prisma),
+    addressesByDate: createAddressByDateRepository(prisma),
     retention: createRetentionRepository(prisma),
     membership: createMembershipRepository(prisma),
     vehicles: createVehicleRepository(prisma),
     destinations: createDestinationRepository(prisma),
     routes: createRouteRepository(prisma),
     trips: createTripRepository(prisma),
+    locations: createLocationRepository(prisma),
     transactions: createTransactions(prisma),
   };
 }

@@ -1,9 +1,20 @@
-import type { CancelTripRequest, StartTripRequest, TodayTrips, Trip, TripPending } from '@micros/shared';
+import type {
+  CancelTripRequest,
+  Fleet,
+  ListTripsQuery,
+  StartTripRequest,
+  TodayTrips,
+  Trip,
+  TripList,
+  TripPending,
+} from '@micros/shared';
 import { AppError, notFound } from '../lib/errors';
-import { weekdayOf } from '../lib/dates';
+import { addDays, dateInZone, weekdayOf } from '../lib/dates';
 import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions } from '../repositories/transaction';
-import type { NewTrip, TripRecord, TripRepository } from '../repositories/trip.repository';
+import type { NewTrip, TripRecord, TripRepository, TripSummaryRecord } from '../repositories/trip.repository';
+import type { LocationRepository } from '../repositories/location.repository';
+import { isAdmin } from './family-access';
 import type { DayPlanService } from './day-plan.service';
 import { companyScopeOf, type Access } from './permission.service';
 import { person, type RouteEditor } from './route-editor';
@@ -23,13 +34,47 @@ export interface TripService {
   /** Inicia el viaje. `created` es falso si ese `clientId` ya lo había iniciado (V-03, V-13). */
   start(access: Access, input: StartTripRequest): Promise<{ trip: Trip; created: boolean }>;
   get(access: Access, id: bigint): Promise<Trip>;
+  /** El historial con filtros (V-16, H-07). El conductor ve solo los suyos; la empresa, todos. */
+  list(access: Access, query: ListTripsQuery): Promise<TripList>;
+  /** La flota en vivo: los viajes en curso de la empresa, con su progreso y su última posición (E-10). */
+  fleet(access: Access): Promise<Fleet>;
   /** Lo que quedó sin marcar, para la confirmación de terminar (V-09, RN-44, RN-47). */
   pending(access: Access, id: bigint): Promise<TripPending>;
   /** Termina el viaje. Si ya estaba terminado, lo deja como está (V-09). */
   finish(access: Access, id: bigint): Promise<Trip>;
   /** Cancela el viaje, con motivo opcional. Si ya estaba cancelado, lo deja como está (V-10). */
   cancel(access: Access, id: bigint, input: CancelTripRequest): Promise<Trip>;
+  /**
+   * `closeStaleTripsJob`: cierra solos los viajes que quedaron en curso de un día anterior, en la zona
+   * horaria de su empresa (RN-45). Se puede correr dos veces: la segunda no encuentra nada.
+   */
+  closeStale(): Promise<{ closed: number }>;
 }
+
+/** Más viajes a la vez de los que tiene en curso cualquier empresa. */
+const FLEET_MAX = 1000;
+
+const toSummaryDto = (trip: TripSummaryRecord): TripList['data'][number] => {
+  const count = (...statuses: TripSummaryRecord['statuses']) =>
+    trip.statuses.filter((status) => statuses.includes(status)).length;
+  return {
+    id: trip.id.toString(),
+    route: { id: trip.route.id.toString(), name: trip.route.name },
+    direction: trip.direction,
+    date: trip.date,
+    status: trip.status,
+    startedAt: trip.startedAt.toISOString(),
+    finishedAt: trip.finishedAt?.toISOString() ?? null,
+    driver: person(trip.driver),
+    vehicle: { id: trip.vehicle.id.toString(), licensePlate: trip.vehicle.licensePlate },
+    passengers: {
+      boarded: count('BOARDED', 'DROPPED_OFF'),
+      noShow: count('NO_SHOW'),
+      notRiding: count('NOT_RIDING'),
+      unmarked: count('PENDING'),
+    },
+  };
+};
 
 /** Lo que falta marcar: en la ida, quien no tiene Subió o No está, y los destinos sin «Llegué»; en la vuelta,
  * quien no tiene marca en su destino o no bajó, y los destinos sin «Salí de» (RN-44, RN-47). */
@@ -71,12 +116,13 @@ export function pendingOf(trip: TripRecord): TripPending {
 export function createTripService(deps: {
   routes: RouteRepository;
   trips: TripRepository;
+  locations: LocationRepository;
   transactions: Transactions;
   routeEditor: RouteEditor;
   dayPlans: DayPlanService;
   clock: () => Date;
 }): TripService {
-  const { routes, trips, transactions, routeEditor, dayPlans, clock } = deps;
+  const { routes, trips, locations, transactions, routeEditor, dayPlans, clock } = deps;
 
   /** Quién va y quién no ese día, contando a cada uno una vez (en su casa). */
   const countsOf = (points: Awaited<ReturnType<DayPlanService['getDay']>>['points']) => {
@@ -202,10 +248,61 @@ export function createTripService(deps: {
 
     get: async (access, id) => toTripDto(await findTrip(trips, access, id)),
 
+    async list(access, query) {
+      const id = (value: string | undefined) => (value === undefined ? undefined : BigInt(value));
+      const { rows, total } = await trips.list(companyScopeOf(access), {
+        ...query,
+        routeId: id(query.routeId),
+        destinationId: id(query.destinationId),
+        // El conductor, solo los que hizo él (V-16).
+        driverId: isAdmin(access) ? id(query.driverId) : access.userId,
+      });
+      return { data: rows.map(toSummaryDto), total };
+    },
+
+    async fleet(access) {
+      const scope = companyScopeOf(access);
+      const { rows } = await trips.list(scope, { status: 'IN_PROGRESS', page: 1, pageSize: FLEET_MAX });
+      const positions = await locations.latest(
+        scope,
+        rows.map((row) => row.id),
+      );
+      return {
+        data: rows.map((row) => {
+          const point = positions.get(row.id);
+          return {
+            ...toSummaryDto(row),
+            position: point
+              ? {
+                  lat: point.lat,
+                  lng: point.lng,
+                  speed: point.speed,
+                  heading: point.heading,
+                  capturedAt: point.capturedAt.toISOString(),
+                }
+              : null,
+          };
+        }),
+      };
+    },
+
     pending: async (access, id) => pendingOf(await findTrip(trips, access, id, { driverOnly: true })),
 
     finish: (access, id) => close(access, id, 'FINISHED', null),
 
     cancel: (access, id, { reason }) => close(access, id, 'CANCELED', reason || null),
+
+    async closeStale() {
+      const now = clock();
+      // Ninguna zona va más de un día adelantada de UTC: se piden los de antes de mañana en UTC y
+      // después se mira cada uno en el día de su empresa (RNF-19).
+      const candidates = await trips.findInProgressBefore(addDays(dateInZone(now, 'UTC'), 1));
+      let closed = 0;
+      for (const trip of candidates) {
+        if (trip.date >= dateInZone(now, trip.timeZone)) continue;
+        if (await trips.autoClose({ companyId: trip.companyId }, trip.id, now)) closed++;
+      }
+      return { closed };
+    },
   };
 }

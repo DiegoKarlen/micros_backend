@@ -4,8 +4,12 @@ import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../
 import type { FamilyRecord } from '../../src/repositories/family.repository';
 import type { RouteChanges, RouteRecord } from '../../src/repositories/route.repository';
 import type { MarkRecord, NewMark, TripRecord } from '../../src/repositories/trip.repository';
+import type { LocationRecord } from '../../src/repositories/location.repository';
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
+import type { AbsenceRecord, AbsenceRepository } from '../../src/repositories/absence.repository';
+import type { AddressByDateRecord, AddressByDateRepository } from '../../src/repositories/address-by-date.repository';
+import type { CompanyScope } from '../../src/repositories/company-scope';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
 import type { NewMembershipPeriod } from '../../src/repositories/membership.repository';
 import type { CompanyRecord } from '../../src/repositories/company.repository';
@@ -195,14 +199,27 @@ export function memoryRepositories() {
   const assignments: StoredAssignment[] = [];
   /** Cambios de domicilio por fecha (F-19), AAAA-MM-DD. */
   const addressesByDate: {
+    id?: bigint;
     addressId: bigint;
     date: string;
     canceled: boolean;
     passengerId?: bigint;
     direction?: 'OUTBOUND' | 'RETURN';
+    createdBy?: bigint;
+    createdAt?: Date;
   }[] = [];
   /** Ausencias (F-11), de `from` a `to` inclusive. */
-  const absences: { passengerId: bigint; direction: 'OUTBOUND' | 'RETURN' | 'BOTH'; from: string; to: string }[] = [];
+  const absences: {
+    id?: bigint;
+    passengerId: bigint;
+    direction: 'OUTBOUND' | 'RETURN' | 'BOTH';
+    from: string;
+    to: string;
+    source?: 'FAMILY' | 'COMPANY';
+    createdBy?: bigint;
+    createdAt?: Date;
+    canceledAt?: Date | null;
+  }[] = [];
   const invitations: StoredInvitation[] = [];
   const routes: StoredRoute[] = [];
   const stops: StoredStop[] = [];
@@ -213,6 +230,8 @@ export function memoryRepositories() {
   const fullTrips: (TripRecord & { companyId: bigint; routeId: bigint })[] = [];
   /** Las marcas de los viajes (RN-42), con a qué viaje van. */
   const marks: (MarkRecord & NewMark & { tripId: bigint })[] = [];
+  /** Los puntos del GPS (V-12), con a qué viaje van y cuándo llegaron. */
+  const locations: (LocationRecord & { tripId: bigint; receivedAt: Date })[] = [];
   /** El histórico que borra la retención (RN-70): viajes (con lo que cuelga de ellos) y avisos. */
   const history: { trips: { id: bigint; startedAt: Date }[]; notifications: { id: bigint; createdAt: Date }[] } = {
     trips: [],
@@ -1095,10 +1114,74 @@ export function memoryRepositories() {
     },
 
     trips: {
+      async attendanceOf(scope, passengerId, from, to) {
+        return fullTrips
+          .filter((trip) => trip.companyId === scope.companyId && trip.date >= from && trip.date <= to)
+          .flatMap((trip) =>
+            trip.passengers
+              .filter((one) => one.passenger.id === passengerId)
+              .map((one) => ({
+                id: trip.id,
+                route: trip.route,
+                date: trip.date,
+                direction: trip.direction,
+                status: trip.status,
+                startedAt: trip.startedAt,
+                passengerStatus: one.status,
+              })),
+          )
+          .sort(
+            (a, b) =>
+              a.date.localeCompare(b.date) || a.startedAt.getTime() - b.startedAt.getTime() || Number(a.id - b.id),
+          );
+      },
+      async list(scope, filters) {
+        const rows = fullTrips
+          .filter(
+            (trip) =>
+              trip.companyId === scope.companyId &&
+              (!filters.from || trip.date >= filters.from) &&
+              (!filters.to || trip.date <= filters.to) &&
+              (!filters.routeId || trip.routeId === filters.routeId) &&
+              (!filters.driverId || trip.driver.id === filters.driverId) &&
+              (!filters.status || trip.status === filters.status) &&
+              (!filters.destinationId || trip.stops.some((stop) => stop.destinationId === filters.destinationId)),
+          )
+          .sort(
+            (a, b) =>
+              b.date.localeCompare(a.date) || b.startedAt.getTime() - a.startedAt.getTime() || Number(b.id - a.id),
+          );
+        const start = (filters.page - 1) * filters.pageSize;
+        return {
+          rows: rows.slice(start, start + filters.pageSize).map((trip) => ({
+            id: trip.id,
+            route: trip.route,
+            date: trip.date,
+            direction: trip.direction,
+            status: trip.status,
+            startedAt: trip.startedAt,
+            finishedAt: trip.finishedAt,
+            driver: trip.driver,
+            vehicle: { id: trip.vehicle.id, licensePlate: trip.vehicle.licensePlate },
+            statuses: trip.passengers.map((one) => one.status),
+          })),
+          total: rows.length,
+        };
+      },
       async findById(scope, tripId) {
         const trip = fullTrips.find((one) => one.companyId === scope.companyId && one.id === tripId);
         return trip ? tripRecord(trip) : null;
       },
+      findForPassenger: async (scope, passengerId, date) =>
+        fullTrips
+          .filter(
+            (trip) =>
+              trip.companyId === scope.companyId &&
+              trip.date === date &&
+              trip.passengers.some((one) => one.passenger.id === passengerId),
+          )
+          .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime() || Number(b.id - a.id))
+          .map(tripRecord),
       async findByClientId(scope, clientId) {
         const trip = fullTrips.find((one) => one.companyId === scope.companyId && one.clientId === clientId);
         return trip ? tripRecord(trip) : null;
@@ -1180,6 +1263,52 @@ export function memoryRepositories() {
       },
       async close(scope, tripId, data) {
         Object.assign(ownTrip(scope, tripId), data);
+      },
+      findInProgressBefore: async (before) =>
+        fullTrips
+          .filter((trip) => trip.status === 'IN_PROGRESS' && trip.date < before)
+          .map((trip) => ({
+            id: trip.id,
+            companyId: trip.companyId,
+            date: trip.date,
+            timeZone: companies.find((company) => company.id === trip.companyId)!.timeZone,
+          })),
+      async autoClose(scope, tripId, finishedAt) {
+        const trip = ownTrip(scope, tripId);
+        if (trip.status !== 'IN_PROGRESS') return false;
+        Object.assign(trip, { status: 'AUTO_CLOSED', finishedAt });
+        return true;
+      },
+    },
+
+    locations: {
+      async save(tripId, points, receivedAt) {
+        // Como el índice único (trip_id, captured_at): un punto repetido no se guarda dos veces.
+        const fresh = points.filter(
+          (point, index) =>
+            !locations.some(
+              (one) => one.tripId === tripId && one.capturedAt.getTime() === point.capturedAt.getTime(),
+            ) && points.findIndex((other) => other.capturedAt.getTime() === point.capturedAt.getTime()) === index,
+        );
+        locations.push(...fresh.map((point) => ({ ...point, tripId, receivedAt })));
+        return fresh.length;
+      },
+      path: async (scope, tripId) =>
+        locations
+          .filter(
+            (one) =>
+              one.tripId === tripId &&
+              fullTrips.some((trip) => trip.id === tripId && trip.companyId === scope.companyId),
+          )
+          .sort((a, b) => a.capturedAt.getTime() - b.capturedAt.getTime())
+          .map(({ tripId: _trip, receivedAt: _received, ...point }) => point),
+      async latest(scope, tripIds) {
+        const result = new Map<bigint, LocationRecord>();
+        for (const tripId of tripIds) {
+          const points = await repositories.locations.path(scope, tripId);
+          if (points.length > 0) result.set(tripId, points.at(-1)!);
+        }
+        return result;
       },
     },
 
@@ -1336,6 +1465,7 @@ export function memoryRepositories() {
             .filter(
               (one) =>
                 passengerIds.includes(one.passengerId) &&
+                !one.canceledAt &&
                 (one.direction === 'BOTH' || one.direction === direction) &&
                 one.from <= date &&
                 one.to >= date,
@@ -1345,6 +1475,99 @@ export function memoryRepositories() {
       }),
     },
 
+    addressesByDate: (() => {
+      type Stored = (typeof addressesByDate)[number];
+      const record = (one: Stored): AddressByDateRecord => {
+        const address = addresses.find((a) => a.id === one.addressId)!;
+        return {
+          id: one.id!,
+          passengerId: one.passengerId!,
+          date: one.date,
+          direction: one.direction!,
+          address: { id: address.id, shortName: address.shortName, addressLine: address.addressLine },
+          createdAt: one.createdAt ?? new Date(0),
+        };
+      };
+      const own = (scope: CompanyScope, one: Stored) =>
+        !one.canceled && passengers.some((p) => p.id === one.passengerId && p.companyId === scope.companyId);
+      const repository: AddressByDateRepository = {
+        listFrom: async (scope, passengerId, from) =>
+          addressesByDate
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.date >= from)
+            .sort(
+              (a, b) =>
+                a.date.localeCompare(b.date) || a.direction!.localeCompare(b.direction!) || Number(a.id! - b.id!),
+            )
+            .map(record),
+        async find(scope, passengerId, changeId) {
+          const found = addressesByDate.find(
+            (one) => one.id === changeId && own(scope, one) && one.passengerId === passengerId,
+          );
+          return found ? record(found) : null;
+        },
+        async create(scope, change) {
+          if (!passengers.some((p) => p.id === change.passengerId && p.companyId === scope.companyId)) {
+            throw new Error('passenger of another company');
+          }
+          const stored: Stored = { ...change, id: id(), canceled: false };
+          addressesByDate.push(stored);
+          return record(stored);
+        },
+        async cancel(scope, changeId) {
+          const found = addressesByDate.find((one) => one.id === changeId && own(scope, one));
+          if (found) found.canceled = true;
+        },
+      };
+      return repository;
+    })(),
+    absences: (() => {
+      type Stored = (typeof absences)[number];
+      const record = (one: Stored): AbsenceRecord => ({
+        id: one.id!,
+        passengerId: one.passengerId,
+        startDate: one.from,
+        endDate: one.to,
+        direction: one.direction,
+        source: one.source ?? 'COMPANY',
+        createdAt: one.createdAt ?? new Date(0),
+      });
+      const own = (scope: CompanyScope, one: Stored) =>
+        !one.canceledAt && passengers.some((p) => p.id === one.passengerId && p.companyId === scope.companyId);
+      const find = (scope: CompanyScope, id: bigint) => absences.find((one) => one.id === id && own(scope, one));
+      const repository: AbsenceRepository = {
+        listFrom: async (scope, passengerId, from) =>
+          absences
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.to >= from)
+            .sort((a, b) => a.from.localeCompare(b.from) || Number(a.id! - b.id!))
+            .map(record),
+        async find(scope, passengerId, id) {
+          const found = find(scope, id);
+          return found?.passengerId === passengerId ? record(found) : null;
+        },
+        listBetween: async (scope, passengerId, from, to) =>
+          absences
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.from <= to && one.to >= from)
+            .sort((a, b) => a.from.localeCompare(b.from) || Number(a.id! - b.id!))
+            .map(record),
+        async create(scope, { startDate, endDate, ...absence }) {
+          if (!passengers.some((p) => p.id === absence.passengerId && p.companyId === scope.companyId)) {
+            throw new Error('passenger of another company');
+          }
+          const stored: Stored = { ...absence, id: id(), from: startDate, to: endDate, canceledAt: null };
+          absences.push(stored);
+          return record(stored);
+        },
+        async setEndDate(scope, absenceId, endDate) {
+          const found = find(scope, absenceId);
+          if (found) found.to = endDate;
+        },
+        async cancel(scope, absenceId, at) {
+          const found = find(scope, absenceId);
+          if (found) found.canceledAt = at;
+        },
+      };
+      return repository;
+    })(),
     weeklyPlans: {
       async list(_scope, passengerId) {
         const entries = weeklyPlans.find((plan) => plan.passengerId === passengerId)?.entries ?? [];
@@ -1519,6 +1742,9 @@ export function memoryRepositories() {
     stops,
     absences,
     marks,
+    locations,
+    /** Los viajes con su foto, para armar un historial sin esperar días. */
+    fullTrips,
     vehicles,
     destinations,
     changeLog,

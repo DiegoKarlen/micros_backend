@@ -1,7 +1,14 @@
-import type { Company, CompanySessionResponse, RegisterCompanyRequest, UpdateCompanyRequest } from '@micros/shared';
+import {
+  countryMessages,
+  isTimeZoneOf,
+  type Company,
+  type CompanySessionResponse,
+  type RegisterCompanyRequest,
+  type UpdateCompanyRequest,
+} from '@micros/shared';
 import type { Clock } from '../lib/clock';
 import { addDays, dateInZone } from '../lib/dates';
-import { notFound } from '../lib/errors';
+import { AppError, messages, notFound } from '../lib/errors';
 import type { CompanyChanges, CompanyRecord, CompanyRepository } from '../repositories/company.repository';
 import type { MemberRepository } from '../repositories/member.repository';
 import type { Transactions } from '../repositories/transaction';
@@ -102,6 +109,13 @@ export function createCompanyService(deps: {
       const pick = (company: CompanyRecord) => Object.fromEntries(keys.map((key) => [key, company[key]]));
       const updated = await transactions.run(async (tx) => {
         const before = (await companies.findCurrent(scope, tx))!;
+        // La zona horaria tiene que ser del país, contando lo que ya tenía guardado (P-04).
+        const country = changes.country ?? before.country;
+        const timeZone = changes.timeZone ?? before.timeZone;
+        if ((changes.country || changes.timeZone) && !isTimeZoneOf(country, timeZone)) {
+          const message = countryMessages.timeZoneOfCountry;
+          throw new AppError(400, 'VALIDATION_ERROR', messages.validation, { timeZone: message });
+        }
         const after = await companies.updateCurrent(scope, changes, tx);
         // El antes y el después de lo que cambió (RN-71).
         await changeLog.record(

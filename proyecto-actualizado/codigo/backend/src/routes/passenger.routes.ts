@@ -1,5 +1,14 @@
 import { Router } from 'express';
 import {
+  absenceListSchema,
+  absenceSchema,
+  addressByDateListSchema,
+  attendanceSchema,
+  createAbsenceRequestSchema,
+  createAbsenceResponseSchema,
+  createAddressByDateRequestSchema,
+  createAddressByDateResponseSchema,
+  updateAbsenceRequestSchema,
   createPassengerRequestSchema,
   createPassengerResponseSchema,
   familyMemberListSchema,
@@ -19,7 +28,7 @@ import type { Services } from '../services';
 
 /** /passengers (doc 8, módulo 9): los pasajeros de la empresa activa; la familia ve solo los suyos. */
 export function createPassengerRouter(services: Services): Router {
-  const controller = createPassengerController(services.passengers, services.weeklyPlans);
+  const controller = createPassengerController(services.passengers, services.weeklyPlans, services.absences);
   const can = (action: Parameters<typeof authorize>[1]) => authorize(services.permissions, action);
   const router = Router();
   router.use(requireAuth(services.sessions));
@@ -34,6 +43,14 @@ export function createPassengerRouter(services: Services): Router {
   router.delete('/:id/family-members/:userId', can('passenger.removeFamilyMember'), controller.removeFamilyMember);
   router.get('/:id/weekly-plan', can('passenger.readWeeklyPlan'), controller.getWeeklyPlan);
   router.put('/:id/weekly-plan', can('passenger.setWeeklyPlan'), controller.setWeeklyPlan);
+  router.get('/:id/addresses-by-date', can('addressByDate.list'), controller.listAddressesByDate);
+  router.post('/:id/addresses-by-date', can('addressByDate.create'), controller.createAddressByDate);
+  router.delete('/:id/addresses-by-date/:changeId', can('addressByDate.cancel'), controller.cancelAddressByDate);
+  router.get('/:id/absences', can('absence.list'), controller.listAbsences);
+  router.get('/:id/attendance', can('passenger.attendance'), controller.attendance);
+  router.post('/:id/absences', can('absence.create'), controller.createAbsence);
+  router.patch('/:id/absences/:absenceId', can('absence.update'), controller.updateAbsence);
+  router.delete('/:id/absences/:absenceId', can('absence.cancel'), controller.cancelAbsence);
   return router;
 }
 
@@ -148,5 +165,87 @@ export const passengerDocs: RouteDoc[] = [
     auth: true,
     body: setWeeklyPlanRequestSchema,
     responses: { 200: { description: 'El plan', schema: weeklyPlanSchema }, 409: { description: inactive } },
+  },
+  {
+    method: 'get',
+    path: '/passengers/{id}/addresses-by-date',
+    tag: TAG,
+    summary: 'Los cambios de domicilio por fecha desde hoy. La familia, la empresa y el conductor del chico (F-19).',
+    auth: true,
+    responses: { 200: { description: 'Los cambios', schema: addressByDateListSchema } },
+  },
+  {
+    method: 'post',
+    path: '/passengers/{id}/addresses-by-date',
+    tag: TAG,
+    summary:
+      'Otro domicilio ya aceptado de la familia para un día (sin endDate) o un rango, de ida, de vuelta o los dos. Sin aprobación; reemplaza lo que hubiera ese día y sentido. Hoy, solo si el viaje no empezó (F-19, RN-27).',
+    auth: true,
+    body: createAddressByDateRequestSchema,
+    responses: {
+      201: {
+        description: 'Un cambio por día y sentido; con notice si el viaje de hoy ya había empezado',
+        schema: createAddressByDateResponseSchema,
+      },
+      409: { description: `${inactive}. ADDRESS_BY_DATE_TOO_LATE: solo hoy y el viaje ya empezó` },
+    },
+  },
+  {
+    method: 'delete',
+    path: '/passengers/{id}/addresses-by-date/{changeId}',
+    tag: TAG,
+    summary: 'Cancela un día y sentido, hasta que empieza el viaje de ese día (F-19).',
+    auth: true,
+    responses: {
+      204: { description: 'Cancelado' },
+      409: { description: 'ADDRESS_BY_DATE_TOO_LATE: el viaje de ese día ya empezó' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/passengers/{id}/absences',
+    tag: TAG,
+    summary: 'Las ausencias que siguen desde hoy. La familia, la empresa y el conductor del chico (F-11, V-11).',
+    auth: true,
+    responses: { 200: { description: 'Las ausencias', schema: absenceListSchema } },
+  },
+  {
+    method: 'post',
+    path: '/passengers/{id}/absences',
+    tag: TAG,
+    summary:
+      'Avisa que no viaja: un día (sin endDate) o un rango, de ida, de vuelta o todo el día. La familia (FAMILY) o la empresa (COMPANY, R-11). Desde hoy (F-11).',
+    auth: true,
+    body: createAbsenceRequestSchema,
+    responses: {
+      201: { description: 'La ausencia; con notice si hoy ya era tarde (RN-46)', schema: createAbsenceResponseSchema },
+      409: { description: inactive },
+    },
+  },
+  {
+    method: 'patch',
+    path: '/passengers/{id}/absences/{absenceId}',
+    tag: TAG,
+    summary: 'Acorta un rango: una fecha hasta anterior a la que tiene, desde hoy y no antes de la fecha desde (F-11).',
+    auth: true,
+    body: updateAbsenceRequestSchema,
+    responses: { 200: { description: 'La ausencia', schema: absenceSchema } },
+  },
+  {
+    method: 'delete',
+    path: '/passengers/{id}/absences/{absenceId}',
+    tag: TAG,
+    summary: '«Sí viaja»: la cancela. Si ya había empezado, los días que pasaron quedan y termina ayer (F-11, RN-46).',
+    auth: true,
+    responses: { 204: { description: 'Cancelada' } },
+  },
+  {
+    method: 'get',
+    path: '/passengers/{id}/attendance',
+    tag: TAG,
+    summary:
+      'Asistencia en un período (from y to, incluidos): en qué viajes subió, no estaba o no viajaba, sus ausencias y los totales. Solo la empresa (H-03).',
+    auth: true,
+    responses: { 200: { description: 'La asistencia', schema: attendanceSchema } },
   },
 ];

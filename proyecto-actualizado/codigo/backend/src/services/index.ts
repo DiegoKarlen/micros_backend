@@ -25,8 +25,12 @@ import { createMembershipService, type MembershipService } from './membership.se
 import { createPlaceService, type PlaceService } from './place.service';
 import { createRetentionService, type RetentionService } from './retention.service';
 import { createDayPlanService, type DayPlanService } from './day-plan.service';
+import { createExportService, type ExportService } from './export.service';
 import { createTripService, type TripService } from './trip.service';
 import { createMarkService, type MarkService } from './mark.service';
+import { createAbsenceService, type AbsenceService } from './absence.service';
+import { createLocationService, type LocationService } from './location.service';
+import { createTrackingService, type TrackingService } from './tracking.service';
 import { createRouteAssignmentService, type RouteAssignmentService } from './route-assignment.service';
 import { createRouteEditor } from './route-editor';
 import { createRouteService, type RouteService } from './route.service';
@@ -61,7 +65,11 @@ export interface Services {
   routeAssignments: RouteAssignmentService;
   dayPlans: DayPlanService;
   trips: TripService;
+  exports: ExportService;
   marks: MarkService;
+  locations: LocationService;
+  absences: AbsenceService;
+  tracking: TrackingService;
 }
 
 export interface ServiceDeps {
@@ -146,6 +154,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
   const routeEditor = createRouteEditor(shared);
   const dayPlans = createDayPlanService({ ...shared, routeEditor, distances: deps.distances });
   const members = createMemberService({ members: repositories.members, changeLog, clock: deps.clock });
+  const trips = createTripService({ ...shared, routeEditor, dayPlans });
   return {
     health: createHealthService(repositories.health),
     sessions,
@@ -179,14 +188,18 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     destinations: createDestinationService(shared),
     places: createPlaceService({ companies: repositories.companies, places: deps.places }),
     passengers: createPassengerService({ ...shared, invitationService: invitations }),
-    weeklyPlans: createWeeklyPlanService(shared),
+    weeklyPlans: createWeeklyPlanService({ ...shared, routeEditor }),
     families: createFamilyService(shared),
     addresses: createAddressService(shared),
     routes: createRouteService({ ...shared, routeEditor }),
     stops: createStopService({ ...shared, routeEditor }),
     routeAssignments: createRouteAssignmentService({ ...shared, routeEditor }),
     dayPlans,
-    trips: createTripService({ ...shared, routeEditor, dayPlans }),
+    trips,
+    exports: createExportService({ trips, companies: repositories.companies, clock: deps.clock }),
     marks: createMarkService(shared),
+    locations: createLocationService(shared),
+    absences: createAbsenceService({ ...shared, routeEditor }),
+    tracking: createTrackingService({ ...shared, routeEditor, distances: deps.distances }),
   };
 }

@@ -26,6 +26,9 @@ const ENDPOINTS: {
     body: { routeId: ':route', clientId: '0b5c7f4e-8d1a-4c2b-9e3f-1a2b3c4d5e6f' },
   },
   { method: 'get', path: '/trips/:trip', action: 'trip.read', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/trips', action: 'trip.list', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/trips/export', action: 'trip.export', doc8: ['ADMIN'] },
+  { method: 'get', path: '/trips/in-progress', action: 'trip.fleet', doc8: ['ADMIN'] },
   {
     method: 'post',
     path: '/trips/:trip/marks',
@@ -53,6 +56,14 @@ const ENDPOINTS: {
     doc8: ['ADMIN', 'DRIVER'],
     body: { reason: 'Lluvia' },
   },
+  {
+    method: 'post',
+    path: '/trips/:trip/locations',
+    action: 'trip.locate',
+    doc8: ['DRIVER'],
+    body: { points: [{ lat: -34.9, lng: -56.16, capturedAt: '2026-12-16T12:00:00.000Z' }] },
+  },
+  { method: 'get', path: '/trips/:trip/locations', action: 'trip.path', doc8: ['ADMIN'] },
   { method: 'get', path: '/companies/current', action: 'company.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'patch', path: '/companies/current', action: 'company.update', doc8: ['ADMIN'], body: { name: 'Sur' } },
   { method: 'get', path: '/members', action: 'member.list', doc8: ['ADMIN'] },
@@ -130,6 +141,7 @@ const ENDPOINTS: {
     },
   },
   { method: 'get', path: '/passengers/:kid', action: 'passenger.read', doc8: ['ADMIN', 'GUARDIAN', 'AUTHORIZED'] },
+  { method: 'get', path: '/tracking/passengers/:kid', action: 'tracking.read', doc8: ['GUARDIAN', 'AUTHORIZED'] },
   {
     method: 'patch',
     path: '/passengers/:kid',
@@ -170,6 +182,57 @@ const ENDPOINTS: {
     action: 'passenger.setWeeklyPlan',
     doc8: ['ADMIN', 'GUARDIAN'],
     body: { entries: [{ weekday: 1, direction: 'OUTBOUND', addressId: ':address' }] },
+  },
+  {
+    method: 'get',
+    path: '/passengers/:kid/addresses-by-date',
+    action: 'addressByDate.list',
+    doc8: ['ADMIN', 'GUARDIAN', 'DRIVER'],
+  },
+  {
+    method: 'post',
+    path: '/passengers/:kid/addresses-by-date',
+    action: 'addressByDate.create',
+    doc8: ['GUARDIAN'],
+    body: { startDate: '2026-12-17', direction: 'BOTH', addressId: ':address' },
+  },
+  {
+    method: 'delete',
+    path: '/passengers/:kid/addresses-by-date/:dateChange',
+    action: 'addressByDate.cancel',
+    doc8: ['GUARDIAN'],
+  },
+  {
+    method: 'get',
+    path: '/passengers/:kid/attendance?from=2026-12-01&to=2026-12-31',
+    action: 'passenger.attendance',
+    doc8: ['ADMIN'],
+  },
+  {
+    method: 'get',
+    path: '/passengers/:kid/absences',
+    action: 'absence.list',
+    doc8: ['ADMIN', 'GUARDIAN', 'AUTHORIZED', 'DRIVER'],
+  },
+  {
+    method: 'post',
+    path: '/passengers/:kid/absences',
+    action: 'absence.create',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { startDate: '2026-12-16', direction: 'BOTH' },
+  },
+  {
+    method: 'patch',
+    path: '/passengers/:kid/absences/:absence',
+    action: 'absence.update',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { endDate: '2026-12-17' },
+  },
+  {
+    method: 'delete',
+    path: '/passengers/:kid/absences/:absence',
+    action: 'absence.cancel',
+    doc8: ['ADMIN', 'GUARDIAN'],
   },
   { method: 'get', path: '/families/:family', action: 'family.read', doc8: ['ADMIN', 'GUARDIAN'] },
   {
@@ -324,8 +387,24 @@ describe('matriz de permisos (A-11)', () => {
       const point = { addressLine: 'Calle 9', lat: -34.8, lng: -56.2 };
       await memory.repositories.addresses.requestChange(scope, address.id, point, guardian.userId, new Date());
       const change = memory.addressChanges.at(-1)!;
+      // El conductor ve las ausencias de los chicos de sus recorridos.
+      memory.assign(passenger.id, null, memory.addRoute(world.company.id, driverId, 'Ida').id);
+      const absence = { id: BigInt(9000 + plates), passengerId: passenger.id, direction: 'BOTH' as const };
+      memory.absences.push({ ...absence, from: '2026-12-17', to: '2026-12-18' });
+      const dateChange = BigInt(9500 + plates);
+      memory.addressesByDate.push({
+        id: dateChange,
+        passengerId: passenger.id,
+        // Otro domicilio: el de `:address` se tiene que poder borrar.
+        addressId: memory.addAddress(passenger.familyId, { shortName: 'Abuela' }).id,
+        date: '2026-12-18',
+        direction: 'OUTBOUND',
+        canceled: false,
+      });
       return {
         ':kid': passenger.id,
+        ':absence': absence.id,
+        ':dateChange': dateChange,
         ':family': passenger.familyId,
         ':address': address.id,
         ':change': change.id,
@@ -450,6 +529,8 @@ describe('matriz de permisos (A-11)', () => {
       const path = endpoint.path
         .split('?')[0]!
         .replace(/:relative/, '{userId}')
+        .replace(/:absence/, '{absenceId}')
+        .replace(/:dateChange/, '{changeId}')
         .replace(/:rider/, '{passengerId}')
         .replace(/:emptyStop/, '{stopId}')
         .replace(/:tripStop|:backStop/, '{tripStopId}')

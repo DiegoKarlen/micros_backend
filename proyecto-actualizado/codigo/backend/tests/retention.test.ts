@@ -107,7 +107,7 @@ describe('retención (H-05, RN-70)', () => {
   it('[H-05] runs every night at 3:00 of the jobs time zone', async () => {
     const { services, memory } = world();
     const jobs = createJobs(services, { ...testConfig(), JOBS_TIME_ZONE: 'America/Montevideo' });
-    expect(jobs.map((item) => item.name)).toEqual(['dataRetentionJob', 'endTrialsJob']);
+    expect(jobs.map((item) => item.name)).toEqual(['dataRetentionJob', 'endTrialsJob', 'closeStaleTripsJob']);
     const job = jobs[0];
     expect(job!.nextRun(new Date('2026-12-16T12:00:00Z'))).toEqual(new Date('2026-12-17T06:00:00Z'));
     await job!.run();

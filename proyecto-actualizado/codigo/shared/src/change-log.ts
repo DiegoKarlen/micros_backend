@@ -13,10 +13,11 @@ export const changeLogActionSchema = z.enum([
 ]);
 
 /** Una fecha sin hora, `AAAA-MM-DD`, en la zona horaria de la empresa (RNF-19). */
-const dayFilterSchema = (message: string) =>
+/** Un día AAAA-MM-DD que existe, para filtrar por fechas. */
+export const dayFilterSchema = (message: string) =>
   z
     .string({ error: message })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, message)
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { message, abort: true })
     // Un día que existe: 2026-02-30 no.
     .refine((value) => {
       const day = new Date(`${value}T00:00:00Z`);
