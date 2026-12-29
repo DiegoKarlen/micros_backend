@@ -19,6 +19,10 @@ export interface DeviceRepository {
   ): Promise<void>;
   /** Borra el token, si es de esa persona. */
   remove(userId: bigint, pushToken: string): Promise<void>;
+  /** Los celulares de esas personas, para mandarles push (N-09). */
+  listForUsers(userIds: bigint[]): Promise<{ id: bigint; userId: bigint; pushToken: string }[]>;
+  /** Borra los tokens que el servicio dijo que ya no sirven (N-14). */
+  removeByIds(ids: bigint[]): Promise<void>;
 }
 
 export function createDeviceRepository(prisma: PrismaClient): DeviceRepository {
@@ -43,6 +47,18 @@ export function createDeviceRepository(prisma: PrismaClient): DeviceRepository {
 
     async remove(userId, pushToken) {
       await prisma.device.deleteMany({ where: { userId, pushToken } });
+    },
+
+    async listForUsers(userIds) {
+      return prisma.device.findMany({
+        where: { userId: { in: userIds } },
+        select: { id: true, userId: true, pushToken: true },
+        orderBy: { id: 'asc' },
+      });
+    },
+
+    async removeByIds(ids) {
+      await prisma.device.deleteMany({ where: { id: { in: ids } } });
     },
   };
 }

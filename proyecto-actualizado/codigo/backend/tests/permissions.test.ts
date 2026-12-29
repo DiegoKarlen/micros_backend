@@ -344,6 +344,18 @@ const ENDPOINTS: {
   { method: 'delete', path: '/routes/:route', action: 'route.delete', doc8: ['ADMIN'] },
   { method: 'get', path: '/places?search=colegio', action: 'place.search', doc8: ['ADMIN', 'GUARDIAN'] },
   { method: 'get', path: '/change-log', action: 'changeLog.list', doc8: ['ADMIN'] },
+  {
+    method: 'get',
+    path: '/notifications',
+    action: 'notification.list',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
+  {
+    method: 'post',
+    path: '/notifications/read-all',
+    action: 'notification.markRead',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
 ];
 
 describe('matriz de permisos (A-11)', () => {

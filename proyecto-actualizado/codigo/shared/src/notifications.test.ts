@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   NOTIFICATION_TYPES,
+  notificationListQuerySchema,
   notificationPreferencesSchema,
   notificationTypeSchema,
   registerDeviceRequestSchema,
@@ -55,5 +56,17 @@ describe('preferencias de avisos (F-13)', () => {
     expect(update.parse({ arrivingNoticeMinutes: 30 })).toEqual({ arrivingNoticeMinutes: 30 });
     expect(messagesOf(update.safeParse({ types: { FEE: 'no' } }))).toEqual(['Elegí sí o no.']);
     expect(messagesOf(update.safeParse({ types: { SPAM: true } }))).toEqual(['Elegí un tipo de aviso.']);
+  });
+});
+
+describe('bandeja de avisos (F-12)', () => {
+  it('[F-12] pages of 20 by default, from 1 to 50, before a notice', () => {
+    expect(notificationListQuerySchema.parse({})).toEqual({ limit: 20 });
+    expect(notificationListQuerySchema.parse({ limit: '50', before: '7' })).toEqual({ limit: 50, before: '7' });
+    expect(notificationListQuerySchema.parse({ limit: '1' })).toEqual({ limit: 1 });
+    for (const limit of ['0', '51', '2.5', 'muchos']) {
+      expect(messagesOf(notificationListQuerySchema.safeParse({ limit }))).toEqual(['Elegí de 1 a 50 avisos.']);
+    }
+    expect(notificationListQuerySchema.safeParse({ before: 'abc' }).success).toBe(false);
   });
 });

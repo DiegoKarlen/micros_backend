@@ -1,6 +1,9 @@
 import type { Config } from '../config/env';
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
+import type { PushSender } from '../lib/push';
+import { createNotificationService, type NotificationService } from './notification.service';
+import { createPushService } from './push.service';
 import type { Mailer } from '../lib/mailer';
 import type { PlaceFinder } from '../lib/places';
 import type { RouteDistances } from '../lib/route-distances';
@@ -51,6 +54,8 @@ export interface Services {
   devices: DeviceService;
   /** Qué avisos quiere cada persona (F-13). */
   notificationPreferences: NotificationPreferenceService;
+  /** Bandeja y envío de avisos (F-12, N-09). */
+  notifications: NotificationService;
   health: HealthService;
   sessions: SessionService;
   users: UserService;
@@ -90,6 +95,8 @@ export interface ServiceDeps {
   places: PlaceFinder;
   /** Cuánto hay entre las paradas, por las calles (R-06). */
   distances: RouteDistances;
+  /** El servicio de push (N-09). Null mientras no se elija cuál: los avisos quedan solo en la bandeja. */
+  push: PushSender | null;
   logger: Logger;
   clock: Clock;
 }
@@ -172,6 +179,12 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     users: userService,
     devices: createDeviceService({ devices: repositories.devices, clock: deps.clock }),
     notificationPreferences: createNotificationPreferenceService(repositories),
+    notifications: createNotificationService({
+      ...repositories,
+      push: createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock }),
+      logger: deps.logger,
+      clock: deps.clock,
+    }),
     auth,
     permissions,
     companies,

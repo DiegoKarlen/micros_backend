@@ -28,6 +28,7 @@ describe('authentication against MySQL', () => {
       mailer,
       places: new MemoryPlaceFinder(),
       distances: new MemoryRouteDistances(),
+      push: null,
       logger,
       clock,
     });

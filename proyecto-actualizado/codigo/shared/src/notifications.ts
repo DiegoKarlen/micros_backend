@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from './companies';
 
 /** Dónde está instalada la app (A-12). */
 export const devicePlatformSchema = z.enum(['ANDROID', 'IOS', 'WEB'], { error: 'Elegí el tipo de dispositivo.' });
@@ -58,8 +59,46 @@ export const updateNotificationPreferencesRequestSchema = z
   })
   .meta({ id: 'UpdateNotificationPreferencesRequest' });
 
+/** Un aviso de la bandeja (F-12, N-09). `data` dice qué pantalla abrir (el viaje, el mensaje). */
+export const notificationSchema = z
+  .object({
+    id: z.string(),
+    type: notificationTypeSchema,
+    title: z.string(),
+    body: z.string(),
+    passengerId: z.string().nullable(),
+    tripId: z.string().nullable(),
+    messageId: z.string().nullable(),
+    data: z.record(z.string(), z.unknown()).nullable(),
+    readAt: z.iso.datetime().nullable(),
+    /** Retirado por una corrección (N-16): la app lo muestra tachado. */
+    withdrawnAt: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'Notification' });
+
+/** GET /notifications: de a `limit` (20 por defecto, hasta 50), los anteriores al aviso `before`. */
+export const notificationListQuerySchema = z
+  .object({
+    before: idSchema.optional(),
+    limit: z.coerce.number({ error: 'Elegí de 1 a 50 avisos.' }).int().min(1).max(50).default(20),
+  })
+  .meta({ id: 'NotificationListQuery' });
+
+/** La bandeja, del más nuevo al más viejo; `nextBefore` pide la página siguiente, o null si no hay más. */
+export const notificationListSchema = z
+  .object({ data: z.array(notificationSchema), nextBefore: z.string().nullable() })
+  .meta({ id: 'NotificationList' });
+
+/** Los no leídos, para el número del ícono (F-12). Los retirados no cuentan. */
+export const unreadCountSchema = z.object({ count: z.number().int() }).meta({ id: 'UnreadCount' });
+
 export type DevicePlatform = z.infer<typeof devicePlatformSchema>;
 export type RegisterDeviceRequest = z.infer<typeof registerDeviceRequestSchema>;
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 export type NotificationPreferences = z.infer<typeof notificationPreferencesSchema>;
 export type UpdateNotificationPreferencesRequest = z.infer<typeof updateNotificationPreferencesRequestSchema>;
+export type Notification = z.infer<typeof notificationSchema>;
+export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
+export type NotificationList = z.infer<typeof notificationListSchema>;
+export type UnreadCount = z.infer<typeof unreadCountSchema>;

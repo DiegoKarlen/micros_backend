@@ -150,6 +150,12 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **`DeviceService`** guarda el token de push atado a la sesión (`session.device_id`): `sessions.revokeFamily` lo borra al cerrar sesión, solo si sigue siendo de esa persona. El token es único: si lo registra otra cuenta, pasa a ella. Un token nuevo para la misma sesión borra el viejo.
 - **`NotificationPreferenceService`**: sin fila en `notification_preference`, el tipo está prendido; los minutos de «llegando» están en `user.arriving_notice_minutes`. Son de la persona: no usan la empresa activa.
 
+## Avisos (F-12, N-09, N-14)
+
+- **`NotificationService.notify(scope, notice)`** es lo que usan los demás services para avisar: filtra a quien apagó el tipo (`notificationPreferences.disabledFor`, RN-53), guarda un aviso por persona y se lo pasa a `PushService`. Nunca tira: un error queda en el log (`notification failed`). Se llama después de la transacción de la acción.
+- **`lib/push.ts`** define `PushSender`. Cuál servicio se usa está pendiente; `index.ts` pasa `push: null` y los avisos quedan solo en la bandeja. Los tests usan `MemoryPushSender` (`testServices().push`): `sent`, `answers` por token y `down`.
+- **`PushService`** deja cada intento en `push_delivery` y borra los tokens con `invalidToken` (N-14).
+
 ## Mensualidades (C-01 a C-12)
 
 - **`FeeService`** (doc 8, módulo 16). La configuración (C-01) es `company.fees_enabled` más la fila de `fee_settings`; sin fila, vale `DEFAULT_FEE_SETTINGS`. `fees.saveSettings` cambia las dos en la misma transacción y el service deja la fila de `change_log` (`fee_settings`), salvo que no cambie nada.
