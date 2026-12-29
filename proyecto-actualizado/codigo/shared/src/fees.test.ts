@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  familyFeeItemSchema,
   familyFeeSchema,
+  feeFamiliesQuerySchema,
+  feeFamiliesResponseSchema,
   feeStatusSchema,
   recordFeePaymentRequestSchema,
   updateFamilyFeeRequestSchema,
@@ -118,5 +121,34 @@ describe('cuota de una familia (C-02, C-03, C-04, C-10)', () => {
       recordFeePaymentRequestSchema.safeParse({ note }).error?.issues.map((issue) => issue.message);
     expect(messageOf('x'.repeat(256))).toEqual(['La nota puede tener hasta 255 letras.']);
     expect(messageOf(5)).toEqual(['Escribí la nota.']);
+  });
+});
+
+describe('listado de cuotas (C-05, C-11)', () => {
+  it('[C-05] filters by status and route, both optional', () => {
+    expect(feeFamiliesQuerySchema.parse({})).toEqual({});
+    expect(feeFamiliesQuerySchema.parse({ status: 'OVERDUE', routeId: '7' })).toEqual({
+      status: 'OVERDUE',
+      routeId: '7',
+    });
+    expect(feeFamiliesQuerySchema.safeParse({ routeId: '0' }).error?.issues.map((issue) => issue.message)).toEqual([
+      'El id no es válido.',
+    ]);
+  });
+
+  it('[C-05] [C-11] a list item is a family fee without its payments, under the summary of the month', () => {
+    const item = {
+      family: { id: '1', name: 'López' },
+      passengers: [],
+      dueDay: 10,
+      customDueDay: null,
+      status: null,
+      owedSince: null,
+      next: null,
+    };
+    expect(familyFeeItemSchema.parse({ ...item, payments: [] })).toEqual(item);
+    const list = { month: '2026-12', summary: { upToDate: 1, dueSoon: 0, overdue: 2 }, families: [item] };
+    expect(feeFamiliesResponseSchema.parse(list)).toEqual(list);
+    expect(feeFamiliesResponseSchema.safeParse({ ...list, month: '2026-13' }).success).toBe(false);
   });
 });

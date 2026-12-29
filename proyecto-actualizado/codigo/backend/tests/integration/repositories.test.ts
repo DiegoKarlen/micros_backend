@@ -1615,6 +1615,75 @@ describe('address repository (E-05, E-14, RN-23)', () => {
     await repositories.transactions.run((tx) => fees.lockFamily(sur.scope, sur.family.id, tx));
   });
 
+  it('[C-05] [C-12] lists the families with an active child, by name, by route and by driver', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { fees } = repositories;
+    const [driver, admin] = [await person(), await person()];
+    const activatedAt = new Date('2026-11-20T12:00:00.000Z');
+    const familyWith = async (name: string, data: { activatedAt?: Date | null; deactivatedAt?: Date } = {}) => {
+      const family = await client.family.create({ data: { companyId: sur.id, name } });
+      const passenger = await client.passenger.create({
+        data: {
+          companyId: sur.id,
+          familyId: family.id,
+          firstName: name,
+          lastName: 'Pérez',
+          destinationId: sur.destination.id,
+          status: 'READY',
+          activatedAt,
+          ...data,
+        },
+      });
+      return { family, passenger };
+    };
+    const zeta = await familyWith('Zeta');
+    await familyWith('Alfa');
+    await familyWith('Sin activar', { activatedAt: null });
+    await familyWith('De baja', { deactivatedAt: activatedAt });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: 'Ida',
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+        driverId: driver.id,
+      },
+    });
+    await client.routeAssignment.create({
+      data: { routeId: route.id, passengerId: zeta.passenger.id, createdBy: admin.id },
+    });
+    const data = { familyId: zeta.family.id, paidOn: '2026-12-01', recordedBy: admin.id, note: null };
+    const paid = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-11',
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+    });
+    const undone = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-12',
+      createdAt: new Date('2026-12-02T12:00:00Z'),
+    });
+    await fees.undoPayment(sur.scope, undone.id, new Date());
+
+    const all = await fees.familyFees(sur.scope, {});
+    expect(all.map((one) => one.name)).toEqual(['Alfa', 'Zeta']);
+    expect(all[1]).toEqual({
+      id: zeta.family.id,
+      name: 'Zeta',
+      feeDueDay: null,
+      passengers: [{ id: zeta.passenger.id, firstName: 'Zeta', lastName: 'Pérez', activatedAt, deactivatedAt: null }],
+      // Solo los pagos sin deshacer.
+      payments: [paid],
+    });
+    expect(all[0]!.payments).toEqual([]);
+    expect((await fees.familyFees(sur.scope, { routeId: route.id })).map((one) => one.name)).toEqual(['Zeta']);
+    expect((await fees.familyFees(sur.scope, { driverId: driver.id })).map((one) => one.name)).toEqual(['Zeta']);
+    expect(await fees.familyFees(sur.scope, { driverId: admin.id })).toEqual([]);
+    expect(await fees.familyFees(sur.scope, { routeId: route.id, driverId: admin.id })).toEqual([]);
+    expect(await fees.familyFees(other.scope, { routeId: route.id })).toEqual([]);
+  });
+
   it('[H-03] the attendance of a passenger: her trips in the period and the absences that touch it', async () => {
     const [sur, other] = [await company(), await company()];
     const driver = await person();

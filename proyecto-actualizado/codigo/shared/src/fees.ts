@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from './companies';
 
 /** Qué puede hacer el conductor con las mensualidades (C-12, RN-64). */
 export const feeDriverPermissionSchema = z.enum(['NONE', 'VIEW', 'VIEW_AND_RECORD'], {
@@ -90,6 +91,26 @@ export const familyFeeSchema = z
   })
   .meta({ id: 'FamilyFee' });
 
+/** Una familia del listado de cuotas (C-05): lo mismo que su cuota, sin los pagos. */
+export const familyFeeItemSchema = familyFeeSchema.omit({ payments: true }).meta({ id: 'FamilyFeeItem' });
+
+/** GET /fees/families y su Excel (C-05): por estado y por recorrido. */
+export const feeFamiliesQuerySchema = z
+  .object({ status: feeStatusSchema.optional(), routeId: idSchema.optional() })
+  .meta({ id: 'FeeFamiliesQuery' });
+
+/**
+ * El listado de cuotas (C-05) con el resumen del mes (C-11): cuántas familias hay en cada estado, con el
+ * filtro de recorrido pero sin el de estado, así cada número dice cuántas muestra al tocarlo.
+ */
+export const feeFamiliesResponseSchema = z
+  .object({
+    month: monthSchema,
+    summary: z.object({ upToDate: z.number().int(), dueSoon: z.number().int(), overdue: z.number().int() }),
+    families: z.array(familyFeeItemSchema),
+  })
+  .meta({ id: 'FeeFamiliesResponse' });
+
 /** El día de vencimiento propio de una familia; null vuelve al de la empresa (C-02). */
 export const updateFamilyFeeRequestSchema = z
   .object({ dueDay: dueDaySchema.nullable() })
@@ -111,6 +132,9 @@ export type FeeDriverPermission = z.infer<typeof feeDriverPermissionSchema>;
 export type UpdateFeeSettingsRequest = z.infer<typeof updateFeeSettingsRequestSchema>;
 export type FeeSettings = z.infer<typeof feeSettingsSchema>;
 export type FeeStatus = z.infer<typeof feeStatusSchema>;
+export type FamilyFeeItem = z.infer<typeof familyFeeItemSchema>;
+export type FeeFamiliesQuery = z.infer<typeof feeFamiliesQuerySchema>;
+export type FeeFamiliesResponse = z.infer<typeof feeFamiliesResponseSchema>;
 export type FeePayment = z.infer<typeof feePaymentSchema>;
 export type FamilyFee = z.infer<typeof familyFeeSchema>;
 export type UpdateFamilyFeeRequest = z.infer<typeof updateFamilyFeeRequestSchema>;

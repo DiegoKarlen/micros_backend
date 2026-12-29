@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import {
   familyFeeSchema,
+  feeFamiliesQuerySchema,
+  feeFamiliesResponseSchema,
   feeSettingsSchema,
   idSchema,
   recordFeePaymentRequestSchema,
@@ -21,6 +23,16 @@ export function createFeeController(fees: FeeService) {
     async updateSettings(req: Request, res: Response) {
       const input = updateFeeSettingsRequestSchema.parse(req.body);
       res.json(feeSettingsSchema.parse(await fees.updateSettings(getAccess(res), input)));
+    },
+
+    async families(req: Request, res: Response) {
+      const query = feeFamiliesQuerySchema.parse(req.query);
+      res.json(feeFamiliesResponseSchema.parse(await fees.families(getAccess(res), query)));
+    },
+
+    async exportFamilies(req: Request, res: Response) {
+      const file = await fees.exportFamilies(getAccess(res), feeFamiliesQuerySchema.parse(req.query));
+      res.type(file.contentType).attachment(file.filename).send(file.content);
     },
 
     async family(req: Request, res: Response) {

@@ -85,6 +85,8 @@ const ENDPOINTS: {
       driverPermission: 'VIEW_AND_RECORD',
     },
   },
+  { method: 'get', path: '/fees/families', action: 'fee.family.list', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/fees/families/export', action: 'fee.family.export', doc8: ['ADMIN'] },
   { method: 'get', path: '/fees/families/:family', action: 'fee.family.read', doc8: ['ADMIN', 'DRIVER', 'GUARDIAN'] },
   {
     method: 'patch',

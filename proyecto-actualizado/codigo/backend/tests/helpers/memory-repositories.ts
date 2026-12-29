@@ -540,6 +540,29 @@ export function memoryRepositories() {
             .map(feePayment),
         };
       },
+      async familyFees(scope, { routeId, driverId }) {
+        const reaches = (passengerId: bigint) =>
+          (routeId === undefined && driverId === undefined) ||
+          assignments.some((one) => {
+            const route = routes.find((r) => r.id === one.routeId)!;
+            return (
+              one.passengerId === passengerId &&
+              one.deactivatedAt === null &&
+              (routeId === undefined || route.id === routeId) &&
+              (driverId === undefined || route.driverId === driverId)
+            );
+          });
+        const listed = families
+          .filter((family) => family.companyId === scope.companyId)
+          .filter((family) =>
+            passengers.some(
+              (p) => p.familyId === family.id && p.activatedAt !== null && p.deactivatedAt === null && reaches(p.id),
+            ),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id));
+        const all = await Promise.all(listed.map((family) => this.familyFee(scope, family.id)));
+        return all.map((one) => ({ ...one!, payments: one!.payments.filter((p) => p.undoneAt === null) }));
+      },
       async lockFamily() {},
       async setDueDay(scope, familyId, dueDay) {
         const family = families.find((f) => f.id === familyId && f.companyId === scope.companyId);

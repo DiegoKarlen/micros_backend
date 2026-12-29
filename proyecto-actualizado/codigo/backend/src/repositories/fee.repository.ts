@@ -73,6 +73,11 @@ export interface FeeRepository {
   ): Promise<void>;
   /** La familia de la empresa activa con sus chicos y sus pagos; null si no es de ella (RN-08). */
   familyFee(scope: CompanyScope, familyId: bigint, tx?: Tx): Promise<FamilyFeeRecord | null>;
+  /**
+   * Las familias con algún chico activo (C-05), por nombre, con sus pagos sin deshacer. Con `routeId` o
+   * `driverId`, solo las que tienen un chico en ese recorrido o en uno de ese conductor.
+   */
+  familyFees(scope: CompanyScope, filter: { routeId?: bigint; driverId?: bigint }): Promise<FamilyFeeRecord[]>;
   /** Bloquea la familia hasta que termine la transacción, para que dos pagos a la vez no marquen el mismo mes. */
   lockFamily(scope: CompanyScope, familyId: bigint, tx: Tx): Promise<void>;
   /** El día de vencimiento propio de la familia; null vuelve al de la empresa (C-02). */
@@ -170,6 +175,37 @@ export function createFeeRepository(prisma: PrismaClient): FeeRepository {
       if (!row) return null;
       const { feePayments, ...family } = row;
       return { ...family, payments: feePayments.map(toPayment) };
+    },
+
+    async familyFees(scope, { routeId, driverId }) {
+      const route = routeId === undefined && driverId === undefined ? undefined : { id: routeId, driverId };
+      const rows = await prisma.family.findMany({
+        where: companyWhere(scope, {
+          passengers: {
+            some: {
+              activatedAt: { not: null },
+              deactivatedAt: null,
+              ...(route && { routeAssignments: { some: { deactivatedAt: null, route } } }),
+            },
+          },
+        }),
+        select: {
+          id: true,
+          name: true,
+          feeDueDay: true,
+          passengers: {
+            select: { id: true, firstName: true, lastName: true, activatedAt: true, deactivatedAt: true },
+            orderBy: [{ firstName: 'asc' }, { id: 'asc' }],
+          },
+          feePayments: {
+            where: { undoneAt: null },
+            select: paymentSelect,
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          },
+        },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      return rows.map(({ feePayments, ...family }) => ({ ...family, payments: feePayments.map(toPayment) }));
     },
 
     async lockFamily(scope, familyId, tx) {
