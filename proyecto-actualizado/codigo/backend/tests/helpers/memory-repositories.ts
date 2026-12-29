@@ -1,4 +1,4 @@
-import type { FeeSettingsRecord } from '../../src/repositories/fee.repository';
+import type { FeePaymentRecord, FeeSettingsRecord } from '../../src/repositories/fee.repository';
 import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
 import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../src/repositories/address.repository';
@@ -60,7 +60,7 @@ interface StoredFamilyRole {
 
 type StoredPassenger = Omit<PassengerRecord, 'destination'> & PassengerData & { companyId: bigint };
 
-type StoredFamily = FamilyRecord & { companyId: bigint };
+type StoredFamily = FamilyRecord & { companyId: bigint; feeDueDay?: number | null };
 
 /** Un domicilio: llega a la empresa por su familia. */
 interface StoredAddress extends Omit<AddressRecord, 'pendingChange'> {
@@ -191,8 +191,9 @@ export function memoryRepositories() {
   const devices: { id: bigint; userId: bigint }[] = [];
   const companies: CompanyRecord[] = [];
   /** Las mensualidades de cada empresa (C-01): si está prendido y su configuración. */
-  const feeSettings = new Map<bigint, { enabled: boolean; settings: FeeSettingsRecord }>();
+  const feeSettings = new Map<bigint, { enabled: boolean; enabledOn: string | null; settings: FeeSettingsRecord }>();
   const members: StoredMember[] = [];
+  const feePayments: (Omit<FeePaymentRecord, 'recordedBy'> & { recordedBy: bigint })[] = [];
   const familyRoles: StoredFamilyRole[] = [];
   const passengers: StoredPassenger[] = [];
   const families: StoredFamily[] = [];
@@ -258,6 +259,10 @@ export function memoryRepositories() {
     status: user.status,
   });
   const find = (userId: bigint) => users.find((user) => user.id === userId);
+  const feePayment = ({ recordedBy, ...one }: (typeof feePayments)[number]): FeePaymentRecord => {
+    const user = find(recordedBy)!;
+    return { ...one, recordedBy: { id: user.id, firstName: user.firstName, lastName: user.lastName } };
+  };
   const vehicleRecord = ({ companyId: _companyId, regularDriverId, ...row }: StoredVehicle) => {
     const driver = regularDriverId === null ? undefined : find(regularDriverId);
     return {
@@ -503,10 +508,62 @@ export function memoryRepositories() {
     fees: {
       async settings(scope) {
         const saved = feeSettings.get(scope.companyId);
-        return { enabled: saved?.enabled ?? false, settings: saved ? { ...saved.settings } : null };
+        return {
+          enabled: saved?.enabled ?? false,
+          enabledOn: saved?.enabledOn ?? null,
+          settings: saved ? { ...saved.settings } : null,
+        };
       },
-      async saveSettings(scope, enabled, settings) {
-        feeSettings.set(scope.companyId, { enabled, settings: { ...settings } });
+      async saveSettings(scope, { enabled, enabledOn, settings }) {
+        feeSettings.set(scope.companyId, { enabled, enabledOn, settings: { ...settings } });
+      },
+      async familyFee(scope, familyId) {
+        const family = families.find((f) => f.id === familyId && f.companyId === scope.companyId);
+        if (!family) return null;
+        return {
+          id: family.id,
+          name: family.name,
+          feeDueDay: family.feeDueDay ?? null,
+          passengers: passengers
+            .filter((p) => p.familyId === familyId)
+            .sort((a, b) => a.firstName.localeCompare(b.firstName) || Number(a.id - b.id))
+            .map(({ id, firstName, lastName, activatedAt, deactivatedAt }) => ({
+              id,
+              firstName,
+              lastName,
+              activatedAt,
+              deactivatedAt,
+            })),
+          payments: feePayments
+            .filter((one) => one.familyId === familyId)
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || Number(b.id - a.id))
+            .map(feePayment),
+        };
+      },
+      async lockFamily() {},
+      async setDueDay(scope, familyId, dueDay) {
+        const family = families.find((f) => f.id === familyId && f.companyId === scope.companyId);
+        if (family) family.feeDueDay = dueDay;
+      },
+      async createPayment(scope, payment) {
+        if (!families.some((f) => f.id === payment.familyId && f.companyId === scope.companyId)) {
+          throw new Error('family of another company');
+        }
+        const stored = { id: id(), ...payment, undoneAt: null };
+        feePayments.push(stored);
+        return feePayment(stored);
+      },
+      async findPayment(scope, paymentId) {
+        const found = feePayments.find((one) => one.id === paymentId);
+        const own = found && families.some((f) => f.id === found.familyId && f.companyId === scope.companyId);
+        return own ? feePayment(found) : null;
+      },
+      async undoPayment(scope, paymentId, now) {
+        const found = feePayments.find((one) => one.id === paymentId);
+        const own = found && families.some((f) => f.id === found.familyId && f.companyId === scope.companyId);
+        if (!own || found.undoneAt) return false;
+        found.undoneAt = now;
+        return true;
       },
     },
 

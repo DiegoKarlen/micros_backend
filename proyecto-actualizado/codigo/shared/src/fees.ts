@@ -46,6 +46,72 @@ export const updateFeeSettingsRequestSchema = z
 
 export const feeSettingsSchema = updateFeeSettingsRequestSchema.meta({ id: 'FeeSettings' });
 
+/** Al día, por vencer o vencida (C-03, RN-62). */
+export const feeStatusSchema = z.enum(['UP_TO_DATE', 'DUE_SOON', 'OVERDUE'], { error: 'Elegí un estado.' });
+
+const monthSchema = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+  .describe('AAAA-MM');
+const personSchema = z.object({ id: z.string(), firstName: z.string(), lastName: z.string() });
+
+/** Un mes pagado (C-04, C-10): quién lo registró y, si se deshizo, cuándo. */
+export const feePaymentSchema = z
+  .object({
+    id: z.string(),
+    month: monthSchema,
+    paidOn: z.iso.date(),
+    note: z.string().nullable(),
+    recordedBy: personSchema,
+    createdAt: z.iso.datetime(),
+    undoneAt: z.iso.datetime().nullable(),
+  })
+  .meta({ id: 'FeePayment' });
+
+/**
+ * La cuota de una familia (C-09, C-10). Sin chicos activos no debe nada: `status`, `owedSince` y `next`
+ * son nulos.
+ */
+export const familyFeeSchema = z
+  .object({
+    family: z.object({ id: z.string(), name: z.string() }),
+    passengers: z.array(z.object({ id: z.string(), firstName: z.string(), lastName: z.string() })),
+    /** El que vale: el propio de la familia o, si no tiene, el de la empresa (C-02). */
+    dueDay: z.number().int(),
+    /** El propio de la familia; null si usa el de la empresa (C-02). */
+    customDueDay: z.number().int().nullable(),
+    status: feeStatusSchema.nullable(),
+    /** El mes más viejo vencido sin pagar (C-05). */
+    owedSince: monthSchema.nullable(),
+    /** El mes que marca «Registrar pago» y cuándo vence (C-04, C-09). */
+    next: z.object({ month: monthSchema, dueDate: z.iso.date() }).nullable(),
+    /** Los pagos, del más nuevo al más viejo, también los deshechos (C-10). */
+    payments: z.array(feePaymentSchema),
+  })
+  .meta({ id: 'FamilyFee' });
+
+/** El día de vencimiento propio de una familia; null vuelve al de la empresa (C-02). */
+export const updateFamilyFeeRequestSchema = z
+  .object({ dueDay: dueDaySchema.nullable() })
+  .meta({ id: 'UpdateFamilyFeeRequest' });
+
+/** Registra el mes más viejo sin pagar, con la fecha de hoy y una nota opcional (C-04). */
+export const recordFeePaymentRequestSchema = z
+  .object({
+    note: z
+      .string({ error: 'Escribí la nota.' })
+      .trim()
+      .max(255, 'La nota puede tener hasta 255 letras.')
+      .transform((note) => note || null)
+      .optional(),
+  })
+  .meta({ id: 'RecordFeePaymentRequest' });
+
 export type FeeDriverPermission = z.infer<typeof feeDriverPermissionSchema>;
 export type UpdateFeeSettingsRequest = z.infer<typeof updateFeeSettingsRequestSchema>;
 export type FeeSettings = z.infer<typeof feeSettingsSchema>;
+export type FeeStatus = z.infer<typeof feeStatusSchema>;
+export type FeePayment = z.infer<typeof feePaymentSchema>;
+export type FamilyFee = z.infer<typeof familyFeeSchema>;
+export type UpdateFamilyFeeRequest = z.infer<typeof updateFamilyFeeRequestSchema>;
+export type RecordFeePaymentRequest = z.infer<typeof recordFeePaymentRequestSchema>;
