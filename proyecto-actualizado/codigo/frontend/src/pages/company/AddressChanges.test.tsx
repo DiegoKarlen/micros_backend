@@ -98,7 +98,7 @@ describe('address changes', () => {
     const { user } = open([moved]);
     await user.click(within(await card(CHANGED)).getByRole('button', { name: 'No aceptar' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Sigue valiendo la dirección de antes.');
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
     expect(await card(CHANGED)).toBeInTheDocument();
   });
 
