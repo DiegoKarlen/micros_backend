@@ -1,3 +1,4 @@
+import type { FeeSettingsRecord } from '../../src/repositories/fee.repository';
 import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
 import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../src/repositories/address.repository';
@@ -189,6 +190,8 @@ export function memoryRepositories() {
   const resets: StoredReset[] = [];
   const devices: { id: bigint; userId: bigint }[] = [];
   const companies: CompanyRecord[] = [];
+  /** Las mensualidades de cada empresa (C-01): si está prendido y su configuración. */
+  const feeSettings = new Map<bigint, { enabled: boolean; settings: FeeSettingsRecord }>();
   const members: StoredMember[] = [];
   const familyRoles: StoredFamilyRole[] = [];
   const passengers: StoredPassenger[] = [];
@@ -496,6 +499,16 @@ export function memoryRepositories() {
 
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
+
+    fees: {
+      async settings(scope) {
+        const saved = feeSettings.get(scope.companyId);
+        return { enabled: saved?.enabled ?? false, settings: saved ? { ...saved.settings } : null };
+      },
+      async saveSettings(scope, enabled, settings) {
+        feeSettings.set(scope.companyId, { enabled, settings: { ...settings } });
+      },
+    },
 
     users: {
       async findById(userId) {

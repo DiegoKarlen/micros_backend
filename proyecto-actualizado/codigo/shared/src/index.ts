@@ -17,3 +17,4 @@ export * from './trips';
 export * from './absences';
 export * from './tracking';
 export * from './addresses-by-date';
+export * from './fees';

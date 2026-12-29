@@ -21,6 +21,7 @@ import { createMemberService, type MemberService } from './member.service';
 import { createParameterService, type ParameterService } from './parameter.service';
 import { createPermissionService, type PermissionService } from './permission.service';
 import { createDestinationService, type DestinationService } from './destination.service';
+import { createFeeService, type FeeService } from './fee.service';
 import { createMembershipService, type MembershipService } from './membership.service';
 import { createPlaceService, type PlaceService } from './place.service';
 import { createRetentionService, type RetentionService } from './retention.service';
@@ -55,6 +56,7 @@ export interface Services {
   membership: MembershipService;
   vehicles: VehicleService;
   destinations: DestinationService;
+  fees: FeeService;
   places: PlaceService;
   passengers: PassengerService;
   weeklyPlans: WeeklyPlanService;
@@ -186,6 +188,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
       clock: deps.clock,
     }),
     destinations: createDestinationService(shared),
+    fees: createFeeService(shared),
     places: createPlaceService({ companies: repositories.companies, places: deps.places }),
     passengers: createPassengerService({ ...shared, invitationService: invitations }),
     weeklyPlans: createWeeklyPlanService({ ...shared, routeEditor }),

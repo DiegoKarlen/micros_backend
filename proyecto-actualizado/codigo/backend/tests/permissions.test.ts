@@ -66,6 +66,23 @@ const ENDPOINTS: {
   { method: 'get', path: '/trips/:trip/locations', action: 'trip.path', doc8: ['ADMIN'] },
   { method: 'get', path: '/companies/current', action: 'company.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'patch', path: '/companies/current', action: 'company.update', doc8: ['ADMIN'], body: { name: 'Sur' } },
+  { method: 'get', path: '/fees/settings', action: 'fee.settings.read', doc8: ['ADMIN'] },
+  {
+    method: 'put',
+    path: '/fees/settings',
+    action: 'fee.settings.update',
+    doc8: ['ADMIN'],
+    body: {
+      enabled: true,
+      dueDay: 10,
+      reminderDaysBefore: 3,
+      remindOnDueDay: true,
+      repeatEveryDays: 3,
+      reminderTime: '09:00',
+      reminderText: 'Vence la cuota.',
+      driverPermission: 'NONE',
+    },
+  },
   { method: 'get', path: '/members', action: 'member.list', doc8: ['ADMIN'] },
   { method: 'get', path: '/members/:member', action: 'member.read', doc8: ['ADMIN'] },
   {
