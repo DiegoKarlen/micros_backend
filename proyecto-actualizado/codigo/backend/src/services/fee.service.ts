@@ -150,7 +150,8 @@ export function createFeeService(deps: {
    */
   function firstMonthOf(family: FamilyFeeRecord, { enabledOn }: EnabledFees, dueDay: number, timeZone: string) {
     const [first] = family.passengers
-      .flatMap((one) => (one.activatedAt ? [dateInZone(one.activatedAt, timeZone)] : []))
+      .filter((one) => one.activatedAt !== null)
+      .map((one) => dateInZone(one.activatedAt!, timeZone))
       .sort();
     const enabledMonth = enabledOn.slice(0, 7);
     const sinceEnabled = enabledOn <= dueDateOf(enabledMonth, dueDay) ? enabledMonth : nextMonth(enabledMonth);
@@ -250,7 +251,9 @@ export function createFeeService(deps: {
       return transactions.run(async (tx) => {
         const stored = await enabledSettings(scope, tx);
         await fees.lockFamily(scope, familyId, tx);
-        const family = await reach(access, stored, await fees.familyFee(scope, familyId, tx), true);
+        // Solo el administrador (la matriz): llega a todas las familias de la empresa.
+        const family = await fees.familyFee(scope, familyId, tx);
+        if (!family) throw notFound();
         if (family.feeDueDay !== dueDay) {
           await fees.setDueDay(scope, familyId, dueDay, tx);
           await changeLog.record(

@@ -286,6 +286,22 @@ describe('quién ve y registra cuotas (C-01, C-09, C-12, RN-63)', () => {
     expect((await world.fees.get(world.driver, other.familyId)).status).toBe(404);
     expect((await world.fees.pay({}, world.driver, other.familyId)).status).toBe(404);
     expect((await world.fees.patch({ dueDay: 5 }, world.driver)).status).toBe(403);
+    // Ni la de un chico que va con otro conductor, ni en un recorrido sin conductor.
+    const otherDriver = await world.userWith(['DRIVER']);
+    world.memory.assign(other.id, null, world.memory.addRoute(world.company.id, otherDriver.userId, 'Ida').id);
+    world.memory.assign(other.id, null, world.memory.addRoute(world.company.id, null, 'Vuelta').id);
+    expect((await world.fees.get(world.driver, other.familyId)).status).toBe(404);
+    expect((await world.fees.get(otherDriver, other.familyId)).status).toBe(200);
+  });
+
+  it('[C-12] with VIEW the driver cannot undo even what he recorded before', async () => {
+    const world = await feeWorld();
+    const paid = (await world.fees.pay({}, world.driver)).body.payments[0].id as string;
+    await world.enable('VIEW');
+    const refused = await world.fees.undo(paid, world.driver);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toEqual({ code: 'FORBIDDEN', message: permissionMessages.forbidden });
+    expect((await world.fees.get()).body.payments[0].undoneAt).toBeNull();
   });
 
   it('[C-09] [RN-63] the guardian sees the fee of his own family, only his children; the authorized person sees nothing', async () => {
