@@ -106,7 +106,7 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/me` | Mis datos, mis empresas y roles, y la empresa activa. | Todos | A-02, A-09 |
+| GET | `/me` | Mis datos, mis empresas (con sus roles y su zona horaria, RNF-19) y la empresa activa. | Todos | A-02, A-09 |
 | PATCH | `/me` | Cambia nombre, apellido y teléfono. | Todos | A-09 |
 | PUT | `/me/password` | Cambia la contraseña. Cierra las otras sesiones. | Todos | A-09 |
 | DELETE | `/me` | Borrado lógico de la cuenta, con las restricciones de RN-07. | Todos | A-10 |

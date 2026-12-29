@@ -1534,13 +1534,18 @@
                       "AUTHORIZED"
                     ]
                   }
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)"
                 }
               },
               "required": [
                 "id",
                 "name",
                 "status",
-                "roles"
+                "roles",
+                "timeZone"
               ]
             }
           }
@@ -4662,13 +4667,18 @@
                       "AUTHORIZED"
                     ]
                   }
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)"
                 }
               },
               "required": [
                 "id",
                 "name",
                 "status",
-                "roles"
+                "roles",
+                "timeZone"
               ]
             }
           }
@@ -4717,13 +4727,18 @@
             "AUTHORIZED"
           ]
         }
+      },
+      "timeZone": {
+        "type": "string",
+        "description": "Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)"
       }
     },
     "required": [
       "id",
       "name",
       "status",
-      "roles"
+      "roles",
+      "timeZone"
     ]
   },
   "pageSchema": {
@@ -6666,13 +6681,18 @@
                       "AUTHORIZED"
                     ]
                   }
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)"
                 }
               },
               "required": [
                 "id",
                 "name",
                 "status",
-                "roles"
+                "roles",
+                "timeZone"
               ]
             }
           }
