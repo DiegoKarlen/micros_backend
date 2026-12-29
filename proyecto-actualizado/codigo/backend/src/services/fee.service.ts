@@ -67,6 +67,12 @@ const paymentLog = ({ familyId, month, paidOn, note }: FeePaymentRecord) => ({
   note,
 });
 
+/** El módulo prendido: su configuración y desde cuándo (D-51). */
+interface EnabledFees {
+  enabledOn: string;
+  settings: FeeSettingsRecord;
+}
+
 export function createFeeService(deps: {
   fees: FeeRepository;
   companies: CompanyRepository;
@@ -89,11 +95,14 @@ export function createFeeService(deps: {
     return { date: dateInZone(clock(), timeZone), timeZone };
   }
 
-  /** Apagado, el módulo no existe para nadie (C-01, RN-60). */
-  async function enabledSettings(scope: CompanyScope, tx?: Tx) {
+  /**
+   * Apagado, el módulo no existe para nadie (C-01, RN-60). Prendido siempre tiene su fila y el día en que
+   * se prendió: los guarda `updateSettings` (o la migración, para las que ya lo tenían).
+   */
+  async function enabledSettings(scope: CompanyScope, tx?: Tx): Promise<EnabledFees> {
     const stored = await fees.settings(scope, tx);
     if (!stored.enabled) throw notFound();
-    return stored;
+    return { enabledOn: stored.enabledOn!, settings: stored.settings! };
   }
 
   /** Si el conductor maneja un recorrido de algún chico de la familia (C-12, como RN-25). */
@@ -115,18 +124,18 @@ export function createFeeService(deps: {
    */
   async function reach(
     access: Access,
-    stored: StoredFeeSettings,
+    { settings }: EnabledFees,
     family: FamilyFeeRecord | null,
-    need: 'VIEW' | 'RECORD',
+    record: boolean,
   ): Promise<FamilyFeeRecord> {
     if (!family) throw notFound();
     if (isAdmin(access)) return family;
     const scope = companyScopeOf(access);
-    const permission = (stored.settings ?? DEFAULT_FEE_SETTINGS).driverPermission;
-    const allowed = permission === 'VIEW_AND_RECORD' || (permission === 'VIEW' && need === 'VIEW');
+    const permission = settings.driverPermission;
+    const allowed = permission === 'VIEW_AND_RECORD' || (permission === 'VIEW' && !record);
     const driver = access.roles.has('DRIVER');
     if (driver && allowed && (await drives(scope, access.userId, family))) return family;
-    if (need === 'VIEW' && access.roles.has('GUARDIAN')) {
+    if (!record && access.roles.has('GUARDIAN')) {
       const { passengers } = await familyAccess.family(access, family.id);
       const mine = new Set(passengers.map((one) => one.id));
       return { ...family, passengers: family.passengers.filter((one) => mine.has(one.id)) };
@@ -135,40 +144,38 @@ export function createFeeService(deps: {
     throw notFound();
   }
 
-  /** Desde qué mes debe la familia (D-51), o null si nunca tuvo un chico activo. */
-  function firstMonthOf(
-    family: FamilyFeeRecord,
-    stored: StoredFeeSettings,
-    dueDay: number,
-    day: { date: string; timeZone: string },
-  ) {
-    const activations = family.passengers
-      .map((one) => one.activatedAt)
-      .filter((at): at is Date => at !== null)
-      .map((at) => dateInZone(at, day.timeZone))
+  /**
+   * Desde qué mes debe la familia (D-51): el del primer chico activo o, si es más tarde, el primer
+   * vencimiento desde que se prendió el módulo. Solo para una familia que tuvo alguno.
+   */
+  function firstMonthOf(family: FamilyFeeRecord, { enabledOn }: EnabledFees, dueDay: number, timeZone: string) {
+    const [first] = family.passengers
+      .flatMap((one) => (one.activatedAt ? [dateInZone(one.activatedAt, timeZone)] : []))
       .sort();
-    if (activations.length === 0) return null;
-    // Lo de antes de prender el módulo no se debe: desde el primer vencimiento después (D-51).
-    const enabledOn = stored.enabledOn ?? day.date;
     const enabledMonth = enabledOn.slice(0, 7);
     const sinceEnabled = enabledOn <= dueDateOf(enabledMonth, dueDay) ? enabledMonth : nextMonth(enabledMonth);
-    const sinceActive = firstFeeMonth(activations[0]!);
-    return sinceActive > sinceEnabled ? sinceActive : sinceEnabled;
+    return [firstFeeMonth(first!), sinceEnabled].sort()[1]!;
   }
 
   function familyDto(
     family: FamilyFeeRecord,
-    stored: StoredFeeSettings,
+    enabled: EnabledFees,
     day: { date: string; timeZone: string },
   ): FamilyFee {
-    const settings = stored.settings ?? DEFAULT_FEE_SETTINGS;
+    const { settings } = enabled;
     const dueDay = family.feeDueDay ?? settings.dueDay;
     const active = family.passengers.filter((one) => one.activatedAt !== null && one.deactivatedAt === null);
-    const firstMonth = firstMonthOf(family, stored, dueDay, day);
     const paidMonths = new Set(family.payments.filter((one) => one.undoneAt === null).map((one) => one.month));
+    // Sin chicos activos no debe nada (RN-62).
     const state =
-      active.length > 0 && firstMonth !== null
-        ? feeStateOf({ firstMonth, paidMonths, dueDay, daysBefore: settings.reminderDaysBefore, today: day.date })
+      active.length > 0
+        ? feeStateOf({
+            firstMonth: firstMonthOf(family, enabled, dueDay, day.timeZone),
+            paidMonths,
+            dueDay,
+            daysBefore: settings.reminderDaysBefore,
+            today: day.date,
+          })
         : null;
     return {
       family: { id: family.id.toString(), name: family.name },
@@ -194,15 +201,9 @@ export function createFeeService(deps: {
     };
   }
 
-  /** La cuota como la ve quien pide, después de un cambio. */
-  async function reload(scope: CompanyScope, seen: FamilyFeeRecord, stored: StoredFeeSettings, tx: Tx) {
-    const fresh = (await fees.familyFee(scope, seen.id, tx))!;
-    const visible = new Set(seen.passengers.map((one) => one.id));
-    return familyDto(
-      { ...fresh, passengers: fresh.passengers.filter((one) => visible.has(one.id)) },
-      stored,
-      await today(scope),
-    );
+  /** La cuota después de un cambio. Solo cambian la empresa y el conductor, que ven a todos los chicos. */
+  async function reload(scope: CompanyScope, familyId: bigint, enabled: EnabledFees, tx: Tx) {
+    return familyDto((await fees.familyFee(scope, familyId, tx))!, enabled, await today(scope));
   }
 
   return {
@@ -240,7 +241,7 @@ export function createFeeService(deps: {
     async family(access, familyId) {
       const scope = companyScopeOf(access);
       const stored = await enabledSettings(scope);
-      const family = await reach(access, stored, await fees.familyFee(scope, familyId), 'VIEW');
+      const family = await reach(access, stored, await fees.familyFee(scope, familyId), false);
       return familyDto(family, stored, await today(scope));
     },
 
@@ -249,7 +250,7 @@ export function createFeeService(deps: {
       return transactions.run(async (tx) => {
         const stored = await enabledSettings(scope, tx);
         await fees.lockFamily(scope, familyId, tx);
-        const family = await reach(access, stored, await fees.familyFee(scope, familyId, tx), 'RECORD');
+        const family = await reach(access, stored, await fees.familyFee(scope, familyId, tx), true);
         if (family.feeDueDay !== dueDay) {
           await fees.setDueDay(scope, familyId, dueDay, tx);
           await changeLog.record(
@@ -265,7 +266,7 @@ export function createFeeService(deps: {
             tx,
           );
         }
-        return reload(scope, family, stored, tx);
+        return reload(scope, family.id, stored, tx);
       });
     },
 
@@ -276,7 +277,7 @@ export function createFeeService(deps: {
         const stored = await enabledSettings(scope, tx);
         // Dos pagos a la vez no marcan el mismo mes.
         await fees.lockFamily(scope, familyId, tx);
-        const family = await reach(access, stored, await fees.familyFee(scope, familyId, tx), 'RECORD');
+        const family = await reach(access, stored, await fees.familyFee(scope, familyId, tx), true);
         const { next } = familyDto(family, stored, day);
         if (!next) throw new AppError(409, 'FEE_NOT_STARTED', feeMessages.notStarted);
         const payment = await fees.createPayment(
@@ -302,7 +303,7 @@ export function createFeeService(deps: {
           },
           tx,
         );
-        return reload(scope, family, stored, tx);
+        return reload(scope, family.id, stored, tx);
       });
     },
 
@@ -313,7 +314,7 @@ export function createFeeService(deps: {
         const payment = await fees.findPayment(scope, paymentId, tx);
         if (!payment) throw notFound();
         await fees.lockFamily(scope, payment.familyId, tx);
-        const family = await reach(access, stored, await fees.familyFee(scope, payment.familyId, tx), 'RECORD');
+        const family = await reach(access, stored, await fees.familyFee(scope, payment.familyId, tx), true);
         // El conductor deshace solo lo que registró él.
         if (!isAdmin(access) && payment.recordedBy.id !== access.userId) {
           throw new AppError(403, 'FORBIDDEN', feeMessages.othersPayment);
@@ -331,7 +332,7 @@ export function createFeeService(deps: {
             tx,
           );
         }
-        return reload(scope, family, stored, tx);
+        return reload(scope, family.id, stored, tx);
       });
     },
   };

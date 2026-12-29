@@ -234,6 +234,31 @@ describe('mensualidades desde que se prende el módulo (D-51)', () => {
   });
 });
 
+describe('desde cuándo debe (D-51)', () => {
+  it('[D-51] turned on the very due day, that month is owed', async () => {
+    const world = await feeWorld();
+    const settings = { ...DEFAULT_FEE_SETTINGS, driverPermission: 'VIEW_AND_RECORD' as const };
+    const turnOn = (enabledOn: string) =>
+      world.memory.repositories.fees.saveSettings(world.scope, { enabled: true, enabledOn, settings });
+    await turnOn('2026-12-10');
+    expect((await world.fees.get()).body).toMatchObject({ owedSince: '2026-12', next: { month: '2026-12' } });
+    await turnOn('2026-12-11');
+    expect((await world.fees.get()).body).toMatchObject({ status: 'UP_TO_DATE', next: { month: '2027-01' } });
+  });
+
+  it('[D-51] [C-03] counts from the child activated first, whatever the order of the children', async () => {
+    const world = await feeWorld();
+    // Zoe va después de Ana en la lista, pero se activó antes.
+    world.memory.addPassenger(world.company.id, {
+      firstName: 'Zoe',
+      familyId: world.familyId,
+      status: 'READY',
+      activatedAt: new Date('2026-10-20T15:00:00Z'),
+    });
+    expect((await world.fees.get()).body).toMatchObject({ owedSince: '2026-10', next: { month: '2026-10' } });
+  });
+});
+
 describe('quién ve y registra cuotas (C-01, C-09, C-12, RN-63)', () => {
   it('[C-12] the driver sees and records only what the company allowed, and only for the families of his routes', async () => {
     const world = await feeWorld('NONE');
