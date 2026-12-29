@@ -1,3 +1,5 @@
+import type { DevicePlatform } from '../../src/repositories/device.repository';
+import type { NotificationType } from '@micros/shared';
 import type { FeeSettingsRecord } from '../../src/repositories/fee.repository';
 import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
@@ -188,7 +190,9 @@ export function memoryRepositories() {
   const sessions: StoredSession[] = [];
   const attempts: { email: string; ip: string; succeeded: boolean; createdAt: Date }[] = [];
   const resets: StoredReset[] = [];
-  const devices: { id: bigint; userId: bigint }[] = [];
+  const devices: { id: bigint; userId: bigint; pushToken: string; platform: DevicePlatform; lastUsedAt: Date }[] = [];
+  /** Minutos de «llegando» y tipos de aviso apagados de cada persona (F-13). */
+  const preferences = new Map<bigint, { arrivingNoticeMinutes: number; types: Map<NotificationType, boolean> }>();
   const companies: CompanyRecord[] = [];
   /** Las mensualidades de cada empresa (C-01): si está prendido y su configuración. */
   const feeSettings = new Map<bigint, { enabled: boolean; settings: FeeSettingsRecord }>();
@@ -500,6 +504,43 @@ export function memoryRepositories() {
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
 
+    devices: {
+      async register(userId, tokenFamily, { pushToken, platform }, now) {
+        let device = devices.find((one) => one.pushToken === pushToken);
+        if (device) Object.assign(device, { userId, platform, lastUsedAt: now });
+        else devices.push((device = { id: id(), userId, pushToken, platform, lastUsedAt: now }));
+        const own = sessions.filter((one) => one.userId === userId && one.tokenFamily === tokenFamily);
+        const stale = new Set(own.map((one) => one.deviceId).filter((one) => one !== null && one !== device.id));
+        for (const session of own) session.deviceId = device.id;
+        for (let i = devices.length - 1; i >= 0; i--) {
+          if (devices[i]!.userId === userId && stale.has(devices[i]!.id)) devices.splice(i, 1);
+        }
+      },
+      async remove(userId, pushToken) {
+        const index = devices.findIndex((one) => one.userId === userId && one.pushToken === pushToken);
+        if (index >= 0) devices.splice(index, 1);
+      },
+    },
+
+    notificationPreferences: {
+      async find(userId) {
+        const saved = preferences.get(userId);
+        return {
+          arrivingNoticeMinutes: saved?.arrivingNoticeMinutes ?? 5,
+          disabled: [...(saved?.types ?? [])]
+            .filter(([, active]) => !active)
+            .map(([type]) => type)
+            .sort(),
+        };
+      },
+      async save(userId, { arrivingNoticeMinutes, types }) {
+        const saved = preferences.get(userId) ?? { arrivingNoticeMinutes: 5, types: new Map() };
+        if (arrivingNoticeMinutes !== undefined) saved.arrivingNoticeMinutes = arrivingNoticeMinutes;
+        for (const [type, active] of Object.entries(types)) saved.types.set(type as NotificationType, active);
+        preferences.set(userId, saved);
+      },
+    },
+
     fees: {
       async settings(scope) {
         const saved = feeSettings.get(scope.companyId);
@@ -635,7 +676,8 @@ export function memoryRepositories() {
           if (session.userId !== userId || session.tokenFamily !== tokenFamily) continue;
           session.revokedAt ??= now;
           if (session.deviceId !== null) {
-            const index = devices.findIndex((device) => device.id === session.deviceId);
+            // Solo si sigue siendo suyo: otra cuenta pudo registrar el mismo token después.
+            const index = devices.findIndex((device) => device.id === session.deviceId && device.userId === userId);
             if (index >= 0) devices.splice(index, 1);
           }
         }
@@ -1939,7 +1981,13 @@ export function memoryRepositories() {
       find(userId)!.isSystemAdmin = true;
     },
     attachDevice: (sessionFamily: string) => {
-      const device = { id: id(), userId: sessions.find((s) => s.tokenFamily === sessionFamily)!.userId };
+      const device = {
+        id: id(),
+        userId: sessions.find((s) => s.tokenFamily === sessionFamily)!.userId,
+        pushToken: `token-${nextId}`,
+        platform: 'ANDROID' as const,
+        lastUsedAt: new Date(),
+      };
       devices.push(device);
       for (const session of sessions) if (session.tokenFamily === sessionFamily) session.deviceId = device.id;
       return device;

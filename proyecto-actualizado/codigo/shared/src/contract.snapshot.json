@@ -2552,6 +2552,15 @@
       }
     }
   },
+  "devicePlatformSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "ANDROID",
+      "IOS",
+      "WEB"
+    ]
+  },
   "documentNumberSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string"
@@ -4726,6 +4735,90 @@
       "roles"
     ]
   },
+  "notificationPreferencesSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/NotificationPreferences",
+    "$defs": {
+      "NotificationPreferences": {
+        "type": "object",
+        "properties": {
+          "arrivingNoticeMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "types": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "DEPARTED",
+                "ARRIVING",
+                "BOARDED",
+                "NO_SHOW",
+                "DROPPED_OFF",
+                "ARRIVED_AT_DESTINATION",
+                "LEFT_DESTINATION",
+                "DELAYED",
+                "ABSENCE",
+                "CORRECTION",
+                "ADDRESS",
+                "FEE",
+                "MEMBERSHIP",
+                "MESSAGE",
+                "OTHER"
+              ]
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "required": [
+              "DEPARTED",
+              "ARRIVING",
+              "BOARDED",
+              "NO_SHOW",
+              "DROPPED_OFF",
+              "ARRIVED_AT_DESTINATION",
+              "LEFT_DESTINATION",
+              "DELAYED",
+              "ABSENCE",
+              "CORRECTION",
+              "ADDRESS",
+              "FEE",
+              "MEMBERSHIP",
+              "MESSAGE",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "arrivingNoticeMinutes",
+          "types"
+        ]
+      }
+    }
+  },
+  "notificationTypeSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "DEPARTED",
+      "ARRIVING",
+      "BOARDED",
+      "NO_SHOW",
+      "DROPPED_OFF",
+      "ARRIVED_AT_DESTINATION",
+      "LEFT_DESTINATION",
+      "DELAYED",
+      "ABSENCE",
+      "CORRECTION",
+      "ADDRESS",
+      "FEE",
+      "MEMBERSHIP",
+      "MESSAGE",
+      "OTHER"
+    ]
+  },
   "pageSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "default": 1,
@@ -5523,6 +5616,34 @@
           "contactName",
           "contactPhone",
           "contactEmail"
+        ]
+      }
+    }
+  },
+  "registerDeviceRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RegisterDeviceRequest",
+    "$defs": {
+      "RegisterDeviceRequest": {
+        "type": "object",
+        "properties": {
+          "pushToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS",
+              "WEB"
+            ]
+          }
+        },
+        "required": [
+          "pushToken",
+          "platform"
         ]
       }
     }
@@ -8973,6 +9094,48 @@
           "phone": {
             "type": "string",
             "pattern": "^\\+?[\\d\\s()-]{6,30}$"
+          }
+        }
+      }
+    }
+  },
+  "updateNotificationPreferencesRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateNotificationPreferencesRequest",
+    "$defs": {
+      "UpdateNotificationPreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "arrivingNoticeMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "types": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "DEPARTED",
+                "ARRIVING",
+                "BOARDED",
+                "NO_SHOW",
+                "DROPPED_OFF",
+                "ARRIVED_AT_DESTINATION",
+                "LEFT_DESTINATION",
+                "DELAYED",
+                "ABSENCE",
+                "CORRECTION",
+                "ADDRESS",
+                "FEE",
+                "MEMBERSHIP",
+                "MESSAGE",
+                "OTHER"
+              ]
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            }
           }
         }
       }

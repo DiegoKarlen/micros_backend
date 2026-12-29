@@ -115,6 +115,8 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 | GET | `/me/notification-preferences` | Tipos de aviso prendidos y minutos de "llegando". | Todos | F-13 |
 | PUT | `/me/notification-preferences` | Los cambia. | Todos | F-13 |
 
+Dispositivos y preferencias (29/12): `POST /me/devices` recibe `pushToken` (hasta 255 letras) y `platform` (ANDROID, IOS o WEB) y lo deja atado a la sesión que pide: cerrar esa sesión lo borra (A-12). Si el token lo tenía otra cuenta (otra persona entró en el mismo celular), pasa a esta; si la sesión ya tenía otro token, el viejo se borra. Repetirlo solo actualiza `last_used_at`. `DELETE /me/devices/:token` quita un token propio; si no existe o es de otra persona, no hace nada (204). `GET /me/notification-preferences` devuelve `arrivingNoticeMinutes` (5 por defecto) y `types`, cada tipo de aviso con `true` (prendido) o `false`; sin elegir, todos prendidos (RN-53). `PUT` cambia solo lo que viene: `arrivingNoticeMinutes` de 1 a 30 y `types` con los tipos a prender o apagar. Son de la persona, no de una empresa.
+
 ### 3. Términos · `/terms`
 
 **TermsController** → TermsService.

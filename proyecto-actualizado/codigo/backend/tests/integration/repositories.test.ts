@@ -1691,3 +1691,61 @@ describe('address repository (E-05, E-14, RN-23)', () => {
     expect(await inUse(home.id)).toBe(false);
   });
 });
+
+describe('device and notification preference repositories (A-12, F-13)', () => {
+  const sessionOf = async (userId: bigint) => {
+    const tokenFamily = crypto.randomUUID();
+    await client.session.create({
+      data: { userId, tokenFamily, tokenHash: crypto.randomUUID().padEnd(64, '0'), expiresAt: new Date('2027-01-01') },
+    });
+    return tokenFamily;
+  };
+  const deviceOf = (pushToken: string) => client.device.findUnique({ where: { pushToken } });
+
+  it('[A-12] registers a token for a session, moves it to another account and replaces the old one', async () => {
+    const { devices, sessions } = repositories;
+    const [ana, beto] = [await person(), await person()];
+    const [anaSession, betoSession] = [await sessionOf(ana.id), await sessionOf(beto.id)];
+    const now = new Date('2026-12-16T12:00:00.000Z');
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await devices.register(ana.id, anaSession, { pushToken: token, platform: 'ANDROID' }, now);
+    const first = (await deviceOf(token))!;
+    expect(first).toMatchObject({ userId: ana.id, platform: 'ANDROID', lastUsedAt: now });
+    expect((await client.session.findFirst({ where: { tokenFamily: anaSession } }))!.deviceId).toBe(first.id);
+
+    // Otra cuenta en el mismo celular se lo lleva; cerrar la sesión de la primera no lo borra.
+    const later = new Date('2026-12-16T13:00:00.000Z');
+    await devices.register(beto.id, betoSession, { pushToken: token, platform: 'IOS' }, later);
+    expect(await deviceOf(token)).toMatchObject({ id: first.id, userId: beto.id, platform: 'IOS', lastUsedAt: later });
+    await sessions.revokeFamily(ana.id, anaSession, later);
+    expect(await deviceOf(token)).not.toBeNull();
+
+    // Un token nuevo para la misma sesión reemplaza al viejo.
+    const fresh = `${token}-nuevo`;
+    await devices.register(beto.id, betoSession, { pushToken: fresh, platform: 'IOS' }, later);
+    expect(await deviceOf(token)).toBeNull();
+    expect((await client.session.findFirst({ where: { tokenFamily: betoSession } }))!.deviceId).toBe(
+      (await deviceOf(fresh))!.id,
+    );
+
+    await devices.remove(ana.id, fresh);
+    expect(await deviceOf(fresh)).not.toBeNull();
+    await devices.remove(beto.id, fresh);
+    expect(await deviceOf(fresh)).toBeNull();
+  });
+
+  it('[F-13] saves the «arriving» minutes and each type on or off, per person', async () => {
+    const { notificationPreferences } = repositories;
+    const [ana, beto] = [await person(), await person()];
+    expect(await notificationPreferences.find(ana.id)).toEqual({ arrivingNoticeMinutes: 5, disabled: [] });
+    await notificationPreferences.save(ana.id, { arrivingNoticeMinutes: 12, types: { FEE: false, BOARDED: false } });
+    const saved = await notificationPreferences.find(ana.id);
+    expect({ ...saved, disabled: [...saved.disabled].sort() }).toEqual({
+      arrivingNoticeMinutes: 12,
+      disabled: ['BOARDED', 'FEE'],
+    });
+    await notificationPreferences.save(ana.id, { types: { FEE: true } });
+    expect(await notificationPreferences.find(ana.id)).toEqual({ arrivingNoticeMinutes: 12, disabled: ['BOARDED'] });
+    expect(await notificationPreferences.find(beto.id)).toEqual({ arrivingNoticeMinutes: 5, disabled: [] });
+  });
+});

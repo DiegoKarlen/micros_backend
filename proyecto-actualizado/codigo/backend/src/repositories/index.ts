@@ -12,6 +12,11 @@ import { createCompanyAccessRepository, type CompanyAccessRepository } from './c
 import { createParameterRepository, type ParameterRepository } from './parameter.repository';
 import { createPassengerRepository, type PassengerRepository } from './passenger.repository';
 import { createPasswordResetRepository, type PasswordResetRepository } from './password-reset.repository';
+import { createDeviceRepository, type DeviceRepository } from './device.repository';
+import {
+  createNotificationPreferenceRepository,
+  type NotificationPreferenceRepository,
+} from './notification-preference.repository';
 import { createDestinationRepository, type DestinationRepository } from './destination.repository';
 import { createFeeRepository, type FeeRepository } from './fee.repository';
 import { createMembershipRepository, type MembershipRepository } from './membership.repository';
@@ -33,6 +38,10 @@ export interface Repositories {
   users: UserRepository;
   companyAccess: CompanyAccessRepository;
   sessions: SessionRepository;
+  /** Tokens de push (A-12). */
+  devices: DeviceRepository;
+  /** Qué avisos quiere cada persona (F-13). */
+  notificationPreferences: NotificationPreferenceRepository;
   loginAttempts: LoginAttemptRepository;
   passwordResets: PasswordResetRepository;
   companies: CompanyRepository;
@@ -69,6 +78,8 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     users: createUserRepository(prisma),
     companyAccess: createCompanyAccessRepository(prisma),
     sessions: createSessionRepository(prisma),
+    devices: createDeviceRepository(prisma),
+    notificationPreferences: createNotificationPreferenceRepository(prisma),
     loginAttempts: createLoginAttemptRepository(prisma),
     passwordResets: createPasswordResetRepository(prisma),
     companies: createCompanyRepository(prisma),
