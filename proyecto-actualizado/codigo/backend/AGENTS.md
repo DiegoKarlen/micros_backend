@@ -103,7 +103,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 **Lo que hace el sistema solo** (una tarea programada) se guarda con `userId: null`: la API lo devuelve con `user: null` y `author: 'Sistema'` (`SYSTEM_AUTHOR`). Lo que hace una persona lleva `author` con su nombre y apellido.
 
-`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
+`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45), el nombre y apellido del pasajero (`passengerName`, aunque esté dado de baja; nulo sin `passengerId`, sale en la misma consulta) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
 
 ## Vehículos y destinos (E-03, R-14)
 
