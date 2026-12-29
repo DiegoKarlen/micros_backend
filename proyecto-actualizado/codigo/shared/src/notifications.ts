@@ -9,7 +9,7 @@ export const registerDeviceRequestSchema = z
     pushToken: z
       .string({ error: 'Falta el token de push.' })
       .trim()
-      .min(1, 'Falta el token de push.')
+      .min(1)
       .max(255, 'El token de push puede tener hasta 255 letras.'),
     platform: devicePlatformSchema,
   })
@@ -36,11 +36,7 @@ export const NOTIFICATION_TYPES = [
 
 export const notificationTypeSchema = z.enum(NOTIFICATION_TYPES, { error: 'Elegí un tipo de aviso.' });
 
-const arrivingMinutesSchema = z
-  .number({ error: 'Elegí de 1 a 30 minutos.' })
-  .int('Elegí de 1 a 30 minutos.')
-  .min(1, 'Elegí de 1 a 30 minutos.')
-  .max(30, 'Elegí de 1 a 30 minutos.');
+const arrivingMinutesSchema = z.number({ error: 'Elegí de 1 a 30 minutos.' }).int().min(1).max(30);
 
 /** Mis preferencias de avisos (F-13): cada tipo prendido o apagado, y los minutos de «llegando» (RN-51). */
 export const notificationPreferencesSchema = z

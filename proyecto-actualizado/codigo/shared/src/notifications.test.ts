@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   NOTIFICATION_TYPES,
   notificationPreferencesSchema,
+  notificationTypeSchema,
   registerDeviceRequestSchema,
   updateNotificationPreferencesRequestSchema,
 } from './notifications';
@@ -39,6 +40,7 @@ describe('preferencias de avisos (F-13)', () => {
       false,
     );
     expect(NOTIFICATION_TYPES).toHaveLength(15);
+    expect(messagesOf(notificationTypeSchema.safeParse('SPAM'))).toEqual(['Elegí un tipo de aviso.']);
   });
 
   it('[F-13] changes only what comes, with a message for each mistake', () => {
