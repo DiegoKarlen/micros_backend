@@ -144,7 +144,7 @@ Administradores y conductores de la empresa (tabla `company_member`). Un solo co
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/members?role=DRIVER` | Lista de administradores o conductores. | AE | E-02 |
+| GET | `/members?role=DRIVER` | Lista de administradores o conductores. Cada conductor trae sus recorridos (para ver cuáles quedan sin conductor antes de darlo de baja, RN-09); un administrador, ninguno. | AE | E-02 |
 | GET | `/members/:id` | Un miembro, con sus recorridos asignados. | AE | E-02 |
 | PATCH | `/members/:id` | Cambia datos del miembro en la empresa. | AE | E-02 |
 | DELETE | `/members/:id` | Baja lógica del vínculo. Falla con 409 si tiene un viaje en curso; sus recorridos quedan sin conductor y se avisa. | AE | E-02, RN-09 |

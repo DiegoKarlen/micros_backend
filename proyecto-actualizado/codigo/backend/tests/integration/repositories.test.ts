@@ -124,6 +124,19 @@ describe('member repository (E-02, RN-07, RN-08, RN-09)', () => {
     expect(await members.findById(sur.scope, member.id)).toMatchObject({ id: member.id, role: 'DRIVER' });
     expect(await members.findById(sur.scope, theirs.id)).toBeNull();
     expect((await members.routesOf(sur.scope, driver.id)).map((r) => r.name)).toEqual(['Ida', 'Vuelta']);
+    // De varios conductores en una sola consulta, solo los de la empresa activa (E-02, RN-08).
+    const idle = await person();
+    const byDriver = await members.routesOfDrivers(sur.scope, [driver.id, idle.id]);
+    expect([...byDriver.keys()]).toEqual([driver.id]);
+    expect(byDriver.get(driver.id)!.map((r) => [r.name, r.direction, r.status])).toEqual([
+      ['Ida', 'OUTBOUND', 'DRAFT'],
+      ['Vuelta', 'OUTBOUND', 'DRAFT'],
+    ]);
+    expect(byDriver.get(driver.id)![0]!.id).toBe(ida.id);
+    expect((await members.routesOfDrivers(other.scope, [driver.id])).get(driver.id)!.map((r) => r.name)).toEqual([
+      'Otra',
+    ]);
+    expect((await members.routesOfDrivers(sur.scope, [])).size).toBe(0);
 
     expect(await members.hasTripInProgress(sur.scope, driver.id)).toBe(false);
     const vehicle = await client.vehicle.create({
