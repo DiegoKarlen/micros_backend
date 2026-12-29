@@ -380,7 +380,7 @@ describe('loading the details for the family', () => {
     expect(within(dialog).getByLabelText('Dirección')).toBeInvalid();
     expect(within(dialog).getByLabelText('Nombre corto')).toBeInvalid();
     expect(api.to('POST /families/100/addresses')).toEqual([]);
-    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Volver' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -401,7 +401,7 @@ describe('loading the details for the family', () => {
     await user.click(await screen.findByRole('button', { name: 'Quitar Casa de mamá' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Quitar' }));
     expect(await screen.findByText('Ese domicilio está en uso.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
 
     await user.click(screen.getByRole('button', { name: 'Quitar Casa de papá' }));
     const dialog = screen.getByRole('dialog', { name: '¿Quitar Casa de papá?' });
