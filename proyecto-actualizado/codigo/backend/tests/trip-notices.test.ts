@@ -89,6 +89,7 @@ describe('avisos del viaje a las familias (N-01, N-03 a N-06, N-15, N-16)', () =
   it('[N-16] a correction withdraws the wrong notice and says what really happened', async () => {
     const world = await noticeWorld();
     world.memory.notifications.length = 0;
+    world.realtime.sent.length = 0;
     await world.mark([['Ana', 'BOARDED', 1]]);
     const markOf = () => world.memory.marks.at(-1)!.id.toString();
     world.clock.advance(60_000);
@@ -100,6 +101,27 @@ describe('avisos del viaje a las familias (N-01, N-03 a N-06, N-15, N-16)', () =
     expect(world.memory.notifications.slice(0, 2).map((one) => one.withdrawnAt)).toEqual([
       new Date('2026-12-16T12:01:00Z'),
       new Date('2026-12-16T12:01:00Z'),
+    ]);
+    // A cada una le llega en vivo cuál salió de su bandeja y el aviso nuevo (F-12).
+    const [first, second] = world.memory.notifications;
+    const live = world.realtime.sent.filter((one) => one.event.startsWith('notification:'));
+    expect(live.filter((one) => one.event === 'notification:withdrawn')).toEqual([
+      {
+        rooms: [`user:${world.people.mother}`],
+        event: 'notification:withdrawn',
+        payload: { ids: [first!.id.toString()] },
+      },
+      {
+        rooms: [`user:${world.people.grandmother}`],
+        event: 'notification:withdrawn',
+        payload: { ids: [second!.id.toString()] },
+      },
+    ]);
+    expect(live.filter((one) => one.event === 'notification:new').map((one) => one.rooms)).toEqual([
+      [`user:${world.people.mother}`],
+      [`user:${world.people.grandmother}`],
+      [`user:${world.people.mother}`],
+      [`user:${world.people.grandmother}`],
     ]);
     await world.mark([['Ana', 'BOARDED', 3, markOf()]]);
     expect(world.notices()).toEqual([

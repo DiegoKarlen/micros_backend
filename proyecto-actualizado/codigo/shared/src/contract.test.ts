@@ -74,6 +74,8 @@ describe('API contract', () => {
         'MembershipMonthList',
         'MembershipPlan',
         'RecordMembershipPaymentRequest',
+        'NotificationNewEvent',
+        'NotificationWithdrawnEvent',
         'Parameter',
         'PushDelivery',
         'PushDeliveryList',

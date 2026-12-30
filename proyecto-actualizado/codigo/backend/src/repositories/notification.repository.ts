@@ -58,7 +58,7 @@ export interface NotificationRepository {
     scope: CompanyScope,
     about: { tripId: bigint; passengerId: bigint; types: NotificationType[] },
     now: Date,
-  ): Promise<void>;
+  ): Promise<{ id: bigint; userId: bigint }[]>;
   /** A quién ya le llegó un aviso de ese tipo en ese viaje, y de qué pasajero (N-02: una vez por persona). */
   sentTo(
     scope: CompanyScope,
@@ -150,10 +150,19 @@ export function createNotificationRepository(prisma: PrismaClient): Notification
     },
 
     async withdraw(scope, { tripId, passengerId, types }, now) {
+      const where = companyWhere(scope, { tripId, passengerId, type: { in: types }, withdrawnAt: null });
+      const found = await prisma.notification.findMany({
+        where,
+        select: { id: true, userId: true },
+        orderBy: { id: 'asc' },
+      });
+      if (found.length === 0) return [];
+      // Las marcas trabajan con el viaje bloqueado: nadie retira estos mismos avisos a la vez.
       await prisma.notification.updateMany({
-        where: companyWhere(scope, { tripId, passengerId, type: { in: types }, withdrawnAt: null }),
+        where: { id: { in: found.map((one) => one.id) }, withdrawnAt: null },
         data: { withdrawnAt: now },
       });
+      return found;
     },
 
     async sentTo(scope, tripId, type) {

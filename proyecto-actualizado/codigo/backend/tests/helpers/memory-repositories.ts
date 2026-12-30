@@ -864,10 +864,15 @@ export function memoryRepositories() {
         }
       },
       async withdraw(scope, { tripId, passengerId, types }, now) {
+        const withdrawn: { id: bigint; userId: bigint }[] = [];
         for (const one of notifications) {
           const about = one.companyId === scope.companyId && one.tripId === tripId && one.passengerId === passengerId;
-          if (about && types.includes(one.type) && !one.withdrawnAt) one.withdrawnAt = now;
+          if (about && types.includes(one.type) && !one.withdrawnAt) {
+            one.withdrawnAt = now;
+            withdrawn.push({ id: one.id, userId: one.userId });
+          }
         }
+        return withdrawn;
       },
       async sentTo(scope, tripId, type) {
         return notifications

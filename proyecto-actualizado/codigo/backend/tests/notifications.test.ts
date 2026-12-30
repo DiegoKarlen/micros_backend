@@ -70,6 +70,26 @@ describe('mandar un aviso (N-09, N-14, RN-53)', () => {
       { ...row, userId: world.beto.userId },
     ]);
     const anaId = world.memory.notifications[0]!.id.toString();
+    // A cada una le llega en vivo su aviso, igual que en la bandeja (F-12).
+    const notice = {
+      type: 'BOARDED',
+      title: 'Tomás subió',
+      body: 'Subió al micro a las 7:32.',
+      passengerId: '7',
+      tripId: '8',
+      messageId: null,
+      data: { screen: 'trip' },
+      readAt: null,
+      withdrawnAt: null,
+      createdAt: '2026-12-16T12:01:00.000Z',
+    };
+    expect(world.realtime.sent.filter((one) => one.event === 'notification:new')).toEqual(
+      world.memory.notifications.map((one) => ({
+        rooms: [`user:${one.userId}`],
+        event: 'notification:new',
+        payload: { ...notice, id: one.id.toString() },
+      })),
+    );
     // Un solo envío con los dos celulares.
     expect(world.push.batches).toEqual([2]);
     expect(world.push.sent).toEqual(

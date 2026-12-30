@@ -213,10 +213,11 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
   const notifications = createNotificationService({
     ...repositories,
     push,
+    realtime: deps.realtime,
     logger: deps.logger,
     clock: deps.clock,
   });
-  const tripNotices = createTripNotices({ ...repositories, notifier: notifications, clock: deps.clock });
+  const tripNotices = createTripNotices({ ...repositories, notifier: notifications });
   const membership = createMembershipService({
     membership: repositories.membership,
     companies: repositories.companies,
