@@ -268,7 +268,16 @@ describe('tiempo real del viaje (E-10, F-04, F-05, RN-50)', () => {
   it('[E-10] if sending fails, the trip goes on and the error stays in the log', async () => {
     const world = await live();
     await world.start();
-    world.memory.repositories.familyMembers.listActive = () => Promise.reject(new Error('down'));
+    // Mandar a las salas de las familias falla; a la de la empresa, no.
+    world.realtime.realtime.attach({
+      to: (room) => ({
+        emit: (event, payload) => {
+          if (String(room).startsWith('user:')) throw new Error('down');
+          world.realtime.sent.push({ rooms: [room].flat(), event, payload });
+        },
+      }),
+      in: () => ({ disconnectSockets: () => undefined }),
+    });
     world.take();
     await world.gps([-34.95, 1]);
     await world.mark([['Ana', 'BOARDED', 2]]);
