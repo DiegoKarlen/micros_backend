@@ -123,6 +123,11 @@ export const PERMISSIONS = {
   'trip.path': company('ADMIN'),
   // 13. Seguimiento (F-04 a F-10): la familia, solo de sus hijos (tracking.service).
   'tracking.read': company('GUARDIAN', 'AUTHORIZED'),
+  // 15. Mensajes rápidos (N-12, V-19).
+  'quickMessage.list': company('ADMIN', 'DRIVER'),
+  'quickMessage.create': company('ADMIN'),
+  'quickMessage.update': company('ADMIN'),
+  'quickMessage.deactivate': company('ADMIN'),
   // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
   'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)

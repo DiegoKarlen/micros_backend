@@ -1,3 +1,4 @@
+import { createQuickMessageService, type QuickMessageService } from './quick-message.service';
 import type { Config } from '../config/env';
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
@@ -42,6 +43,8 @@ import { createSessionService, type SessionService } from './session.service';
 
 /** Todos los services. Reciben los repositories; nunca el cliente de Prisma. */
 export interface Services {
+  /** Frases del viaje (N-12). */
+  quickMessages: QuickMessageService;
   health: HealthService;
   sessions: SessionService;
   users: UserService;
@@ -161,6 +164,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     health: createHealthService(repositories.health),
     sessions,
     users: userService,
+    quickMessages: createQuickMessageService({ ...repositories, changeLog }),
     auth,
     permissions,
     companies,

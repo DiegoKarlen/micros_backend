@@ -149,6 +149,10 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 - **`FeeService`** (doc 8, módulo 16). La configuración (C-01) es `company.fees_enabled` más la fila de `fee_settings`; sin fila, vale `DEFAULT_FEE_SETTINGS`. `fees.saveSettings` cambia las dos en la misma transacción y el service deja la fila de `change_log` (`fee_settings`), salvo que no cambie nada.
 
+## Mensajes rápidos (N-12, V-19)
+
+- **`QuickMessageService`** (doc 8, módulo 15). Las generales (`company_id` nulo) vienen de la migración `general_quick_messages`; los repositories en memoria tienen las mismas. `quickMessages.find` solo encuentra las activas de la empresa: una general responde 404. Cada alta, cambio y baja deja su fila en `change_log`; un `PATCH` vacío no deja ninguna.
+
 ## Seguimiento de la familia (F-04 a F-10)
 
 - **`TrackingService`** (doc 8, módulo 13) arma la vista de la familia con funciones puras: `inWindow` (RN-50), `phraseOf` (F-04) y `timelineOf` (F-08). La familia nunca recibe un `Trip` entero: solo su parada y su destino con nombre y dirección, y las paradas ajenas agrupadas (`OTHER_STOPS`, RN-26).

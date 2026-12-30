@@ -2316,6 +2316,25 @@
       }
     }
   },
+  "createQuickMessageRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateQuickMessageRequest",
+    "$defs": {
+      "CreateQuickMessageRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    }
+  },
   "createRouteRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/CreateRouteRequest",
@@ -5460,6 +5479,82 @@
           "addressLine",
           "lat",
           "lng"
+        ]
+      }
+    }
+  },
+  "quickMessageListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/QuickMessageList",
+    "$defs": {
+      "QuickMessageList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/QuickMessage"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "QuickMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "general": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "general",
+          "sortOrder"
+        ]
+      }
+    }
+  },
+  "quickMessageSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/QuickMessage",
+    "$defs": {
+      "QuickMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "general": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "general",
+          "sortOrder"
         ]
       }
     }
@@ -9005,6 +9100,27 @@
           },
           "ridesReturn": {
             "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "updateQuickMessageRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateQuickMessageRequest",
+    "$defs": {
+      "UpdateQuickMessageRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
           }
         }
       }

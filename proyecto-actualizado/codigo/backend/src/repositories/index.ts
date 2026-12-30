@@ -1,3 +1,4 @@
+import { createQuickMessageRepository, type QuickMessageRepository } from './quick-message.repository';
 import type { PrismaClient } from '../generated/prisma/client';
 import { createAddressRepository, type AddressRepository } from './address.repository';
 import { createChangeLogRepository, type ChangeLogRepository } from './change-log.repository';
@@ -33,6 +34,8 @@ export interface Repositories {
   users: UserRepository;
   companyAccess: CompanyAccessRepository;
   sessions: SessionRepository;
+  /** Frases del viaje (N-12). */
+  quickMessages: QuickMessageRepository;
   loginAttempts: LoginAttemptRepository;
   passwordResets: PasswordResetRepository;
   companies: CompanyRepository;
@@ -69,6 +72,7 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     users: createUserRepository(prisma),
     companyAccess: createCompanyAccessRepository(prisma),
     sessions: createSessionRepository(prisma),
+    quickMessages: createQuickMessageRepository(prisma),
     loginAttempts: createLoginAttemptRepository(prisma),
     passwordResets: createPasswordResetRepository(prisma),
     companies: createCompanyRepository(prisma),

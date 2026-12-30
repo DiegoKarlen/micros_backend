@@ -373,6 +373,8 @@ No hay endpoint para borrar mensajes (N-20).
 | PATCH | `/quick-messages/:id` | La cambia o la ordena. | AE | N-12 |
 | DELETE | `/quick-messages/:id` | La desactiva. | AE | N-12 |
 
+Mensajes rápidos (N-12, 29/12): las frases generales (`company_id` nulo) las deja una migración y ninguna empresa las cambia. `GET` trae primero las generales y después las de la empresa, cada grupo por `sortOrder` (a igual lugar, la más vieja primero), con `general` para saber cuáles son. Una frase nueva va al final de las de la empresa. `PATCH` cambia `text` (1 a 200 letras) o `sortOrder` (1 a 999). Una general o de otra empresa responde 404. Desactivar no la borra (RN-71). Cada alta, cambio y baja queda en `change_log` (`quick_message`).
+
 ### 16. Mensualidades · `/fees`
 
 Todo el módulo responde 404 si la empresa lo tiene apagado (C-01), salvo la configuración.
