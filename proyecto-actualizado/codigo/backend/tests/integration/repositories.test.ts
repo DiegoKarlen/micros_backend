@@ -344,11 +344,18 @@ describe('company and company access repositories (P-01, E-01, A-02, A-04, RN-05
     expect(await companyAccess.accessIn(someone.id, open.id)).toEqual({
       companyStatus: 'ACTIVE',
       roles: ['ADMIN', 'DRIVER'],
+      drivingTrip: false,
     });
-    expect(await companyAccess.accessIn(someone.id, trial.id)).toEqual({ companyStatus: 'TRIAL', roles: ['GUARDIAN'] });
+    expect(await companyAccess.accessIn(someone.id, trial.id)).toEqual({
+      companyStatus: 'TRIAL',
+      roles: ['GUARDIAN'],
+      drivingTrip: false,
+    });
+    // Conductor de una suspendida, pero sin un viaje en curso (P-02).
     expect(await companyAccess.accessIn(someone.id, suspended.id)).toEqual({
       companyStatus: 'SUSPENDED',
       roles: ['DRIVER'],
+      drivingTrip: false,
     });
     expect(await companyAccess.accessIn(someone.id, 999_999n)).toBeNull();
     const listed = await companyAccess.listCompanies(someone.id);
@@ -1903,6 +1910,7 @@ describe('company overviews (P-03)', () => {
       activePassengers: 2,
       drivers: 1,
       oldestUnpaidDueOn: '2026-11-16',
+      suspensionReason: null,
     });
     expect(await companies.overviews({ id: norte.id })).toEqual([
       expect.objectContaining({ activePassengers: 0, drivers: 0, oldestUnpaidDueOn: null }),
