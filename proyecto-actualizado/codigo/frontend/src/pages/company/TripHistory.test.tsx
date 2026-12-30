@@ -247,6 +247,28 @@ describe('trip history', () => {
     expect(await screen.findByRole('button', { name: 'Exportar a Excel' })).toBeEnabled();
   });
 
+  it('[H-07] [UX-16] an empty list says what it is for and what to do next', async () => {
+    const { user } = open();
+    expect(await screen.findByRole('heading', { name: 'No hay viajes en los últimos 7 días' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Acá vas a ver cada viaje que hagan los conductores, con su horario y quiénes subieron. Para ver los anteriores, elegí «Todas las fechas».',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Todas las fechas' }));
+    expect(await screen.findByRole('heading', { name: 'Todavía no hay viajes' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Acá vas a ver cada viaje que hagan los conductores, con su horario y quiénes subieron.'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Otras fechas' }));
+    expect(await screen.findByRole('heading', { name: 'No hay viajes con estos filtros' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Probá con otras fechas, o con todos los recorridos y todos los destinos.'),
+    ).toBeInTheDocument();
+  });
+
   it('[UX-09] what does not load can be asked again', async () => {
     const failure = apiError(500, 'INTERNAL', 'Algo falló. Probá de nuevo.');
     const { api, user } = open({ 'GET /companies/current': failure, 'GET /trips': failure });
