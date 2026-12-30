@@ -1,6 +1,9 @@
 import {
   countryMessages,
   isTimeZoneOf,
+  type AdminCompany,
+  type AdminCompanyList,
+  type AdminCompanyListQuery,
   type Company,
   type CompanySessionResponse,
   type RegisterCompanyRequest,
@@ -9,7 +12,12 @@ import {
 import type { Clock } from '../lib/clock';
 import { addDays, dateInZone } from '../lib/dates';
 import { AppError, messages, notFound } from '../lib/errors';
-import type { CompanyChanges, CompanyRecord, CompanyRepository } from '../repositories/company.repository';
+import type {
+  CompanyChanges,
+  CompanyOverview,
+  CompanyRecord,
+  CompanyRepository,
+} from '../repositories/company.repository';
 import type { MemberRepository } from '../repositories/member.repository';
 import type { Transactions } from '../repositories/transaction';
 import type { UserRepository } from '../repositories/user.repository';
@@ -32,6 +40,25 @@ export interface CompanyService {
   updateCurrent(access: Access, input: UpdateCompanyRequest): Promise<Company>;
   /** El administrador del sistema entra a cualquier empresa; queda registrado (P-12, RN-06). */
   enterAsSystemAdmin(access: Access, companyId: bigint): Promise<CompanySessionResponse>;
+  /** Todas las empresas, con estado, membresía, pasajeros activos y conductores (P-03). */
+  listForSystemAdmin(query: AdminCompanyListQuery): Promise<AdminCompanyList>;
+  /** Una empresa, con lo mismo que el listado (P-03). */
+  getForSystemAdmin(companyId: bigint): Promise<AdminCompany>;
+}
+
+/**
+ * Vencida: le debe al sistema un mes cuyo vencimiento ya pasó en su zona horaria. El día del
+ * vencimiento todavía está a tiempo (P-03, P-16).
+ */
+function adminCompanyDto(overview: CompanyOverview, now: Date): AdminCompany {
+  const due = overview.oldestUnpaidDueOn;
+  const overdue = due !== null && due < dateInZone(now, overview.company.timeZone);
+  return {
+    ...toCompanyDto(overview.company),
+    activePassengers: overview.activePassengers,
+    drivers: overview.drivers,
+    membership: overdue ? { standing: 'OVERDUE', overdueSince: due } : { standing: 'UP_TO_DATE', overdueSince: null },
+  };
 }
 
 export function toCompanyDto(company: CompanyRecord): Company {
@@ -99,6 +126,20 @@ export function createCompanyService(deps: {
     },
 
     getCurrent: async (access) => toCompanyDto(await current(access)),
+
+    async listForSystemAdmin({ status, membership }) {
+      const now = clock();
+      const all = (await companies.overviews({ ...(status !== undefined && { status }) })).map((one) =>
+        adminCompanyDto(one, now),
+      );
+      return { data: all.filter((one) => membership === undefined || one.membership.standing === membership) };
+    },
+
+    async getForSystemAdmin(companyId) {
+      const [found] = await companies.overviews({ id: companyId });
+      if (!found) throw notFound();
+      return adminCompanyDto(found, clock());
+    },
 
     async updateCurrent(access, input) {
       await current(access);

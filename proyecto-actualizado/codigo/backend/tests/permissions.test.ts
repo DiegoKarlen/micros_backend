@@ -101,6 +101,8 @@ const ENDPOINTS: {
     doc8: ['ADMIN'],
     refusedFor: 'SYSTEM_ADMIN',
   },
+  { method: 'get', path: '/admin/companies', action: 'admin.company.list', doc8: ['SYSTEM_ADMIN'] },
+  { method: 'get', path: '/admin/companies/:company', action: 'admin.company.read', doc8: ['SYSTEM_ADMIN'] },
   { method: 'post', path: '/admin/companies/:company/enter', action: 'admin.company.enter', doc8: ['SYSTEM_ADMIN'] },
   // El responsable invita solo a otro responsable o a un autorizado de su hijo (RN-03): el pasajero es el suyo.
   {

@@ -427,6 +427,8 @@ Solo para el administrador del sistema. Para ver o cambiar los datos de una empr
 | POST | `/admin/companies/:id/enter` | Devuelve un token con esa empresa activa, marcado como del administrador. | AS | P-12, P-10, P-11 |
 | GET | `/admin/trips-in-progress` | Todos los viajes en curso de todas las empresas. | AS | P-13 |
 
+Listado de empresas (P-03, 30/12): cada empresa con sus datos, `activePassengers` (los que cuentan para la franja, RN-10), `drivers` (conductores activos con la cuenta activa) y `membership`: `OVERDUE` si tiene un período sin pagar cuyo vencimiento ya pasó en su zona horaria (el día del vencimiento todavía está a tiempo), con `overdueSince`, el vencimiento más viejo sin pagar; si no, `UP_TO_DATE`. Ordenadas por nombre, sin páginas. Filtros: `status` y `membership`. `GET /admin/companies/:id` trae lo mismo de una.
+
 **AdminMembershipController** → MembershipService, PriceTierService.
 
 | Método | Ruta | Qué hace | Quién | Ref. |

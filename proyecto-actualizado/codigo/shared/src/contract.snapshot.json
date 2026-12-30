@@ -748,6 +748,295 @@
       }
     }
   },
+  "adminCompanyListQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminCompanyListQuery",
+    "$defs": {
+      "AdminCompanyListQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIAL",
+              "ACTIVE",
+              "SUSPENDED",
+              "INACTIVE"
+            ]
+          },
+          "membership": {
+            "type": "string",
+            "enum": [
+              "UP_TO_DATE",
+              "OVERDUE"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "adminCompanyListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminCompanyList",
+    "$defs": {
+      "AdminCompanyList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AdminCompany"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminCompany": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactPhone": {
+            "type": "string"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIAL",
+              "ACTIVE",
+              "SUSPENDED",
+              "INACTIVE"
+            ]
+          },
+          "trialEndsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fin de la prueba gratis, AAAA-MM-DD (P-14)"
+          },
+          "billingDay": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Día del mes en que vence la membresía (D-42)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "activePassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "drivers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "membership": {
+            "type": "object",
+            "properties": {
+              "standing": {
+                "type": "string",
+                "enum": [
+                  "UP_TO_DATE",
+                  "OVERDUE"
+                ]
+              },
+              "overdueSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "standing",
+              "overdueSince"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "country",
+          "timeZone",
+          "taxId",
+          "contactName",
+          "contactPhone",
+          "contactEmail",
+          "status",
+          "trialEndsOn",
+          "billingDay",
+          "createdAt",
+          "activePassengers",
+          "drivers",
+          "membership"
+        ]
+      }
+    }
+  },
+  "adminCompanySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminCompany",
+    "$defs": {
+      "AdminCompany": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactPhone": {
+            "type": "string"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIAL",
+              "ACTIVE",
+              "SUSPENDED",
+              "INACTIVE"
+            ]
+          },
+          "trialEndsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fin de la prueba gratis, AAAA-MM-DD (P-14)"
+          },
+          "billingDay": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Día del mes en que vence la membresía (D-42)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "activePassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "drivers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "membership": {
+            "type": "object",
+            "properties": {
+              "standing": {
+                "type": "string",
+                "enum": [
+                  "UP_TO_DATE",
+                  "OVERDUE"
+                ]
+              },
+              "overdueSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "standing",
+              "overdueSince"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "country",
+          "timeZone",
+          "taxId",
+          "contactName",
+          "contactPhone",
+          "contactEmail",
+          "status",
+          "trialEndsOn",
+          "billingDay",
+          "createdAt",
+          "activePassengers",
+          "drivers",
+          "membership"
+        ]
+      }
+    }
+  },
   "assignPassengersRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AssignPassengersRequest",
@@ -4587,6 +4876,14 @@
         ]
       }
     }
+  },
+  "membershipStandingSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "UP_TO_DATE",
+      "OVERDUE"
+    ]
   },
   "memberStatusSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",

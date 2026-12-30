@@ -155,6 +155,10 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **La posición sale solo dentro de la ventana**, contando a todos los hijos de quien pide que van en ese viaje (`familyMembers.activeLinks`): fuera de ella, `position` es `null` aunque haya puntos.
 - **Cuánto falta (F-07):** `remainingRoute` arma el camino que falta (desde la última parada que hizo el micro, solo las que tienen algo que hacer) y se lo pide a `RouteDistances`. La cuenta de cada chico se reusa `REMAINING_CACHE_MS` (30 s) mientras las paradas por hacer sean las mismas.
 
+## Administración del sistema (P-03)
+
+- **Listado de empresas:** `CompanyService.listForSystemAdmin` usa `companies.overviews`, que trabaja sobre todas las empresas (sin empresa activa): los conteos salen de `_count` y el vencimiento sin pagar más viejo de `membership_period`. Si está vencida se decide en el service, con el día de cada empresa en su zona.
+
 ## Cómo crear un endpoint nuevo
 
 Con `GET /api/v1/health` de ejemplo (RNF-16):

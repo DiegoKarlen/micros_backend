@@ -242,7 +242,12 @@ export function memoryRepositories() {
   };
   const changeLog: (ChangeLogEntry & { id: bigint; createdAt: Date })[] = [];
   const priceTiers: StoredPriceTier[] = [];
-  const periods: (NewMembershipPeriod & { id: bigint; companyId: bigint })[] = [];
+  /** Sin `status`, el período no está pagado. */
+  const periods: (NewMembershipPeriod & {
+    id: bigint;
+    companyId: bigint;
+    status?: 'IN_PROGRESS' | 'UNPAID' | 'PAID';
+  })[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
   let databaseUp = true;
 
@@ -718,6 +723,32 @@ export function memoryRepositories() {
         const company = findCompany(scope.companyId)!;
         Object.assign(company, changes);
         return { ...company };
+      },
+      async overviews({ id: companyId, status }) {
+        return companies
+          .filter(
+            (one) =>
+              (companyId === undefined || one.id === companyId) && (status === undefined || one.status === status),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id))
+          .map((company) => ({
+            company: { ...company },
+            activePassengers: passengers.filter(
+              (one) => one.companyId === company.id && one.activatedAt && one.status !== 'INACTIVE',
+            ).length,
+            drivers: members.filter(
+              (one) =>
+                one.companyId === company.id &&
+                one.role === 'DRIVER' &&
+                one.status === 'ACTIVE' &&
+                users.find((user) => user.id === one.userId)!.status === 'ACTIVE',
+            ).length,
+            oldestUnpaidDueOn:
+              periods
+                .filter((one) => one.companyId === company.id && one.status !== 'PAID')
+                .map((one) => one.dueOn)
+                .sort()[0] ?? null,
+          }));
       },
     },
 

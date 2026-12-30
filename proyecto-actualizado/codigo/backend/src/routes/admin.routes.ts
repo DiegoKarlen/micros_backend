@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { companySessionResponseSchema } from '@micros/shared';
+import { adminCompanyListSchema, adminCompanySchema, companySessionResponseSchema } from '@micros/shared';
 import { createAdminCompanyController } from '../controllers/admin-company.controller';
 import type { RouteDoc } from '../lib/openapi';
 import { requireAuth } from '../middleware/auth';
@@ -11,6 +11,8 @@ export function createAdminRouter(services: Services): Router {
   const companies = createAdminCompanyController(services.companies);
   const router = Router();
   router.use(requireAuth(services.sessions));
+  router.get('/companies', authorize(services.permissions, 'admin.company.list'), companies.list);
+  router.get('/companies/:id', authorize(services.permissions, 'admin.company.read'), companies.get);
   router.post('/companies/:id/enter', authorize(services.permissions, 'admin.company.enter'), companies.enter);
   return router;
 }
@@ -18,6 +20,23 @@ export function createAdminRouter(services: Services): Router {
 const TAG = 'Administración del sistema';
 
 export const adminDocs: RouteDoc[] = [
+  {
+    method: 'get',
+    path: '/admin/companies',
+    tag: TAG,
+    summary:
+      'Todas las empresas, por nombre, con su estado, si la membresía está al día o vencida, los pasajeros activos y los conductores. Filtros: `status` y `membership` (`UP_TO_DATE` u `OVERDUE`) (P-03).',
+    auth: true,
+    responses: { 200: { description: 'Empresas', schema: adminCompanyListSchema } },
+  },
+  {
+    method: 'get',
+    path: '/admin/companies/{id}',
+    tag: TAG,
+    summary: 'Una empresa, con lo mismo que el listado (P-03).',
+    auth: true,
+    responses: { 200: { description: 'La empresa', schema: adminCompanySchema }, 404: { description: 'No existe' } },
+  },
   {
     method: 'post',
     path: '/admin/companies/{id}/enter',
