@@ -14,7 +14,7 @@ export interface NewNotice {
   userIds: bigint[];
   title: string;
   body: string;
-  passengerId?: bigint;
+  passengerId?: bigint | null;
   tripId?: bigint;
   messageId?: bigint;
   /** Para que la app abra la pantalla que corresponde. */

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { messageTexts } from '../src/services/message.service';
 import { tripWorld } from './helpers/trips';
 
 type Role = 'GUARDIAN' | 'AUTHORIZED';
@@ -88,12 +87,14 @@ describe('mensajes (N-10 a N-20)', () => {
 
   it('[N-10] [RN-55] to all the families; the driver only to his own routes', async () => {
     const world = await messageWorld();
+    // Quien lo manda no lo recibe, aunque también sea de la familia.
+    world.memory.addFamily(world.admin.userId, world.leo.id, 'AUTHORIZED');
     const all = await world.send('admin', { scope: 'ALL', text: 'Feliz año' });
     expect(world.noticed(all.body.id)).toEqual(['anaMom', 'anaGrandma', 'leoDad', 'solMom']);
 
     const own = await world.send('driver', { scope: 'ROUTE', routeId: world.route.id, text: 'Hay mucho tránsito' });
     expect(own.status).toBe(201);
-    expect(world.noticed(own.body.id)).toEqual(['anaMom', 'anaGrandma', 'leoDad']);
+    expect(world.noticed(own.body.id)).toEqual(['admin', 'anaMom', 'anaGrandma', 'leoDad']);
     expect(world.memory.notifications.at(-1)!.title).toBe(`Mensaje de ${world.nameOf('driver')}`);
 
     for (const body of [
@@ -103,7 +104,10 @@ describe('mensajes (N-10 a N-20)', () => {
     ]) {
       const refused = await world.send('driver', { ...body, text: 'Hola' });
       expect(refused.status).toBe(403);
-      expect(refused.body.error).toEqual({ code: 'FORBIDDEN', message: messageTexts.onlyOwnRoutes });
+      expect(refused.body.error).toEqual({
+        code: 'FORBIDDEN',
+        message: 'Podés mandar mensajes solo a las familias de tus recorridos.',
+      });
     }
     // Un recorrido de otro conductor no existe para él.
     const other = await world.userWith(['DRIVER']);
@@ -131,7 +135,10 @@ describe('mensajes (N-10 a N-20)', () => {
     world.memory.passengers.find((one) => one.id === world.ana.id)!.deactivatedAt = new Date('2026-12-16T10:00:00Z');
     const response = await world.send('admin', { scope: 'ROUTE', routeId: world.route.id, text: 'Hola' });
     expect(response.status).toBe(409);
-    expect(response.body.error).toEqual({ code: 'NO_RECIPIENTS', message: messageTexts.noRecipients });
+    expect(response.body.error).toEqual({
+      code: 'NO_RECIPIENTS',
+      message: 'Este mensaje no le llega a nadie todavía.',
+    });
     world.memory.passengers.find((one) => one.id === world.ana.id)!.deactivatedAt = null;
     assignment(world.ana.id).deactivatedAt = new Date('2026-12-16T10:00:00Z');
     expect((await world.send('admin', { scope: 'ROUTE', routeId: world.route.id, text: 'Hola' })).status).toBe(409);
@@ -192,11 +199,14 @@ describe('mensajes (N-10 a N-20)', () => {
     // A las familias no.
     const refused = await world.send('anaMom', { scope: 'ROUTE', routeId: world.route.id, text: 'Hola' });
     expect(refused.status).toBe(403);
-    expect(refused.body.error.message).toBe(messageTexts.onlyToCompany);
+    expect(refused.body.error).toEqual({
+      code: 'FORBIDDEN',
+      message: 'Podés escribirle solo a la empresa, sobre uno de tus hijos.',
+    });
     // La empresa no se escribe a sí misma.
     const own = await world.send('admin', { scope: 'COMPANY', passengerId: world.ana.id.toString(), text: 'Hola' });
     expect(own.status).toBe(403);
-    expect(own.body.error.message).toBe(messageTexts.onlyFamilies);
+    expect(own.body.error.message).toBe('A la empresa le escriben las familias. Elegí a qué familias mandarlo.');
     // Sin administradores activos no le llega a nadie.
     world.memory.members.find((one) => one.userId === world.admin.userId && one.role === 'ADMIN')!.status = 'INACTIVE';
     const second = await world.userWith(['ADMIN']);
@@ -283,6 +293,11 @@ describe('mensajes (N-10 a N-20)', () => {
     expect(first.nextBefore).toBe('2');
     const second = (await world.as('solMom').get(`/messages?limit=2&before=${first.nextBefore}`)).body;
     expect(second).toMatchObject({ data: [{ text: 'Uno' }], nextBefore: null });
+    expect((await world.as('solMom').get('/messages?limit=1')).body).toMatchObject({
+      data: [{ text: 'Tres' }],
+      nextBefore: '3',
+    });
+    expect((await world.as('solMom').get('/messages?limit=3')).body.nextBefore).toBeNull();
     expect((await world.as('admin').get('/messages')).body.data.map((one: { sent: boolean }) => one.sent)).toEqual([
       true,
       true,

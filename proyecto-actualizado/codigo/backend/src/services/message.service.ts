@@ -113,7 +113,7 @@ export function createMessageService(deps: {
       title,
       body: message.text.length > BODY_MAX ? `${message.text.slice(0, BODY_MAX - 1)}…` : message.text,
       messageId: message.id,
-      ...(message.passengerId !== null && { passengerId: message.passengerId }),
+      passengerId: message.passengerId,
       data: { messageId: message.id.toString() },
     });
   }
