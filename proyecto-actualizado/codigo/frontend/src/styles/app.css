@@ -1330,8 +1330,7 @@ td {
 }
 
 /* ── Recorridos ── */
-/* Con las dos clases: el CSS de Leaflet se carga después, con el mapa, y pisaba el centrado. */
-.map-pin.map-pin-badge {
+.map-pin-badge {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1342,7 +1341,7 @@ td {
   border-width: 2px;
 }
 
-.map-pin.map-pin-destination {
+.map-pin-destination {
   background: var(--bg-inverse);
 }
 

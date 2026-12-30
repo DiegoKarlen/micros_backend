@@ -55,7 +55,7 @@ export default function OsmMap({ label, point, near, pins = [], line, onPick }: 
         {point && <Marker position={point} icon={pin} title={label} interactive={false} keyboard={false} />}
         {point && <Follow {...point} />}
         {line && pins.length > 1 && (
-          <Polyline positions={pins.map(({ lat, lng }) => ({ lat, lng }))} className="map-line" />
+          <Polyline positions={pins.map(({ lat, lng }) => ({ lat, lng }))} pathOptions={{ className: 'map-line' }} />
         )}
         {pins.map((one) => (
           <Marker

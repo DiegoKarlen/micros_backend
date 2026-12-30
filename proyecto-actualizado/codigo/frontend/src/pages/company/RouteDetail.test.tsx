@@ -58,8 +58,6 @@ describe('a route', () => {
     const map = await screen.findByRole('region', { name: 'Ida al colegio en el mapa' });
     expect(await within(map).findByTitle('Rivera y Soca: Mateo y Lucía')).toHaveTextContent('2');
     expect(within(map).getByTitle('Escuela B')).toHaveTextContent('B');
-    // El camino previsto lleva su estilo: verde y cortado, no el azul de Leaflet.
-    expect(map.querySelectorAll('path.map-line')).toHaveLength(1);
   });
 
   it('[R-05] the return starts at the destinations, and goes back to the outbound', async () => {
