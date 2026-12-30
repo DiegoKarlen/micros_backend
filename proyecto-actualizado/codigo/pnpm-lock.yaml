@@ -166,9 +166,9 @@ importers:
 
   frontend:
     dependencies:
-      '@fontsource-variable/plus-jakarta-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
+      '@fontsource-variable/inter':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@micros/shared':
         specifier: workspace:*
         version: link:../shared
@@ -1419,8 +1419,8 @@ packages:
   '@fast-csv/parse@4.3.6':
     resolution: {integrity: sha512-uRsLYksqpbDmWaSmzvJcuApSEe38+6NQZBUsuAyMZKqHxH0g1wcJgsKUvN3WC8tewaqFjBMMGrkHmC+T7k8LvA==}
 
-  '@fontsource-variable/plus-jakarta-sans@5.3.1':
-    resolution: {integrity: sha512-gAU0yNCltN+rvUKNdc5KkVfI8fli4yNd9LFvxQd+EQ7qArbV9CmcfrrDQMZvKYQat6XDqpQSOVZr0OKOJopqEg==}
+  '@fontsource-variable/inter@6.0.1':
+    resolution: {integrity: sha512-VFakf7imBMTVCdtuReS2pq/Bg7oD+aN6iEl50LgA9Xtw8+IiI94JDRfTNhzbtSrOB5a30GddSB0xLOxqvaa8Hw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -7979,7 +7979,7 @@ snapshots:
       lodash.isundefined: 3.0.1
       lodash.uniq: 4.5.0
 
-  '@fontsource-variable/plus-jakarta-sans@5.3.1': {}
+  '@fontsource-variable/inter@6.0.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

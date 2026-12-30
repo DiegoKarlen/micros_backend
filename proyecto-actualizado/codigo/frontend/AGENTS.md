@@ -29,12 +29,13 @@ src/
 
 ## Diseño
 
-Decidido por Diego (18/12/2026):
+Decidido por Diego (18/12/2026); el estilo, cambiado por Fernando (30/12/2026):
 
 - **Qué muestra y cómo se ordena cada pantalla** (funciones, layout, textos) sale de los bocetos aprobados (versión B, copiados en `../../documentacion/bocetos/`), la guía UX y el doc 4.
-- **Cómo se ve** es MediGest: su paleta, su tipografía (Plus Jakarta Sans) y sus componentes. La referencia es `docs/guia-diseno.md` y `src/estilos/app.css` de la web de la versión 1 (`micros_frontend`). Los colores y medidas están como variables al principio de `src/styles/app.css`; no se escriben colores sueltos en los componentes.
-- **Donde MediGest choca con las reglas UX, ganan las reglas UX:** la letra base es de 16 px, los textos cumplen el contraste AA (UX-04) y las acciones llevan texto, nunca un ícono solo (UX-03). Las únicas excepciones son cerrar el menú y achicarlo, que llevan nombre para el lector de pantalla.
-- En el celular el menú se abre desde arriba, las tablas pasan a ser tarjetas y los diálogos suben desde abajo.
+- **Cómo se ve** también sale de los bocetos: Inter, azul (`--primary`) para lo que se toca, casi negro para el texto y para lo elegido, grises fríos, bordes de 2 px y sin sombras. Reemplaza al estilo de MediGest (verdes y Plus Jakarta Sans). Los colores y medidas están como variables al principio de `src/styles/app.css`; no se escriben colores sueltos ni en los componentes ni en el resto de la hoja.
+- **Botones:** `btn-primary` (azul) para la acción de la pantalla, `btn-secondary` (borde oscuro) para las otras y `btn-ghost` (como un enlace) para las menores. Dentro de una tabla todas se ven como enlaces. Los que eligen entre opciones llevan `aria-pressed`, que es lo que les da el estilo.
+- **Donde el boceto choca con las reglas UX, ganan las reglas UX:** la letra base es de 16 px, los textos cumplen el contraste AA y el borde de los campos es más oscuro que en el boceto para que se distinga (UX-04), y las acciones llevan texto, nunca un ícono solo (UX-03). Las únicas excepciones son cerrar el menú y achicarlo, que llevan nombre para el lector de pantalla.
+- Quién entró, «Cambiar de empresa» y «Salir» van abajo del menú. En el celular el menú se abre desde la barra de arriba, las tablas pasan a ser tarjetas y los diálogos suben desde abajo.
 - El menú muestra solo lo que ya está hecho: cada pantalla nueva se suma en `components/Layout.tsx`.
 
 ## Sesión y empresa activa

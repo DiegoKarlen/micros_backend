@@ -43,7 +43,7 @@ export function ForgotPassword() {
           onChange={(event) => setEmail(event.target.value)}
           error={form.errors.email}
         />
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={form.sending}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={form.sending}>
           {form.sending ? t('forgot.submitting') : t('forgot.submit')}
         </button>
         {back}
@@ -74,7 +74,7 @@ export function ResetPassword() {
   if (done) {
     return (
       <PublicPage title={t('reset.doneTitle')} help={t('reset.done')}>
-        <Link to="/login" className="btn btn-primary btn-lg btn-block">
+        <Link to="/login" className="btn btn-primary btn-block">
           {t('login.submit')}
         </Link>
       </PublicPage>
@@ -99,7 +99,7 @@ export function ResetPassword() {
           onChange={(event) => setPassword(event.target.value)}
           error={form.errors.password}
         />
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={form.sending}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={form.sending}>
           {form.sending ? t('common.saving') : t('reset.submit')}
         </button>
         {form.message && askAgain}
