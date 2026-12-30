@@ -52,12 +52,13 @@ export interface CompanyService {
  */
 function adminCompanyDto(overview: CompanyOverview, now: Date): AdminCompany {
   const due = overview.oldestUnpaidDueOn;
-  const overdue = due !== null && due < dateInZone(now, overview.company.timeZone);
+  // Sin períodos sin pagar, due es null, y «null» queda después de cualquier fecha.
+  const overdue = `${due}` < dateInZone(now, overview.company.timeZone);
   return {
     ...toCompanyDto(overview.company),
     activePassengers: overview.activePassengers,
     drivers: overview.drivers,
-    membership: overdue ? { standing: 'OVERDUE', overdueSince: due } : { standing: 'UP_TO_DATE', overdueSince: null },
+    membership: overdue ? { standing: 'OVERDUE', overdueSince: due! } : { standing: 'UP_TO_DATE', overdueSince: null },
   };
 }
 
@@ -129,9 +130,7 @@ export function createCompanyService(deps: {
 
     async listForSystemAdmin({ status, membership }) {
       const now = clock();
-      const all = (await companies.overviews({ ...(status !== undefined && { status }) })).map((one) =>
-        adminCompanyDto(one, now),
-      );
+      const all = (await companies.overviews({ status })).map((one) => adminCompanyDto(one, now));
       return { data: all.filter((one) => membership === undefined || one.membership.standing === membership) };
     },
 
