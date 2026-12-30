@@ -6135,6 +6135,147 @@
       }
     }
   },
+  "membershipPlanSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/MembershipPlan",
+    "$defs": {
+      "MembershipPlan": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIAL",
+              "ACTIVE",
+              "SUSPENDED",
+              "INACTIVE"
+            ]
+          },
+          "activePassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "priceTier": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "minPassengers": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "maxPassengers": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "minPassengers",
+                  "maxPassengers"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amountUsd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trialEndsOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trialDaysLeft": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nextDueOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "currentMonth": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "startsOn": {
+                    "type": "string"
+                  },
+                  "endsOn": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "IN_PROGRESS",
+                      "UNPAID",
+                      "PAID"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "startsOn",
+                  "endsOn",
+                  "status"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "activePassengers",
+          "priceTier",
+          "amountUsd",
+          "trialEndsOn",
+          "trialDaysLeft",
+          "nextDueOn",
+          "overdue",
+          "currentMonth"
+        ]
+      }
+    }
+  },
   "membershipStandingSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",

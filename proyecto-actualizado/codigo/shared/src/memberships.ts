@@ -58,6 +58,34 @@ export const recordMembershipPaymentRequestSchema = z
   })
   .meta({ id: 'RecordMembershipPaymentRequest' });
 
+/** «Tu plan» (P-17): lo que la empresa paga hoy y cuándo vence. */
+export const membershipPlanSchema = z
+  .object({
+    /** El estado de la empresa: en prueba o activa (suspendida o de baja no llega a verlo). */
+    status: z.enum(['TRIAL', 'ACTIVE', 'SUSPENDED', 'INACTIVE']),
+    /** Pasajeros activos hoy (RN-10). */
+    activePassengers: z.number().int(),
+    /** La franja del período en curso; en la prueba, la que le tocaría hoy. Null: no hay ninguna vigente. */
+    priceTier: z
+      .object({ id: z.string(), minPassengers: z.number().int(), maxPassengers: z.number().int().nullable() })
+      .nullable(),
+    /** En dólares, con dos decimales; null sin franja. */
+    amountUsd: z.string().nullable(),
+    /** AAAA-MM-DD: el primer día sin prueba, y cuántos días de prueba quedan. Null fuera de la prueba. */
+    trialEndsOn: z.string().nullable(),
+    trialDaysLeft: z.number().int().nullable(),
+    /** El próximo vencimiento: el del mes más viejo sin pagar o, si está al día, el del período siguiente. */
+    nextDueOn: z.string().nullable(),
+    /** Tiene un mes sin pagar cuyo vencimiento ya pasó (P-03). */
+    overdue: z.boolean(),
+    /** El período en curso, o null (en la prueba). */
+    currentMonth: z
+      .object({ id: z.string(), startsOn: z.string(), endsOn: z.string(), status: membershipStatusSchema })
+      .nullable(),
+  })
+  .meta({ id: 'MembershipPlan' });
+
+export type MembershipPlan = z.infer<typeof membershipPlanSchema>;
 export type MembershipStatus = z.infer<typeof membershipStatusSchema>;
 export type MembershipMonth = z.infer<typeof membershipMonthSchema>;
 export type MembershipMonthList = z.infer<typeof membershipMonthListSchema>;

@@ -70,6 +70,7 @@ describe('API contract', () => {
         'AdminMembershipListQuery',
         'MembershipMonth',
         'MembershipMonthList',
+        'MembershipPlan',
         'RecordMembershipPaymentRequest',
         'Parameter',
         'ParameterList',

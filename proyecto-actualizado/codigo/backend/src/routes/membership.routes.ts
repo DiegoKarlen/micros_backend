@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { membershipMonthListSchema } from '@micros/shared';
+import { membershipMonthListSchema, membershipPlanSchema } from '@micros/shared';
 import { createMembershipController } from '../controllers/membership.controller';
 import type { RouteDoc } from '../lib/openapi';
 import { requireAuth } from '../middleware/auth';
@@ -11,11 +11,21 @@ export function createMembershipRouter(services: Services): Router {
   const controller = createMembershipController(services.membership);
   const router = Router();
   router.use(requireAuth(services.sessions));
+  router.get('/plan', authorize(services.permissions, 'membership.plan'), controller.plan);
   router.get('/months', authorize(services.permissions, 'membership.months'), controller.months);
   return router;
 }
 
 export const membershipDocs: RouteDoc[] = [
+  {
+    method: 'get',
+    path: '/membership/plan',
+    tag: 'Membresía',
+    summary:
+      '«Tu plan»: pasajeros activos, franja y monto del período en curso (en la prueba, los que le tocarían hoy), días de prueba, próximo vencimiento, si debe un mes vencido y el período en curso (P-17, P-14, RN-10).',
+    auth: true,
+    responses: { 200: { description: 'Tu plan', schema: membershipPlanSchema } },
+  },
   {
     method: 'get',
     path: '/membership/months',

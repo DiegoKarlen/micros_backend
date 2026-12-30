@@ -435,6 +435,8 @@ Lo que ve la empresa de su membresía con el sistema.
 | GET | `/membership/plan` | "Tu plan": pasajeros activos, franja, monto, días de prueba, vencimiento y estado. | AE | P-17, P-14 |
 | GET | `/membership/months` | Historial: cada mes pagado o no, con pasajeros, franja y monto. | AE | P-07 |
 
+«Tu plan» (P-17, RN-10, 30/12): `GET /membership/plan` trae el estado de la empresa, los pasajeros activos de hoy, la franja y el monto del período en curso (en la prueba, la franja que le tocaría hoy; si no llega a ninguna, la más baja), `trialEndsOn` y `trialDaysLeft` (solo en la prueba), `nextDueOn` (el vencimiento del mes más viejo sin pagar o, si está al día, el del período siguiente; en la prueba, el primero), `overdue` (un mes sin pagar con el vencimiento ya pasado) y `currentMonth`. Al activar un pasajero (confirmar los datos de la familia o reactivarlo) se cuentan los activos en la misma transacción: si pasan los del período en curso, se le suben; si además pasan el tope de su franja, toma la franja que los cubre y su monto, queda la fila en el registro de cambios (autor «Sistema») y los administradores reciben el aviso `MEMBERSHIP` «Subiste de franja» con el monto nuevo. Un período ya pagado no se toca. **Servicio:** `MembershipService`.
+
 Historial (P-07, 30/12): `GET /membership/months` trae los meses de la empresa activa con lo mismo que `GET /admin/memberships`.
 
 ### 18. Registro de cambios · `/change-log`
