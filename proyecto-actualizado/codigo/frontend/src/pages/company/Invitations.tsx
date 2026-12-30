@@ -29,6 +29,8 @@ export function Invitations() {
   });
   // Solo una pendiente o una vencida tiene algo para hacer (E-08).
   const withActions = status === 'PENDING' || status === 'EXPIRED';
+  // La vigencia es un parámetro: la dice la API, nunca la web (RN-02).
+  const validDays = invitations.data?.validDays;
   const close = () => setDialog(undefined);
 
   return (
@@ -114,7 +116,13 @@ export function Invitations() {
             : []),
         ]}
       />
-      {withActions && <p className="form-help">{t('invitations.resendNote')}</p>}
+      {withActions && (
+        <p className="form-help">
+          {validDays === undefined
+            ? t('invitations.resendNote')
+            : t('invitations.resendNoteDays', { count: validDays })}
+        </p>
+      )}
 
       {dialog?.kind === 'resend' && (
         <ResendInvitationDialog

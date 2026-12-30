@@ -318,7 +318,9 @@
       "EXPIRED": "Venció el {{date}}",
       "CANCELED": "Cancelada el {{date}}"
     },
-    "resendNote": "Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez."
+    "resendNote": "Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez.",
+    "resendNoteDays_one": "Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez y vale {{count}} día.",
+    "resendNoteDays_other": "Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez y vale {{count}} días."
   },
   "addresses": {
     "add": "Agregar un domicilio",

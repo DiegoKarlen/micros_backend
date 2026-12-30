@@ -1,5 +1,19 @@
+import type { Invitation } from '@micros/shared';
 import { screen, within } from '@testing-library/react';
-import { apiError, company, fakeApi, invitation, invitationLink, list, me, openApp, tokensFor } from '../../test/app';
+import {
+  apiError,
+  company,
+  fakeApi,
+  invitation,
+  invitationLink,
+  list as listOf,
+  me,
+  openApp,
+  tokensFor,
+} from '../../test/app';
+
+/** La lista trae cuántos días vale una invitación. Con otro valor que el de siempre (7), se ve que sale de la API. */
+const list = (data: Invitation[], validDays = 10) => ({ body: { data, total: data.length, validDays } });
 
 /** Laura, responsable de Tomás, mandada el 18/12 y que vence el 25/12; María, conductora. */
 const laura = invitation('30');
@@ -56,9 +70,22 @@ describe('invitations', () => {
     expect(tab('Pendientes')).toHaveAttribute('aria-pressed', 'true');
     expect(api.to('GET /invitations').map((call) => call.query)).toEqual([{ status: 'PENDING', page: '1' }]);
     expect(
-      screen.getByText('Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez.'),
+      screen.getByText(
+        'Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez y vale 10 días.',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Invitaciones' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('[E-08] [RN-02] says how many days a link is valid as the API says, and nothing about it if it does not load', async () => {
+    const { api, user } = open({ 'GET /invitations': apiError(500, 'INTERNAL', 'Algo falló. Probá de nuevo.') });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo falló. Probá de nuevo.');
+    const note = 'Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez';
+    expect(screen.getByText(`${note}.`)).toBeInTheDocument();
+
+    api.handlers['GET /invitations'] = list([laura], 1);
+    await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
+    expect(await screen.findByText(`${note} y vale 1 día.`)).toBeInTheDocument();
   });
 
   it('[E-08] [D-46] shows accepted, expired and canceled apart, and only an expired one can be sent again', async () => {
@@ -151,7 +178,7 @@ describe('invitations', () => {
   });
 
   it('[E-08] [UX-16] an empty list says what it is for and what to do next', async () => {
-    const { user } = open({ 'GET /invitations': list([]), 'GET /passengers': list([]) });
+    const { user } = open({ 'GET /invitations': list([]), 'GET /passengers': listOf([]) });
     expect(await screen.findByRole('heading', { name: 'No hay invitaciones pendientes' })).toBeInTheDocument();
     expect(
       screen.getByText(
