@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { minutesAway } from '../src/services/arriving-notices';
+import { arrivingTexts, minutesAway } from '../src/services/arriving-notices';
 import { at, liveTrip } from './helpers/live-trip';
 import type { tripWorld } from './helpers/trips';
 
@@ -45,6 +45,7 @@ describe('«Está llegando» (N-02, RN-51)', () => {
     // A 30 km/h son 500 m por minuto.
     expect((await world.busAt(5300)).status).toBe(200);
     expect(world.arriving()).toEqual([]);
+    expect(world.memory.arrivingNotified.size).toBe(0);
     await world.busAt(5000);
     expect(world.arriving()).toEqual([['grandmother', 'Está llegando, en unos 10 minutos']]);
     const sent = world.memory.notifications.find((one) => one.type === 'ARRIVING')!;
@@ -52,7 +53,12 @@ describe('«Está llegando» (N-02, RN-51)', () => {
       body: 'Ana · Escuela (ida)',
       passengerId: world.memory.passengers.find((one) => one.firstName === 'Ana')!.id,
       tripId: BigInt(world.trip().id),
+      data: {
+        tripId: world.trip().id,
+        passengerId: world.memory.passengers.find((one) => one.firstName === 'Ana')!.id.toString(),
+      },
     });
+    expect([...world.memory.arrivingNotified.keys()]).toEqual([BigInt(world.who('Ana'))]);
     const tripPassenger = BigInt(world.who('Ana'));
     expect(world.memory.arrivingNotified.get(tripPassenger)).toEqual(new Date('2026-12-16T12:00:00Z'));
     await world.busAt(2800);
@@ -73,9 +79,11 @@ describe('«Está llegando» (N-02, RN-51)', () => {
   it('[N-02] [RN-51] without an estimate (stopped or no speed), when the bus is within 200 m of the stop', async () => {
     const world = await arrivingWorld();
     await world.busAt(250, null);
-    await world.busAt(210, 4);
+    // Justo a 200 m todavía no: «a menos de».
+    await world.busAt(200, null);
     expect(world.arriving()).toEqual([]);
-    await world.busAt(195, null);
+    // Casi parado cuenta como sin estimación.
+    await world.busAt(199, 4.9);
     expect(world.arriving()).toEqual([
       ['mother', 'Está llegando'],
       ['grandmother', 'Está llegando'],
@@ -95,6 +103,11 @@ describe('«Está llegando» (N-02, RN-51)', () => {
     expect(minutesAway(1000, 5)).toBe(12);
     expect(minutesAway(1000, 4.99)).toBeNull();
     expect(minutesAway(1000, null)).toBeNull();
+    expect([0, 1, 2].map(arrivingTexts.minutes)).toEqual([
+      'Está llegando, en un minuto o menos',
+      'Está llegando, en un minuto o menos',
+      'Está llegando, en unos 2 minutos',
+    ]);
   });
 
   it('[N-02] not after she got on, nor with old points from the queue, nor once the trip ended', async () => {
@@ -141,6 +154,9 @@ describe('«Está llegando» (N-02, RN-51)', () => {
     const response = await broken.busAt(100);
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ saved: 1 });
-    expect(broken.logLines.find((line) => line.msg === 'arriving check failed')).toMatchObject({ level: 50 });
+    expect(broken.logLines.find((line) => line.msg === 'arriving check failed')).toMatchObject({
+      level: 50,
+      err: { message: 'database down' },
+    });
   });
 });

@@ -26,15 +26,16 @@ export const arrivingTexts = {
  * el micro va casi parado o el GPS no dice la velocidad.
  */
 export function minutesAway(meters: number, speedKmh: number | null): number | null {
-  if (speedKmh === null || speedKmh < MIN_SPEED_KMH) return null;
-  return Math.round(meters / ((speedKmh * 1000) / 60));
+  const speed = speedKmh ?? 0;
+  if (speed < MIN_SPEED_KMH) return null;
+  return Math.round(meters / ((speed * 1000) / 60));
 }
 
 /**
  * «Está llegando» (N-02, RN-51): con cada posición nueva, a la familia de cada pasajero que espera el
  * micro en su casa (en la ida, para subir; en la vuelta, arriba desde «Salí de» su destino). A cada
  * persona le llega una vez por pasajero y viaje, cuando lo que falta llega a sus minutos (5 por
- * defecto). Si no se puede estimar, cuando el micro está a menos de la distancia de respaldo.
+ * defecto). Si no se puede estimar, cuando el micro está a menos de la distancia de respaldo (en metros enteros).
  */
 export interface ArrivingNotices {
   check(scope: CompanyScope, trip: TripRecord, at: LocationRecord): Promise<void>;
@@ -56,7 +57,6 @@ export function createArrivingNotices(deps: {
       const waiting = trip.passengers.filter((one) =>
         trip.direction === 'OUTBOUND' ? one.status === 'PENDING' : inWindow(trip, one),
       );
-      if (waiting.length === 0) return;
       const family = await familyMembers.listActive(
         scope,
         waiting.map((one) => one.passenger.id),
@@ -77,7 +77,7 @@ export function createArrivingNotices(deps: {
         const userIds = family
           .filter((member) => member.passengerId === passengerId && !sent.has(`${passengerId}:${member.userId}`))
           .map((member) => member.userId)
-          .filter((userId) => (minutes === null ? meters <= fallback : minutes <= minutesOf.get(userId)!));
+          .filter((userId) => (minutes === null ? Math.round(meters) < fallback : minutes <= minutesOf.get(userId)!));
         if (userIds.length === 0) continue;
         notified.push(one.id);
         await notifier.notify(scope, {
@@ -90,7 +90,7 @@ export function createArrivingNotices(deps: {
           data: { tripId: trip.id.toString(), passengerId: passengerId.toString() },
         });
       }
-      if (notified.length > 0) await trips.markArriving(scope, trip.id, notified, deps.clock());
+      await trips.markArriving(scope, trip.id, notified, deps.clock());
     },
   };
 }
