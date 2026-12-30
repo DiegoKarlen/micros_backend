@@ -567,7 +567,7 @@
     "empty": "Acá vas a ver cada viaje que hagan los conductores, con su horario y quiénes subieron.",
     "emptyLast7": "No hay viajes en los últimos 7 días",
     "emptyFiltered": "No hay viajes con estos filtros",
-    "kept": "Se guardan 90 días."
+    "kept": "Los viajes viejos se borran solos después de un tiempo."
   },
   "companyData": {
     "title": "Tu empresa",

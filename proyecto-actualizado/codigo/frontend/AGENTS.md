@@ -78,6 +78,7 @@ Decidido por Diego (18/12/2026):
 - **`TripHistory.tsx`** (H-07) lista `GET /trips` y arranca en los últimos 7 días, contando hoy. Se filtra por fechas, recorrido y destino; los desactivados también se pueden elegir, porque tuvieron viajes.
 - **«7 de 8»** son los que subieron de los que viajaban: quien tenía una ausencia no cuenta en el total y se dice aparte.
 - **Un viaje que se cerró solo** (RN-45) muestra solo la hora de salida: la de cierre es la de la tarea que lo cerró.
+- **Cuánto se guardan los viajes** no se dice con un número: es configurable (RN-70) y la API no se lo da a la empresa.
 - **El Excel** baja con `download` de `api/client.ts`, que usa la misma sesión que `request`. El nombre lo arma la web (`exportName`), igual que la API: por CORS no se puede leer el que manda.
 
 ## Cómo sumar una pantalla

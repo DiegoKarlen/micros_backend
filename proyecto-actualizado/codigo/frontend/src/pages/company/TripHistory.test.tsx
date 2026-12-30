@@ -105,7 +105,7 @@ describe('trip history', () => {
     ]);
     expect(queries(api)).toEqual([{ ...last7, page: '1' }]);
     expect(screen.getByRole('button', { name: 'Últimos 7 días' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Se guardan 90 días.')).toBeInTheDocument();
+    expect(screen.getByText('Los viajes viejos se borran solos después de un tiempo.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Historial' })).toHaveAttribute('aria-current', 'page');
   });
 
