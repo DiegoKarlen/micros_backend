@@ -809,6 +809,12 @@ export function memoryRepositories() {
                 JSON.stringify(value, (_key, item: unknown) => (typeof item === 'bigint' ? item.toString() : item)),
               ) as Record<string, unknown>)
             : null;
+        // Como el FK de la base: el pasajero de la fila existe, aunque esté dado de baja.
+        const passengerNameOf = (passengerId: bigint | null | undefined) => {
+          if (passengerId === null || passengerId === undefined) return null;
+          const passenger = passengers.find((item) => item.id === passengerId)!;
+          return { firstName: passenger.firstName, lastName: passenger.lastName };
+        };
         const rows = changeLog
           .filter(
             (row) =>
@@ -833,6 +839,7 @@ export function memoryRepositories() {
               entity: row.entity,
               entityId: row.entityId,
               passengerId: row.passengerId ?? null,
+              passenger: passengerNameOf(row.passengerId),
               action: row.action,
               before: json(row.before),
               after: json(row.after),
