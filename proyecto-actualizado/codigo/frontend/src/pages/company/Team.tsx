@@ -172,7 +172,11 @@ function Members({ role, active }: { role: MemberRole; active: boolean }) {
         query={members}
         page={page}
         onPage={setPage}
-        empty={<EmptyState icon={<FiUsers />} title={t(`team.empty.${role}.${status}`)} />}
+        empty={
+          <EmptyState icon={<FiUsers />} title={t(`team.emptyTitle.${role}.${status}`)}>
+            <p>{t(`team.empty.${active ? role : status}`)}</p>
+          </EmptyState>
+        }
         columns={[
           {
             title: t('team.name'),

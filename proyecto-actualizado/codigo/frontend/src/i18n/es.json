@@ -545,7 +545,7 @@
       "DRIVER": "Invitar a un conductor",
       "ADMIN": "Invitar a un administrador"
     },
-    "empty": {
+    "emptyTitle": {
       "DRIVER": {
         "ACTIVE": "Todavía no hay conductores",
         "INACTIVE": "No hay conductores dados de baja"
@@ -554,6 +554,11 @@
         "ACTIVE": "No hay administradores",
         "INACTIVE": "No hay administradores dados de baja"
       }
+    },
+    "empty": {
+      "DRIVER": "Los conductores hacen los viajes con la app del celular. Tocá «Invitar a un conductor» y mandale el link al primero. Si manejás vos, prendé «Yo manejo».",
+      "ADMIN": "Los administradores manejan la empresa desde este panel. Tocá «Invitar a un administrador» y mandale el link al primero.",
+      "INACTIVE": "Si das de baja a alguien del equipo, queda acá y lo podés reactivar."
     },
     "name": "Nombre",
     "contact": "Contacto",

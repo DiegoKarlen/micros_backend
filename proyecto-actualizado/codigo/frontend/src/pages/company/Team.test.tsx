@@ -231,6 +231,27 @@ describe('team', () => {
     expect(api.to('PATCH /members/d9').map((call) => call.body)).toEqual([{ status: 'ACTIVE' }]);
   });
 
+  it('[E-02] [UX-16] an empty list says what it is for and what to do next', async () => {
+    const { user } = open({ 'GET /members': list([]) });
+    expect(await screen.findByRole('heading', { name: 'Todavía no hay conductores' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Los conductores hacen los viajes con la app del celular. Tocá «Invitar a un conductor» y mandale el link al primero. Si manejás vos, prendé «Yo manejo».',
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No hay administradores' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Los administradores manejan la empresa desde este panel. Tocá «Invitar a un administrador» y mandale el link al primero.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Dados de baja' }));
+    expect(await screen.findByRole('heading', { name: 'No hay conductores dados de baja' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No hay administradores dados de baja' })).toBeInTheDocument();
+    expect(screen.getAllByText('Si das de baja a alguien del equipo, queda acá y lo podés reactivar.')).toHaveLength(2);
+  });
+
   it('[UX-09] bringing back someone who deleted their account explains why not', async () => {
     const gone = { ...juan, email: null, status: 'INACTIVE' as const, deactivatedAt: '2026-12-10T15:00:00.000Z' };
     const { user } = open({
