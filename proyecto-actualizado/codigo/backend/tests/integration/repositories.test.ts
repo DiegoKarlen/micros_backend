@@ -1571,7 +1571,7 @@ describe('address repository (E-05, E-14, RN-23)', () => {
   it('[C-01] saves the fee settings of the active company and turns the module on and off', async () => {
     const [sur, other] = [await company(), await company()];
     const { fees } = repositories;
-    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, settings: null });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, enabledOn: null, settings: null });
     const settings = {
       dueDay: 5,
       reminderDaysBefore: 2,
@@ -1581,14 +1581,69 @@ describe('address repository (E-05, E-14, RN-23)', () => {
       reminderText: 'Vence la cuota.',
       driverPermission: 'VIEW_AND_RECORD' as const,
     };
-    await fees.saveSettings(sur.scope, true, settings);
-    expect(await fees.settings(sur.scope)).toEqual({ enabled: true, settings });
-    await fees.saveSettings(sur.scope, false, { ...settings, dueDay: 28, reminderTime: '00:00' });
-    expect(await fees.settings(sur.scope)).toEqual({
-      enabled: false,
-      settings: { ...settings, dueDay: 28, reminderTime: '00:00' },
+    await fees.saveSettings(sur.scope, { enabled: true, enabledOn: '2026-12-29', settings });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: true, enabledOn: '2026-12-29', settings });
+    const later = { ...settings, dueDay: 28, reminderTime: '00:00' };
+    await fees.saveSettings(sur.scope, { enabled: false, enabledOn: '2026-12-29', settings: later });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, enabledOn: '2026-12-29', settings: later });
+    expect(await fees.settings(other.scope)).toEqual({ enabled: false, enabledOn: null, settings: null });
+  });
+
+  it('[C-02] [C-04] [C-10] a family with its children, due day and payments, newest first; undoing only once', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { fees } = repositories;
+    const admin = await person({ firstName: 'Marta', lastName: 'Gómez' });
+    const leo = await sur.passenger({ firstName: 'Leo', status: 'READY' });
+    const ana = await sur.passenger({ firstName: 'Ana' });
+    const activatedAt = new Date('2026-11-20T12:00:00.000Z');
+    await client.passenger.update({ where: { id: leo.id }, data: { activatedAt } });
+    const at = (minute: number) => new Date(`2026-12-29T12:${String(minute).padStart(2, '0')}:00.000Z`);
+    const data = { familyId: sur.family.id, paidOn: '2026-12-29', recordedBy: admin.id };
+    const november = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-11',
+      note: 'Efectivo',
+      createdAt: at(1),
     });
-    expect(await fees.settings(other.scope)).toEqual({ enabled: false, settings: null });
+    expect(november).toEqual({
+      id: expect.any(BigInt),
+      familyId: sur.family.id,
+      month: '2026-11',
+      paidOn: '2026-12-29',
+      note: 'Efectivo',
+      recordedBy: { id: admin.id, firstName: 'Marta', lastName: 'Gómez' },
+      createdAt: at(1),
+      undoneAt: null,
+    });
+    const december = await fees.createPayment(sur.scope, { ...data, month: '2026-12', note: null, createdAt: at(2) });
+    await expect(
+      fees.createPayment(other.scope, { ...data, month: '2027-01', note: null, createdAt: at(3) }),
+    ).rejects.toMatchObject({ code: 'P2025' });
+
+    await fees.setDueDay(sur.scope, sur.family.id, 5);
+    await fees.setDueDay(other.scope, sur.family.id, 20);
+    expect(await fees.familyFee(sur.scope, sur.family.id)).toEqual({
+      id: sur.family.id,
+      name: sur.family.name,
+      feeDueDay: 5,
+      passengers: [
+        { id: ana.id, firstName: 'Ana', lastName: ana.lastName, activatedAt: null, deactivatedAt: null },
+        { id: leo.id, firstName: 'Leo', lastName: leo.lastName, activatedAt, deactivatedAt: null },
+      ],
+      payments: [december, november],
+    });
+    expect(await fees.familyFee(other.scope, sur.family.id)).toBeNull();
+
+    expect(await fees.findPayment(sur.scope, november.id)).toEqual(november);
+    expect(await fees.findPayment(other.scope, november.id)).toBeNull();
+    expect(await fees.undoPayment(other.scope, november.id, at(4))).toBe(false);
+    expect(await fees.undoPayment(sur.scope, november.id, at(4))).toBe(true);
+    expect(await fees.undoPayment(sur.scope, november.id, at(5))).toBe(false);
+    expect(await fees.findPayment(sur.scope, november.id)).toEqual({ ...november, undoneAt: at(4) });
+    await fees.setDueDay(sur.scope, sur.family.id, null);
+    expect((await fees.familyFee(sur.scope, sur.family.id))!.feeDueDay).toBeNull();
+    // Bloquear la familia dentro de una transacción no falla.
+    await repositories.transactions.run((tx) => fees.lockFamily(sur.scope, sur.family.id, tx));
   });
 
   it('[H-03] the attendance of a passenger: her trips in the period and the absences that touch it', async () => {
