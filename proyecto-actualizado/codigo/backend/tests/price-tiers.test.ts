@@ -94,6 +94,7 @@ describe('franjas de precio (P-05, RN-11)', () => {
     const { body } = await world.tiers.create(world.tier(1, 20));
     const early = await world.tiers.close(body.id, '2026-12-31');
     expect(early.status).toBe(400);
+    expect(early.body.error.code).toBe('VALIDATION_ERROR');
     expect(early.body.error.fields).toEqual({ validTo: 'El último día no puede ser antes de que empiece la franja.' });
     // El mismo día en que empieza sí: vale un día.
     expect((await world.tiers.close(body.id, '2027-01-01')).status).toBe(200);

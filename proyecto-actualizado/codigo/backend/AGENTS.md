@@ -157,7 +157,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 ## Administración del sistema (P-05)
 
-- **Franjas (`PriceTierService`):** `PriceTierRepository` trabaja sin empresa, como la retención. El alta mira si se cruza con otra y la crea en una transacción `Serializable`: si dos altas que se cruzan van a la vez, MySQL deshace una (P2034) y se reintenta, y ahí ve la otra. Los tests contra MySQL usan franjas de 0 pasajeros en el año 2200, para no tocar las de los demás tests.
+- **Franjas (`PriceTierService`):** `PriceTierRepository` trabaja sin empresa, como la retención. El alta mira si se cruza con otra y la crea en una transacción `Serializable`: si dos altas que se cruzan van a la vez, MySQL deshace una (P2034) y se reintenta, y ahí ve la otra. Los tests contra MySQL usan franjas de 0 pasajeros desde el año 2200, y antes cierran en 2199 las abiertas de los demás tests.
 
 ## Cómo crear un endpoint nuevo
 

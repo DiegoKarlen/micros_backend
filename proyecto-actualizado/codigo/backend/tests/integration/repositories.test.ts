@@ -1693,11 +1693,13 @@ describe('address repository (E-05, E-14, RN-23)', () => {
 });
 
 describe('price tier repository (P-05, RN-11)', () => {
-  // Las franjas son de toda la plataforma: estas usan 0 pasajeros y el año 2200, que ningún otro test toca.
+  // Las franjas son de toda la plataforma: estas usan 0 pasajeros desde el año 2200.
   it('[RN-11] creates only tiers that cross no other, and closes each one once', async () => {
     const { priceTiers } = repositories;
-    // Las de una corrida anterior contra la misma base.
+    // Las de una corrida anterior contra la misma base, y un hueco libre: las franjas abiertas de los
+    // otros tests (cubren cualquier fecha futura) terminan en 2199. Los archivos corren de a uno.
     await client.priceTier.deleteMany({ where: { minPassengers: 0, validFrom: { gte: new Date('2200-01-01') } } });
+    await client.priceTier.updateMany({ where: { validTo: null }, data: { validTo: new Date('2199-12-31') } });
     const zero = { minPassengers: 0, maxPassengers: 0, priceUsd: '0.00' };
     const first = await priceTiers.create({ ...zero, validFrom: '2200-01-01' });
     expect(first).toEqual({ ...zero, id: (first as { id: bigint }).id, validFrom: '2200-01-01', validTo: null });
@@ -1728,7 +1730,7 @@ describe('price tier repository (P-05, RN-11)', () => {
 
     expect(await priceTiers.findById(id)).toMatchObject({ validTo: '2200-12-31' });
     expect(await priceTiers.findById(999_999_999n)).toBeNull();
-    const ours = (await priceTiers.list()).filter((one) => one.minPassengers === 0);
+    const ours = (await priceTiers.list()).filter((one) => one.minPassengers === 0 && one.validFrom >= '2200');
     expect(ours.map((one) => one.id)).toEqual([next.id, id]);
   });
 });
