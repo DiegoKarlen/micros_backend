@@ -159,6 +159,11 @@ enum FeeSettingsDriverPermission {
   VIEW_AND_RECORD
 }
 
+enum SuspensionReason {
+  MANUAL
+  NONPAYMENT
+}
+
 enum MembershipPeriodStatus {
   IN_PROGRESS
   UNPAID
@@ -321,6 +326,7 @@ model Company {
   trialEndsOn       DateTime?          @map("trial_ends_on") @db.Date
   billingDay        Int                @map("billing_day") @db.UnsignedTinyInt
   suspendedAt       DateTime?          @map("suspended_at") @db.DateTime(3)
+  suspensionReason  SuspensionReason?  @map("suspension_reason")
   feesEnabled       Boolean            @default(false) @map("fees_enabled")
   createdAt         DateTime           @default(now()) @map("created_at") @db.DateTime(3)
   users             User[]             @relation("user_active_company_id")

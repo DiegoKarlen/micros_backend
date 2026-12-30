@@ -150,6 +150,7 @@ export const PERMISSIONS = {
   // 19. Administración del sistema (P-12)
   'admin.company.list': platform('SYSTEM_ADMIN'),
   'admin.company.read': platform('SYSTEM_ADMIN'),
+  'admin.company.setStatus': platform('SYSTEM_ADMIN'),
   'admin.company.enter': platform('SYSTEM_ADMIN'),
   'admin.priceTier.list': platform('SYSTEM_ADMIN'),
   'admin.priceTier.create': platform('SYSTEM_ADMIN'),

@@ -4,6 +4,7 @@ import {
   adminCompanySchema,
   closePriceTierRequestSchema,
   companySessionResponseSchema,
+  updateCompanyStatusRequestSchema,
   createPriceTierRequestSchema,
   priceTierListSchema,
   priceTierSchema,
@@ -30,6 +31,11 @@ export function createAdminRouter(services: Services): Router {
   router.use(requireAuth(services.sessions));
   router.get('/companies', authorize(services.permissions, 'admin.company.list'), companies.list);
   router.get('/companies/:id', authorize(services.permissions, 'admin.company.read'), companies.get);
+  router.patch(
+    '/companies/:id/status',
+    authorize(services.permissions, 'admin.company.setStatus'),
+    companies.setStatus,
+  );
   router.post('/companies/:id/enter', authorize(services.permissions, 'admin.company.enter'), companies.enter);
   const membership = createAdminMembershipController(services.priceTiers);
   router.get('/price-tiers', authorize(services.permissions, 'admin.priceTier.list'), membership.listPriceTiers);
@@ -71,6 +77,19 @@ export const adminDocs: RouteDoc[] = [
     summary: 'Una empresa, con lo mismo que el listado (P-03).',
     auth: true,
     responses: { 200: { description: 'La empresa', schema: adminCompanySchema }, 404: { description: 'No existe' } },
+  },
+  {
+    method: 'patch',
+    path: '/admin/companies/{id}/status',
+    tag: TAG,
+    summary:
+      'Cambia el estado de una empresa: `SUSPENDED`, `INACTIVE` (de baja) o `ACTIVE` (reactiva una suspendida o de baja; vuelve a prueba si la prueba no terminó). Tiene efecto inmediato: nadie entra y se corta el tiempo real; el conductor con un viaje en curso lo puede terminar, pero no iniciar otro. Queda en el registro de cambios (P-02, RN-05, D-56).',
+    auth: true,
+    body: updateCompanyStatusRequestSchema,
+    responses: {
+      200: { description: 'La empresa, con su estado nuevo', schema: adminCompanySchema },
+      404: { description: 'No existe' },
+    },
   },
   {
     method: 'post',

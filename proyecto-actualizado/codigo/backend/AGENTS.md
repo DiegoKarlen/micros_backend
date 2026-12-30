@@ -196,8 +196,10 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Quién acepta qué:** todos, los términos y la privacidad; el consentimiento, solo la familia (`terms.isFamily`: responsable o autorizado activo de un pasajero que no está dado de baja).
 - **El bloqueo es del servidor:** `PermissionService.authorize`, después de la matriz, pide el consentimiento vigente (`terms.currentConsent`) cuando la acción solo la deja un rol de familia (ningún otro rol de la persona alcanza). Sin aceptarlo, 403 `CONSENT_REQUIRED`. Sin versión publicada, no pide nada: por eso los tests que no publican una no lo ven.
 
-## Administración del sistema (P-03, P-05)
+## Administración del sistema (P-02, P-03, P-05)
 
+- **Estado (`CompanyService.setStatusForSystemAdmin`, P-02):** bloquea la empresa (`companies.lockStatus`), decide el estado nuevo (`nextStatus`) y lo guarda con su `change_log`. Si queda suspendida o de baja, corta el tiempo real de `companies.userIds`. `company.suspension_reason` dice si fue a mano o por falta de pago (D-56).
+- **Terminar el viaje en una empresa suspendida:** `companyAccess.accessIn` trae `drivingTrip` (el conductor tiene un viaje suyo en curso). `PermissionService` le deja solo `FINISHING_TRIP_ACTIONS`, como conductor; lo demás responde 404 `COMPANY_UNAVAILABLE`.
 - **Listado de empresas:** `CompanyService.listForSystemAdmin` usa `companies.overviews`, que trabaja sobre todas las empresas (sin empresa activa): los conteos salen de `_count` y el vencimiento sin pagar más viejo de `membership_period`. Si está vencida se decide en el service, con el día de cada empresa en su zona.
 - **Franjas (`PriceTierService`):** `PriceTierRepository` trabaja sin empresa, como la retención. El alta mira si se cruza con otra y la crea en una transacción `Serializable`: si dos altas que se cruzan van a la vez, MySQL deshace una (P2034) y se reintenta, y ahí ve la otra. Los tests contra MySQL usan franjas de 0 pasajeros desde el año 2200, y antes cierran en 2199 las abiertas de los demás tests.
 

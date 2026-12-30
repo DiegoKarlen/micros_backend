@@ -154,8 +154,22 @@ export const adminCompanySchema = companySchema
       /** El vencimiento del mes sin pagar más viejo, si está vencida. */
       overdueSince: dateSchema.nullable(),
     }),
+    /** Por qué está suspendida: a mano (P-02) o por falta de pago (P-16). Null si no lo está. */
+    suspensionReason: z.enum(['MANUAL', 'NONPAYMENT']).nullable(),
   })
   .meta({ id: 'AdminCompany' });
+
+/**
+ * El estado nuevo (P-02). `ACTIVE` reactiva una suspendida o de baja: vuelve a prueba si la prueba
+ * todavía no terminó. La prueba no se elige: empieza al registrarse.
+ */
+export const updateCompanyStatusRequestSchema = z
+  .object({
+    status: z.enum(['ACTIVE', 'SUSPENDED', 'INACTIVE'], { error: 'Elegí activa, suspendida o de baja.' }),
+  })
+  .meta({ id: 'UpdateCompanyStatusRequest' });
+
+export type UpdateCompanyStatusRequest = z.infer<typeof updateCompanyStatusRequestSchema>;
 
 export const adminCompanyListSchema = z.object({ data: z.array(adminCompanySchema) }).meta({ id: 'AdminCompanyList' });
 

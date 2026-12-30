@@ -52,6 +52,7 @@ describe('API contract', () => {
         'AdminCompany',
         'AdminCompanyList',
         'AdminCompanyListQuery',
+        'UpdateCompanyStatusRequest',
         'ClosePriceTierRequest',
         'CreatePriceTierRequest',
         'PriceTier',

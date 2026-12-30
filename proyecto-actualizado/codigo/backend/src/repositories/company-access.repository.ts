@@ -8,6 +8,8 @@ export const OPEN_COMPANY_STATUSES: CompanyStatus[] = ['TRIAL', 'ACTIVE'];
 export interface CompanyAccessRecord {
   companyStatus: CompanyStatus;
   roles: CompanyRole[];
+  /** Con la empresa suspendida: si maneja un viaje en curso de ella, que puede terminar (P-02). */
+  drivingTrip: boolean;
 }
 
 export interface CompanyAccessRepository {
@@ -103,7 +105,11 @@ export function createCompanyAccessRepository(prisma: PrismaClient): CompanyAcce
         }),
       ]);
       const roles = new Set<CompanyRole>([...members.map((m) => m.role), ...families.map((f) => f.type)]);
-      return { companyStatus: company.status, roles: [...roles] };
+      const drivingTrip =
+        company.status === 'SUSPENDED' &&
+        roles.has('DRIVER') &&
+        (await prisma.trip.count({ where: { companyId, driverId: userId, status: 'IN_PROGRESS' } })) > 0;
+      return { companyStatus: company.status, roles: [...roles], drivingTrip };
     },
   };
 }

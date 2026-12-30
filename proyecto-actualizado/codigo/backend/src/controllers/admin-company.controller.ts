@@ -5,6 +5,7 @@ import {
   adminCompanySchema,
   companySessionResponseSchema,
   idSchema,
+  updateCompanyStatusRequestSchema,
 } from '@micros/shared';
 import { getAccess } from '../middleware/authorize';
 import type { CompanyService } from '../services/company.service';
@@ -22,6 +23,13 @@ export function createAdminCompanyController(companies: CompanyService) {
     async get(req: Request, res: Response) {
       const company = await companies.getForSystemAdmin(BigInt(idSchema.parse(req.params.id)));
       res.json(adminCompanySchema.parse(company));
+    },
+
+    /** PATCH /admin/companies/:id/status (P-02). */
+    async setStatus(req: Request, res: Response) {
+      const companyId = BigInt(idSchema.parse(req.params.id));
+      const { status } = updateCompanyStatusRequestSchema.parse(req.body);
+      res.json(adminCompanySchema.parse(await companies.setStatusForSystemAdmin(getAccess(res), companyId, status)));
     },
 
     /** POST /admin/companies/:id/enter (P-12). */
