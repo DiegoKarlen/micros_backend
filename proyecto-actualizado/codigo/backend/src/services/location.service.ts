@@ -3,6 +3,7 @@ import type { Clock } from '../lib/clock';
 import { distanceMeters, round6 } from '../lib/places';
 import type { LocationRecord, LocationRepository } from '../repositories/location.repository';
 import type { TripRepository } from '../repositories/trip.repository';
+import type { LiveTripService } from './live-trip.service';
 import { closedError, findTrip } from './trip-access';
 import { companyScopeOf, type Access } from './permission.service';
 
@@ -26,9 +27,10 @@ const kilometers = (points: LocationRecord[]) => {
 export function createLocationService(deps: {
   trips: TripRepository;
   locations: LocationRepository;
+  live: LiveTripService;
   clock: Clock;
 }): LocationService {
-  const { trips, locations, clock } = deps;
+  const { trips, locations, live, clock } = deps;
 
   return {
     async save(access, tripId, input) {
@@ -47,7 +49,10 @@ export function createLocationService(deps: {
           capturedAt: new Date(point.capturedAt),
         }))
         .filter((point) => until === null || point.capturedAt <= until);
-      return { saved: await locations.save(trip.id, points, clock()) };
+      const saved = await locations.save(trip.id, points, clock());
+      // En vivo a la flota y a las familias en su ventana (E-10, F-05).
+      if (saved > 0) await live.locationSaved(companyScopeOf(access), trip.id);
+      return { saved };
     },
 
     async path(access, tripId) {

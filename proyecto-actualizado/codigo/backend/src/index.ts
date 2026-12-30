@@ -5,6 +5,8 @@ import { createPrismaClient } from './db/client';
 import { systemClock } from './lib/clock';
 import { createJobs } from './jobs';
 import { createLogger } from './lib/logger';
+import { createRealtime } from './lib/realtime';
+import { attachSocketServer } from './realtime/socket-server';
 import { createMailer } from './lib/mailer';
 import { createPlaceFinder } from './lib/places';
 import { createRouteDistances } from './lib/route-distances';
@@ -23,6 +25,7 @@ const logger = createLogger(config.LOG_LEVEL);
 const prisma = createPrismaClient(config.DATABASE_URL);
 const mailer = createMailer(config, logger, { logBody: config.NODE_ENV === 'development' });
 const maps = { fetch: (url: string, init: RequestInit) => fetch(url, init), logger };
+const realtime = createRealtime();
 const services = createServices(createRepositories(prisma), {
   config,
   mailer,
@@ -30,18 +33,28 @@ const services = createServices(createRepositories(prisma), {
   distances: createRouteDistances(config, maps),
   logger,
   clock: systemClock,
+  realtime,
 });
 
 const server = createApp({ config, logger, services }).listen(config.PORT, () => {
   logger.info({ port: config.PORT, env: config.NODE_ENV }, 'MICROS API listening');
+});
+// Tiempo real (doc 8): en el mismo puerto, en /api/v1/socket.
+const io = attachSocketServer(server, {
+  services,
+  realtime,
+  cors: { restrict: config.NODE_ENV !== 'development', allowedOrigins: config.FRONTEND_URL },
+  logger,
+  clock: systemClock,
 });
 
 // Tareas programadas (doc 8): con JOBS_ENABLED=false este servidor no las corre.
 const scheduler = createScheduler({ jobs: createJobs(services, config), clock: systemClock, logger });
 if (config.JOBS_ENABLED) scheduler.start();
 
+// Cerrar Socket.IO corta los sockets y después cierra el servidor HTTP.
 const shutdown = createShutdown({
-  server,
+  server: io,
   disconnect: async () => {
     scheduler.stop();
     await prisma.$disconnect();

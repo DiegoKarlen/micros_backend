@@ -16,6 +16,7 @@ import type { NewTrip, TripRecord, TripRepository, TripSummaryRecord } from '../
 import type { LocationRepository } from '../repositories/location.repository';
 import { isAdmin } from './family-access';
 import type { DayPlanService } from './day-plan.service';
+import type { LiveTripService } from './live-trip.service';
 import { companyScopeOf, type Access } from './permission.service';
 import { person, type RouteEditor } from './route-editor';
 import { closedError, findTrip, toTripDto } from './trip-access';
@@ -120,9 +121,10 @@ export function createTripService(deps: {
   transactions: Transactions;
   routeEditor: RouteEditor;
   dayPlans: DayPlanService;
+  live: LiveTripService;
   clock: () => Date;
 }): TripService {
-  const { routes, trips, locations, transactions, routeEditor, dayPlans, clock } = deps;
+  const { routes, trips, locations, transactions, routeEditor, dayPlans, live, clock } = deps;
 
   /** Quién va y quién no ese día, contando a cada uno una vez (en su casa). */
   const countsOf = (points: Awaited<ReturnType<DayPlanService['getDay']>>['points']) => {
@@ -134,13 +136,15 @@ export function createTripService(deps: {
   /** Termina o cancela. Repetirlo (la cola sin señal) no cambia nada; pasar de uno a otro, 409. */
   async function close(access: Access, id: bigint, status: 'FINISHED' | 'CANCELED', reason: string | null) {
     const scope = companyScopeOf(access);
-    await transactions.run(async (tx) => {
+    const closed = await transactions.run(async (tx) => {
       await trips.lock(scope, id, tx);
       const trip = await findTrip(trips, access, id, { tx });
-      if (trip.status === status) return;
+      if (trip.status === status) return false;
       if (trip.status !== 'IN_PROGRESS') throw closedError(trip);
       await trips.close(scope, id, { status, finishedAt: clock(), cancellationReason: reason }, tx);
+      return true;
     });
+    if (closed) await live.tripChanged(scope, id, 'CLOSED');
     return toTripDto((await trips.findById(scope, id))!);
   }
 
@@ -243,6 +247,7 @@ export function createTripService(deps: {
         if (other) return repeated(other);
         throw new AppError(409, 'TRIP_IN_PROGRESS', tripMessages.inProgress);
       }
+      await live.tripChanged(scope, created, 'STARTED');
       return { trip: toTripDto((await trips.findById(scope, created))!), created: true };
     },
 
@@ -300,7 +305,10 @@ export function createTripService(deps: {
       let closed = 0;
       for (const trip of candidates) {
         if (trip.date >= dateInZone(now, trip.timeZone)) continue;
-        if (await trips.autoClose({ companyId: trip.companyId }, trip.id, now)) closed++;
+        const scope = { companyId: trip.companyId };
+        if (!(await trips.autoClose(scope, trip.id, now))) continue;
+        await live.tripChanged(scope, trip.id, 'CLOSED');
+        closed++;
       }
       return { closed };
     },

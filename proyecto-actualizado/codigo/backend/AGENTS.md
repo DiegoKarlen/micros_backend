@@ -155,6 +155,14 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **La posición sale solo dentro de la ventana**, contando a todos los hijos de quien pide que van en ese viaje (`familyMembers.activeLinks`): fuera de ella, `position` es `null` aunque haya puntos.
 - **Cuánto falta (F-07):** `remainingRoute` arma el camino que falta (desde la última parada que hizo el micro, solo las que tienen algo que hacer) y se lo pide a `RouteDistances`. La cuenta de cada chico se reusa `REMAINING_CACHE_MS` (30 s) mientras las paradas por hacer sean las mismas.
 
+## Tiempo real (doc 8, «Tiempo real»)
+
+- **Los services no conocen Socket.IO.** Mandan por `Realtime` (`lib/realtime.ts`): `toUsers`, `toCompany` y `disconnectUser`. Empieza mudo; `realtime/socket-server.ts` lo conecta al servidor de sockets al arrancar (`index.ts`). En los tests, `testServices().realtime` anota en `sent` lo que se manda y en `disconnected` a quién se corta.
+- **`LiveTripService`** decide qué evento va a qué sala: la flota a `company:{id}` y lo de la familia a cada `user:{id}`, solo de sus hijos y con la posición solo dentro de su ventana (`inWindow` de `TrackingService`). Lo llaman `TripService` (inicio y cierre, también el automático), `MarkService` (solo si algo cambió) y `LocationService` (solo si se guardó algún punto). Nunca hace fallar la acción: el error queda en el log.
+- **Autenticación del socket:** `sessions.authenticate` con el token del handshake; la sala de la empresa, con `permissions.authorize(auth, 'trip.fleet')`. Corta al vencer el token. Quien cambia roles o cierra sesiones llama a `realtime.disconnectUser`.
+- **Un solo servidor** por ahora: con varios, se suma el adapter de Redis en `attachSocketServer`.
+- `tests/socket-server.test.ts` levanta el servidor de verdad en un puerto libre de la máquina y se conecta con `socket.io-client`.
+
 ## Cómo crear un endpoint nuevo
 
 Con `GET /api/v1/health` de ejemplo (RNF-16):

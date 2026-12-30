@@ -323,7 +323,7 @@ Historial (21/12): `GET /trips` filtra por `from` y `to` (la fecha del viaje en 
 
 Cierre solo (21/12): `closeStaleTripsJob` corre cada hora y cierra como `AUTO_CLOSED` los viajes que siguen en curso de una fecha anterior al día de hoy de su empresa, en su zona horaria (RN-45). La hora de cierre es la de la tarea. El recorrido queda libre para otro viaje, el viaje no acepta más marcas (409 `TRIP_CLOSED`) y, como uno terminado, acepta los puntos del GPS atrasados de la cola. Se puede correr dos veces: la segunda no encuentra nada.
 
-Flota en vivo (21/12): `GET /trips/in-progress` devuelve los viajes en curso de la empresa, del más nuevo al más viejo, con lo mismo que el historial (recorrido, conductor, vehículo y cuántos pasajeros quedaron en cada estado) más `position`: el último punto del GPS por hora de toma, o `null` si todavía no llegó ninguno (E-10). Por ahora la web lo vuelve a pedir cada tanto; los eventos en vivo por la sala `company:{id}` llegan con el módulo de avisos.
+Flota en vivo (21/12): `GET /trips/in-progress` devuelve los viajes en curso de la empresa, del más nuevo al más viejo, con lo mismo que el historial (recorrido, conductor, vehículo y cuántos pasajeros quedaron en cada estado) más `position`: el último punto del GPS por hora de toma, o `null` si todavía no llegó ninguno (E-10). Desde el 30/12 los cambios llegan en vivo por la sala `company:{id}` (ver «Tiempo real»): `trip:location` mueve el micro, y con `trip:started` o `trip:finished` la web vuelve a pedir la lista.
 
 ### 13. Seguimiento · `/tracking`
 
@@ -473,7 +473,26 @@ Una sola conexión por usuario, autenticada con el token de acceso. El servidor 
 | `user:{id}` | Cada usuario | `notification:new`, `notification:withdrawn`, `message:new` |
 | `company:{id}` | AE | `trip:started`, `trip:finished`, `trip:location` (flota en vivo, E-10) |
 | `trip:{id}:driver` | El conductor del viaje | `passenger:absence` (cambios de último momento, V-11), `passenger:day-address` |
-| `tracking:{tripId}:{passengerId}` | La familia, solo dentro de su ventana | `tracking:location`, `tracking:status` (ya filtrados, RN-26, RN-50) |
+
+Corrección (30/12): no hay sala `tracking:{tripId}:{passengerId}`. Lo de la familia va a su sala `user:{id}`, y el servidor decide con cada punto del GPS quién está en su ventana (RN-50). Así la ventana se abre y se cierra sola, sin que la app entre ni salga de salas, y fuera de ella no le llega nada.
+
+| Sala | Quién entra | Eventos que recibe |
+|---|---|---|
+| `user:{id}` | Cada familiar | `tracking:location` (solo dentro de su ventana) y `tracking:status`, solo de sus hijos (RN-26, RN-50) |
+
+Tiempo real (30/12):
+
+- **Conexión:** Socket.IO en `/api/v1/socket`, con `auth: { token }` (el token de acceso). Sin token, o con uno vencido o de una sesión cerrada, no conecta: `connect_error` trae `data: { code, message }` con los mismos códigos que la API (`UNAUTHENTICATED`, `TOKEN_EXPIRED`, `SESSION_INVALID`).
+- **Salas:** la del usuario siempre; la de la empresa activa del token, si puede ver la flota (`trip.fleet`, el administrador o el administrador del sistema que entró). Al cambiar de empresa, la app se vuelve a conectar.
+- **Cortes:** cuando vence el token, el servidor corta y la app se reconecta con el nuevo. También corta todos los sockets del usuario cuando cambian sus roles (`PATCH /members/:id`) o se cierra una sesión: `logout`, `logout-all`, cambiar o restablecer la contraseña, borrar la cuenta y un token de renovación robado.
+- **Eventos:**
+  - `trip:started` y `trip:finished` llevan `{ tripId, status }`: la flota vuelve a pedir `GET /trips/in-progress`.
+  - `trip:location` lleva el último punto del viaje (`tripId`, `lat`, `lng`, `speed`, `heading`, `capturedAt`). Los puntos atrasados de la cola no mueven el micro para atrás, y los de un viaje cerrado no salen.
+  - `tracking:location` lleva lo mismo más `passengerIds`, los hijos de esa persona en el viaje. Le llega mientras alguno siga en su ventana.
+  - `tracking:status` lleva `{ tripId, passengerIds }` cuando el viaje empieza, cuando hay una marca, «Llegué a» o «Salí de» que cambia algo, y cuando se cierra. La app vuelve a pedir `GET /tracking/passengers/:id`; no se calcula la vista para cada familia en cada marca porque «cuánto falta» usa el servicio de mapas.
+  - Los esquemas están en `shared/src/realtime.ts`.
+- **Si falla el envío,** la acción del conductor sigue igual y el error queda en el log.
+- **Decisión técnica (30/12): un solo servidor por ahora.** Las salas viven en la memoria del servidor (el adapter de Socket.IO en memoria). Para correr más de uno hace falta el adapter de Redis, que se suma en `realtime/socket-server.ts` sin tocar nada más; elegir el Redis (y su costo) queda para cuando haga falta.
 
 **Ida y vuelta de las posiciones.** El celular del conductor no usa el socket para mandar: marcas y ubicaciones van al servidor por HTTP en lotes, para que no se pierdan sin señal. El servidor las reenvía al instante por socket a quien corresponde: la familia, dentro de su ventana, y la empresa. El celular de la familia no pide la posición: le llega sola. Solo al abrir la pantalla del viaje la pide una vez, para mostrar dónde está el micro en ese momento.
 

@@ -11,6 +11,7 @@ import type {
 } from '../repositories/trip.repository';
 import { companyScopeOf, type Access } from './permission.service';
 import { lockInProgress, toTripDto } from './trip-access';
+import type { LiveTripService } from './live-trip.service';
 
 export const markMessages = {
   notInTrip: 'Ese pasajero no está en este viaje.',
@@ -60,9 +61,10 @@ export function refusalOf(trip: TripRecord, passenger: TripPassengerRecord, stat
 export function createMarkService(deps: {
   trips: TripRepository;
   transactions: Transactions;
+  live: LiveTripService;
   clock: () => Date;
 }): MarkService {
-  const { trips, transactions, clock } = deps;
+  const { trips, transactions, live, clock } = deps;
 
   /** Un destino del viaje, si el sentido es el que corresponde. */
   function destinationOf(trip: TripRecord, stopId: bigint, direction: TripRecord['direction'], wrong: string) {
@@ -80,7 +82,7 @@ export function createMarkService(deps: {
     async mark(access, tripId, { marks }) {
       const scope = companyScopeOf(access);
       const rejected: TripMarksResult['rejected'] = [];
-      await transactions.run(async (tx) => {
+      const updated = await transactions.run(async (tx) => {
         const trip = await lockInProgress(trips, access, tripId, tx);
         const saved: MarkRecord[] = await trips.marks(scope, tripId, tx);
         const known = new Set(saved.map((mark) => mark.clientId));
@@ -133,33 +135,37 @@ export function createMarkService(deps: {
           });
         }
         if (added.length > 0) await trips.saveMarks(scope, tripId, added, [...changed.values()], tx);
+        return changed.size > 0;
       });
+      if (updated) await live.tripChanged(scope, tripId, 'UPDATED');
       return { trip: await reread(access, tripId), rejected };
     },
 
     async arrive(access, tripId, stopId, { capturedAt }) {
       const scope = companyScopeOf(access);
-      await transactions.run(async (tx) => {
+      const updated = await transactions.run(async (tx) => {
         const trip = await lockInProgress(trips, access, tripId, tx);
         const stop = destinationOf(trip, stopId, 'OUTBOUND', markMessages.arriveOnReturn);
         // Repetirlo no cambia nada ni vuelve a avisar (V-07).
-        if (stop.arrivedAt) return;
+        if (stop.arrivedAt) return false;
         // Bajan en el destino todos los que subieron con ese destino; los demás siguen igual (RN-43).
         const dropped = trip.passengers
           .filter((one) => one.destinationStopId === stopId && one.status === 'BOARDED')
           .map((one) => ({ id: one.id, status: 'DROPPED_OFF' as const }));
         const arrivedAt = capturedAt ? new Date(capturedAt) : clock();
         await trips.updateStop(scope, tripId, stopId, { arrivedAt }, dropped, tx);
+        return true;
       });
+      if (updated) await live.tripChanged(scope, tripId, 'UPDATED');
       return reread(access, tripId);
     },
 
     async depart(access, tripId, stopId, { capturedAt }) {
       const scope = companyScopeOf(access);
-      await transactions.run(async (tx) => {
+      const updated = await transactions.run(async (tx) => {
         const trip = await lockInProgress(trips, access, tripId, tx);
         const stop = destinationOf(trip, stopId, 'RETURN', markMessages.departOnOutbound);
-        if (stop.departedAt) return;
+        if (stop.departedAt) return false;
         // Se sale recién cuando todos los de ese destino tienen marca (V-18, RN-47).
         const unmarked = trip.passengers.filter((one) => one.destinationStopId === stopId && one.status === 'PENDING');
         if (unmarked.length > 0) {
@@ -168,7 +174,9 @@ export function createMarkService(deps: {
         }
         const departedAt = capturedAt ? new Date(capturedAt) : clock();
         await trips.updateStop(scope, tripId, stopId, { departedAt }, [], tx);
+        return true;
       });
+      if (updated) await live.tripChanged(scope, tripId, 'UPDATED');
       return reread(access, tripId);
     },
   };
