@@ -21,6 +21,7 @@
     "passengers": "Pasajeros",
     "vehicles": "Camionetas",
     "destinations": "Destinos",
+    "companyData": "Datos de la empresa",
     "changeLog": "Registro de cambios"
   },
   "brand": {
@@ -32,6 +33,7 @@
     "save": "Guardar",
     "saving": "Guardando…",
     "cancel": "Cancelar",
+    "goBack": "Volver",
     "close": "Cerrar",
     "edit": "Editar",
     "activate": "Activar",
@@ -672,5 +674,17 @@
       "OUTBOUND": "Ida",
       "RETURN": "Vuelta"
     }
+  },
+  "companyData": {
+    "title": "Tu empresa",
+    "name": "Nombre",
+    "contactName": "Contacto",
+    "contactPhone": "Teléfono",
+    "contactEmail": "Email",
+    "country": "País",
+    "timeZone": "Zona horaria",
+    "chooseTimeZone": "Elegí la zona horaria",
+    "timeZoneHelp": "Cambiar la zona horaria cambia desde ese momento qué es “hoy” y los horarios.",
+    "saved": "Guardaste los datos de la empresa"
   }
 }

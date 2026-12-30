@@ -207,8 +207,13 @@ describe('iniciar un viaje (V-02, V-03, RN-40, RN-41)', () => {
     const first = await world.activeRoute([['Ana', 'A']]);
     const second = await world.activeRoute([['Leo', 'B']]);
     const both = await Promise.all([world.start(first.id), world.start(second.id)]);
-    expect(both.map((one) => one.status)).toEqual([201, 409]);
-    expect(both[1]!.body.error.code).toBe('CLIENT_ID_TAKEN');
+    // Cualquiera de los dos puede llegar primero: uno inicia y el otro se rechaza.
+    const started = both.find((one) => one.status === 201)!;
+    const refused = both.find((one) => one.status === 409)!;
+    expect(both.map((one) => one.status).sort()).toEqual([201, 409]);
+    expect(refused.body.error.code).toBe('CLIENT_ID_TAKEN');
+    expect([first.id, second.id]).toContain(started.body.route.id);
+    expect(world.memory.fullTrips.map((trip) => trip.route.id.toString())).toEqual([started.body.route.id]);
   });
 
   it('[RN-40] a route that does not run today cannot start', async () => {

@@ -227,21 +227,26 @@ export type TripPath = z.infer<typeof tripPathSchema>;
  * GET /trips: el historial (V-16, H-07). Fechas del viaje (en la zona de la empresa), las dos incluidas.
  * El conductor ve solo los suyos: para él, `driverId` no cambia nada.
  */
+const tripFilters = {
+  from: dayFilterSchema('Revisá la fecha desde: tiene que ser AAAA-MM-DD.').optional(),
+  to: dayFilterSchema('Revisá la fecha hasta: tiene que ser AAAA-MM-DD.').optional(),
+  routeId: idSchema.optional(),
+  destinationId: idSchema.optional(),
+  driverId: idSchema.optional(),
+};
+const fromBeforeTo = (query: { from?: string; to?: string }) => !query.from || !query.to || query.from <= query.to;
+const toAfterFrom = { path: ['to'], message: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.' };
+
 export const listTripsQuerySchema = z
-  .object({
-    from: dayFilterSchema('Revisá la fecha desde: tiene que ser AAAA-MM-DD.').optional(),
-    to: dayFilterSchema('Revisá la fecha hasta: tiene que ser AAAA-MM-DD.').optional(),
-    routeId: idSchema.optional(),
-    destinationId: idSchema.optional(),
-    driverId: idSchema.optional(),
-    page: pageSchema,
-    pageSize: pageSizeSchema,
-  })
-  .refine((query) => !query.from || !query.to || query.from <= query.to, {
-    path: ['to'],
-    message: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.',
-  })
+  .object({ ...tripFilters, page: pageSchema, pageSize: pageSizeSchema })
+  .refine(fromBeforeTo, toAfterFrom)
   .meta({ id: 'ListTripsQuery' });
+
+/** GET /trips/export (H-07): los mismos filtros del historial, sin páginas: baja todo lo filtrado. */
+export const exportTripsQuerySchema = z
+  .object(tripFilters)
+  .refine(fromBeforeTo, toAfterFrom)
+  .meta({ id: 'ExportTripsQuery' });
 
 /** Un viaje del historial: cuándo, quién y cuántos pasajeros quedaron en cada estado. */
 export const tripSummarySchema = z
@@ -272,6 +277,7 @@ export const tripListSchema = z
   .meta({ id: 'TripList' });
 
 export type ListTripsQuery = z.infer<typeof listTripsQuerySchema>;
+export type ExportTripsQuery = z.infer<typeof exportTripsQuerySchema>;
 export type TripSummary = z.infer<typeof tripSummarySchema>;
 export type TripList = z.infer<typeof tripListSchema>;
 

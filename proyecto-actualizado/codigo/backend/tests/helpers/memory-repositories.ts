@@ -1,3 +1,4 @@
+import type { FeeSettingsRecord } from '../../src/repositories/fee.repository';
 import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
 import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../src/repositories/address.repository';
@@ -7,6 +8,9 @@ import type { MarkRecord, NewMark, TripRecord } from '../../src/repositories/tri
 import type { LocationRecord } from '../../src/repositories/location.repository';
 import type { PassengerData, PassengerRecord } from '../../src/repositories/passenger.repository';
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
+import type { AbsenceRecord, AbsenceRepository } from '../../src/repositories/absence.repository';
+import type { AddressByDateRecord, AddressByDateRepository } from '../../src/repositories/address-by-date.repository';
+import type { CompanyScope } from '../../src/repositories/company-scope';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
 import type { NewMembershipPeriod } from '../../src/repositories/membership.repository';
 import type { CompanyRecord } from '../../src/repositories/company.repository';
@@ -186,6 +190,8 @@ export function memoryRepositories() {
   const resets: StoredReset[] = [];
   const devices: { id: bigint; userId: bigint }[] = [];
   const companies: CompanyRecord[] = [];
+  /** Las mensualidades de cada empresa (C-01): si está prendido y su configuración. */
+  const feeSettings = new Map<bigint, { enabled: boolean; settings: FeeSettingsRecord }>();
   const members: StoredMember[] = [];
   const familyRoles: StoredFamilyRole[] = [];
   const passengers: StoredPassenger[] = [];
@@ -196,14 +202,27 @@ export function memoryRepositories() {
   const assignments: StoredAssignment[] = [];
   /** Cambios de domicilio por fecha (F-19), AAAA-MM-DD. */
   const addressesByDate: {
+    id?: bigint;
     addressId: bigint;
     date: string;
     canceled: boolean;
     passengerId?: bigint;
     direction?: 'OUTBOUND' | 'RETURN';
+    createdBy?: bigint;
+    createdAt?: Date;
   }[] = [];
   /** Ausencias (F-11), de `from` a `to` inclusive. */
-  const absences: { passengerId: bigint; direction: 'OUTBOUND' | 'RETURN' | 'BOTH'; from: string; to: string }[] = [];
+  const absences: {
+    id?: bigint;
+    passengerId: bigint;
+    direction: 'OUTBOUND' | 'RETURN' | 'BOTH';
+    from: string;
+    to: string;
+    source?: 'FAMILY' | 'COMPANY';
+    createdBy?: bigint;
+    createdAt?: Date;
+    canceledAt?: Date | null;
+  }[] = [];
   const invitations: StoredInvitation[] = [];
   const routes: StoredRoute[] = [];
   const stops: StoredStop[] = [];
@@ -480,6 +499,16 @@ export function memoryRepositories() {
 
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
+
+    fees: {
+      async settings(scope) {
+        const saved = feeSettings.get(scope.companyId);
+        return { enabled: saved?.enabled ?? false, settings: saved ? { ...saved.settings } : null };
+      },
+      async saveSettings(scope, enabled, settings) {
+        feeSettings.set(scope.companyId, { enabled, settings: { ...settings } });
+      },
+    },
 
     users: {
       async findById(userId) {
@@ -1098,6 +1127,27 @@ export function memoryRepositories() {
     },
 
     trips: {
+      async attendanceOf(scope, passengerId, from, to) {
+        return fullTrips
+          .filter((trip) => trip.companyId === scope.companyId && trip.date >= from && trip.date <= to)
+          .flatMap((trip) =>
+            trip.passengers
+              .filter((one) => one.passenger.id === passengerId)
+              .map((one) => ({
+                id: trip.id,
+                route: trip.route,
+                date: trip.date,
+                direction: trip.direction,
+                status: trip.status,
+                startedAt: trip.startedAt,
+                passengerStatus: one.status,
+              })),
+          )
+          .sort(
+            (a, b) =>
+              a.date.localeCompare(b.date) || a.startedAt.getTime() - b.startedAt.getTime() || Number(a.id - b.id),
+          );
+      },
       async list(scope, filters) {
         const rows = fullTrips
           .filter(
@@ -1428,6 +1478,7 @@ export function memoryRepositories() {
             .filter(
               (one) =>
                 passengerIds.includes(one.passengerId) &&
+                !one.canceledAt &&
                 (one.direction === 'BOTH' || one.direction === direction) &&
                 one.from <= date &&
                 one.to >= date,
@@ -1437,6 +1488,99 @@ export function memoryRepositories() {
       }),
     },
 
+    addressesByDate: (() => {
+      type Stored = (typeof addressesByDate)[number];
+      const record = (one: Stored): AddressByDateRecord => {
+        const address = addresses.find((a) => a.id === one.addressId)!;
+        return {
+          id: one.id!,
+          passengerId: one.passengerId!,
+          date: one.date,
+          direction: one.direction!,
+          address: { id: address.id, shortName: address.shortName, addressLine: address.addressLine },
+          createdAt: one.createdAt ?? new Date(0),
+        };
+      };
+      const own = (scope: CompanyScope, one: Stored) =>
+        !one.canceled && passengers.some((p) => p.id === one.passengerId && p.companyId === scope.companyId);
+      const repository: AddressByDateRepository = {
+        listFrom: async (scope, passengerId, from) =>
+          addressesByDate
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.date >= from)
+            .sort(
+              (a, b) =>
+                a.date.localeCompare(b.date) || a.direction!.localeCompare(b.direction!) || Number(a.id! - b.id!),
+            )
+            .map(record),
+        async find(scope, passengerId, changeId) {
+          const found = addressesByDate.find(
+            (one) => one.id === changeId && own(scope, one) && one.passengerId === passengerId,
+          );
+          return found ? record(found) : null;
+        },
+        async create(scope, change) {
+          if (!passengers.some((p) => p.id === change.passengerId && p.companyId === scope.companyId)) {
+            throw new Error('passenger of another company');
+          }
+          const stored: Stored = { ...change, id: id(), canceled: false };
+          addressesByDate.push(stored);
+          return record(stored);
+        },
+        async cancel(scope, changeId) {
+          const found = addressesByDate.find((one) => one.id === changeId && own(scope, one));
+          if (found) found.canceled = true;
+        },
+      };
+      return repository;
+    })(),
+    absences: (() => {
+      type Stored = (typeof absences)[number];
+      const record = (one: Stored): AbsenceRecord => ({
+        id: one.id!,
+        passengerId: one.passengerId,
+        startDate: one.from,
+        endDate: one.to,
+        direction: one.direction,
+        source: one.source ?? 'COMPANY',
+        createdAt: one.createdAt ?? new Date(0),
+      });
+      const own = (scope: CompanyScope, one: Stored) =>
+        !one.canceledAt && passengers.some((p) => p.id === one.passengerId && p.companyId === scope.companyId);
+      const find = (scope: CompanyScope, id: bigint) => absences.find((one) => one.id === id && own(scope, one));
+      const repository: AbsenceRepository = {
+        listFrom: async (scope, passengerId, from) =>
+          absences
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.to >= from)
+            .sort((a, b) => a.from.localeCompare(b.from) || Number(a.id! - b.id!))
+            .map(record),
+        async find(scope, passengerId, id) {
+          const found = find(scope, id);
+          return found?.passengerId === passengerId ? record(found) : null;
+        },
+        listBetween: async (scope, passengerId, from, to) =>
+          absences
+            .filter((one) => own(scope, one) && one.passengerId === passengerId && one.from <= to && one.to >= from)
+            .sort((a, b) => a.from.localeCompare(b.from) || Number(a.id! - b.id!))
+            .map(record),
+        async create(scope, { startDate, endDate, ...absence }) {
+          if (!passengers.some((p) => p.id === absence.passengerId && p.companyId === scope.companyId)) {
+            throw new Error('passenger of another company');
+          }
+          const stored: Stored = { ...absence, id: id(), from: startDate, to: endDate, canceledAt: null };
+          absences.push(stored);
+          return record(stored);
+        },
+        async setEndDate(scope, absenceId, endDate) {
+          const found = find(scope, absenceId);
+          if (found) found.to = endDate;
+        },
+        async cancel(scope, absenceId, at) {
+          const found = find(scope, absenceId);
+          if (found) found.canceledAt = at;
+        },
+      };
+      return repository;
+    })(),
     weeklyPlans: {
       async list(_scope, passengerId) {
         const entries = weeklyPlans.find((plan) => plan.passengerId === passengerId)?.entries ?? [];

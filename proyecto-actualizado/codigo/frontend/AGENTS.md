@@ -74,6 +74,12 @@ Decidido por Diego (18/12/2026):
 - **Por pasajero** se entra desde su ficha («Ver cambios», `/change-log?passengerId=…`): no se arma una lista de todos los pasajeros para elegir.
 - **Las fechas** se filtran con desde y hasta. La hora se muestra en la zona del navegador hasta que `GET /me` traiga la zona de la empresa.
 
+## Datos de la empresa
+
+- **`CompanyData.tsx`** (E-01) manda solo los campos que cambiaron, así el registro de cambios no se llena de datos iguales, y después vuelve a pedir `GET /me`: el nombre está también en el menú.
+- **Países y zonas horarias** salen de `@micros/shared` (`countries`, `timeZonesOf`), nunca de una lista de la web. `lib/countries.ts` suma la zona que la empresa ya tiene, con el nombre con el que se guardó.
+- **Al cambiar el país** (D-49): si tiene una sola zona, se completa sola; si tiene varias, la persona elige; si vuelve al país guardado, vuelve su zona. Si cambió el país, se manda también la zona, porque la API la revisa contra el país.
+
 ## Cómo sumar una pantalla
 
 1. Su archivo en `api/`, con los esquemas de `@micros/shared`.

@@ -1,5 +1,14 @@
 import type { Request, Response } from 'express';
 import {
+  absenceListSchema,
+  absenceSchema,
+  addressByDateListSchema,
+  attendanceQuerySchema,
+  attendanceSchema,
+  createAbsenceRequestSchema,
+  createAbsenceResponseSchema,
+  createAddressByDateRequestSchema,
+  createAddressByDateResponseSchema,
   createPassengerRequestSchema,
   createPassengerResponseSchema,
   familyMemberListSchema,
@@ -10,16 +19,26 @@ import {
   passengerSchema,
   setDocumentRequestSchema,
   setWeeklyPlanRequestSchema,
+  updateAbsenceRequestSchema,
   updatePassengerRequestSchema,
   weeklyPlanSchema,
 } from '@micros/shared';
 import { getAccess } from '../middleware/authorize';
+import type { AbsenceService } from '../services/absence.service';
 import type { PassengerService } from '../services/passenger.service';
 import type { WeeklyPlanService } from '../services/weekly-plan.service';
 
 const passengerId = (req: Request) => BigInt(idSchema.parse(req.params.id));
 
-export function createPassengerController(passengers: PassengerService, weeklyPlans: WeeklyPlanService) {
+const absenceId = (req: Request) => BigInt(idSchema.parse(req.params.absenceId));
+
+const changeId = (req: Request) => BigInt(idSchema.parse(req.params.changeId));
+
+export function createPassengerController(
+  passengers: PassengerService,
+  weeklyPlans: WeeklyPlanService,
+  absences: AbsenceService,
+) {
   return {
     async list(req: Request, res: Response) {
       const query = listPassengersQuerySchema.parse(req.query);
@@ -72,6 +91,48 @@ export function createPassengerController(passengers: PassengerService, weeklyPl
     async setWeeklyPlan(req: Request, res: Response) {
       const input = setWeeklyPlanRequestSchema.parse(req.body);
       res.json(weeklyPlanSchema.parse(await weeklyPlans.replace(getAccess(res), passengerId(req), input)));
+    },
+
+    async listAddressesByDate(req: Request, res: Response) {
+      res.json(addressByDateListSchema.parse(await weeklyPlans.listByDate(getAccess(res), passengerId(req))));
+    },
+
+    async createAddressByDate(req: Request, res: Response) {
+      const input = createAddressByDateRequestSchema.parse(req.body);
+      const created = await weeklyPlans.createByDate(getAccess(res), passengerId(req), input);
+      res.status(201).json(createAddressByDateResponseSchema.parse(created));
+    },
+
+    async cancelAddressByDate(req: Request, res: Response) {
+      await weeklyPlans.cancelByDate(getAccess(res), passengerId(req), changeId(req));
+      res.status(204).end();
+    },
+
+    async attendance(req: Request, res: Response) {
+      const query = attendanceQuerySchema.parse(req.query);
+      res.json(attendanceSchema.parse(await absences.attendance(getAccess(res), passengerId(req), query)));
+    },
+
+    async listAbsences(req: Request, res: Response) {
+      res.json(absenceListSchema.parse(await absences.list(getAccess(res), passengerId(req))));
+    },
+
+    async createAbsence(req: Request, res: Response) {
+      const input = createAbsenceRequestSchema.parse(req.body);
+      res
+        .status(201)
+        .json(createAbsenceResponseSchema.parse(await absences.create(getAccess(res), passengerId(req), input)));
+    },
+
+    async updateAbsence(req: Request, res: Response) {
+      const input = updateAbsenceRequestSchema.parse(req.body);
+      const absence = await absences.shorten(getAccess(res), passengerId(req), absenceId(req), input);
+      res.json(absenceSchema.parse(absence));
+    },
+
+    async cancelAbsence(req: Request, res: Response) {
+      await absences.cancel(getAccess(res), passengerId(req), absenceId(req));
+      res.status(204).end();
     },
   };
 }
