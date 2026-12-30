@@ -12,7 +12,7 @@ import {
   FiUsers,
   FiX,
 } from 'react-icons/fi';
-import { MdDirectionsBus, MdHistory, MdOutlineAirportShuttle } from 'react-icons/md';
+import { MdHistory, MdOutlineAirportShuttle } from 'react-icons/md';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useCompany, useSession } from '../session/session';
 import { ConfirmDialog } from './Modal';
@@ -41,15 +41,20 @@ export function Layout() {
       {open && <div className="sidebar-overlay" onClick={close} />}
       <aside className={open ? 'sidebar open' : 'sidebar'}>
         <div className="sidebar-header">
-          <div className="brand-logo" aria-hidden>
-            <MdDirectionsBus />
-          </div>
           <div className="sidebar-brand">
             <div className="sidebar-title">{t('app.name')}</div>
             <div className="sidebar-subtitle">{company.name}</div>
           </div>
-          <button type="button" className="sidebar-close mobile-only" onClick={close} aria-label={t('app.closeMenu')}>
+          <button type="button" className="sidebar-toggle mobile-only" onClick={close} aria-label={t('app.closeMenu')}>
             <FiX aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="sidebar-toggle desktop-only"
+            onClick={() => setCollapsed(!collapsed)}
+            aria-label={collapsed ? t('app.expandMenu') : t('app.collapseMenu')}
+          >
+            {collapsed ? <FiChevronsRight aria-hidden /> : <FiChevronsLeft aria-hidden />}
           </button>
         </div>
         <nav className="sidebar-nav" aria-label={t('app.menu')}>
@@ -60,47 +65,35 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+        <div className="sidebar-footer">
+          <p className="sidebar-user">
+            {me!.firstName} {me!.lastName}
+          </p>
+          {me!.companies.length > 1 && (
+            <Link to="/choose-company" className="nav-item" title={t('app.changeCompany')}>
+              <FiRepeat aria-hidden />
+              <span className="nav-label">{t('app.changeCompany')}</span>
+            </Link>
+          )}
+          <button type="button" className="nav-item" title={t('app.logout')} onClick={() => setLeaving(true)}>
+            <FiLogOut aria-hidden />
+            <span className="nav-label">{t('app.logout')}</span>
+          </button>
+        </div>
       </aside>
       <div className="main-content">
-        <header className="navbar">
-          <div className="navbar-side">
-            <button
-              type="button"
-              className="navbar-menu mobile-only"
-              onClick={() => setOpen(true)}
-              aria-label={t('app.openMenu')}
-              aria-expanded={open}
-            >
-              <FiMenu aria-hidden />
-              <span>{t('app.menu')}</span>
-            </button>
-            <button
-              type="button"
-              className="navbar-menu desktop-only"
-              onClick={() => setCollapsed(!collapsed)}
-              aria-label={collapsed ? t('app.expandMenu') : t('app.collapseMenu')}
-            >
-              {collapsed ? <FiChevronsRight aria-hidden /> : <FiChevronsLeft aria-hidden />}
-            </button>
-            {me!.companies.length > 1 && (
-              <Link to="/choose-company" className="btn btn-ghost btn-sm">
-                <FiRepeat aria-hidden />
-                {t('app.changeCompany')}
-              </Link>
-            )}
-          </div>
-          <div className="navbar-side">
-            <p className="navbar-user desktop-only">
-              <small>{t('app.welcome')}</small>
-              <strong>
-                {me!.firstName} {me!.lastName}
-              </strong>
-            </p>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setLeaving(true)}>
-              <FiLogOut aria-hidden />
-              {t('app.logout')}
-            </button>
-          </div>
+        <header className="navbar mobile-only">
+          <button
+            type="button"
+            className="navbar-menu"
+            onClick={() => setOpen(true)}
+            aria-label={t('app.openMenu')}
+            aria-expanded={open}
+          >
+            <FiMenu aria-hidden />
+            <span>{t('app.menu')}</span>
+          </button>
+          <span className="navbar-title">{t('app.name')}</span>
         </header>
         <main className="page-content">
           {/* Al cambiar de empresa, las pantallas arrancan de cero: no queda nada de la otra (A-04). */}

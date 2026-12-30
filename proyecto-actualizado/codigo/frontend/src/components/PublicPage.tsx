@@ -10,7 +10,7 @@ export function PublicPage({ title, help, children }: { title: string; help?: st
     <div className="login-page">
       <div className="login-brand">
         <div>
-          <div className="brand-logo brand-logo-lg" aria-hidden>
+          <div className="brand-logo" aria-hidden>
             <MdDirectionsBus />
           </div>
           <p className="login-brand-name">{t('app.name')}</p>
@@ -32,7 +32,7 @@ export function PublicPage({ title, help, children }: { title: string; help?: st
       <main className="login-panel">
         <div className="login-card">
           <div className="login-header">
-            <div className="brand-logo brand-logo-lg" aria-hidden>
+            <div className="brand-logo" aria-hidden>
               <MdDirectionsBus />
             </div>
             <h1>{title}</h1>

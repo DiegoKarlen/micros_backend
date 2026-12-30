@@ -39,7 +39,7 @@ export function Login() {
           onChange={(event) => setPassword(event.target.value)}
           error={form.errors.password}
         />
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={form.sending}>
+        <button type="submit" className="btn btn-primary btn-block" disabled={form.sending}>
           {form.sending ? t('login.submitting') : t('login.submit')}
         </button>
         <Link to="/forgot-password" className="btn btn-ghost btn-block">
