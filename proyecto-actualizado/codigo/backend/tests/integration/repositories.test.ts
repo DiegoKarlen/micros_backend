@@ -1911,6 +1911,9 @@ describe('company overviews (P-03)', () => {
     expect(suspended.map((one) => one.company.status)).toEqual(suspended.map(() => 'SUSPENDED'));
     expect(suspended.map((one) => one.company.id)).toContain(norte.id);
     expect(await companies.overviews({ id: 999_999_999n })).toEqual([]);
+  });
+});
+
 describe('price tier repository (P-05, RN-11)', () => {
   // Las franjas son de toda la plataforma: estas usan 0 pasajeros desde el año 2200.
   it('[RN-11] creates only tiers that cross no other, and closes each one once', async () => {
