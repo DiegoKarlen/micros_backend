@@ -1427,3 +1427,16 @@ tbody tr:hover {
   flex-wrap: wrap;
   align-items: flex-end;
 }
+
+.trip-dates {
+  max-width: 480px;
+}
+
+.trip-status {
+  white-space: nowrap;
+}
+
+/* En la tarjeta del celular, qué viaje es va como título, a la izquierda. */
+.table-cards .trip-name {
+  text-align: left;
+}
