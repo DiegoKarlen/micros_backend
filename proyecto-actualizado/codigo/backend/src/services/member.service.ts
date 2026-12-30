@@ -123,8 +123,24 @@ export function createMemberService(deps: {
 
   return {
     async list(access, query) {
-      const { data, total } = await members.list(companyScopeOf(access), query);
-      return { data: data.map(toMemberDto), total };
+      const scope = companyScopeOf(access);
+      const { data, total } = await members.list(scope, query);
+      // Los recorridos de todos los conductores de la página van en una sola consulta (E-02, RN-09).
+      const routes = await members.routesOfDrivers(
+        scope,
+        data.map((member) => member.userId),
+      );
+      return {
+        data: data.map((member) => ({
+          ...toMemberDto(member),
+          // Un administrador no maneja: vacío, aunque la misma persona también sea conductor.
+          routes:
+            member.role === 'DRIVER'
+              ? (routes.get(member.userId) ?? []).map((route) => ({ ...route, id: route.id.toString() }))
+              : [],
+        })),
+        total,
+      };
     },
 
     async get(access, id) {
