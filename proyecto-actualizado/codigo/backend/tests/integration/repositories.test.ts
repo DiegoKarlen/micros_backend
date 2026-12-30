@@ -2775,3 +2775,77 @@ describe('company status storage (P-02)', () => {
     expect((await companyAccess.accessIn(driving.id, sur.id))!.drivingTrip).toBe(false);
   });
 });
+
+describe('membership months storage (P-07, P-18)', () => {
+  it('[P-07] [P-18] lists the months with company, tier and payment; pays once; and says if it owes', async () => {
+    const { membership, transactions } = repositories;
+    const sur = await company();
+    const admin = await person({ firstName: 'Admin', lastName: 'Sistema' });
+    const tier = await client.priceTier.create({
+      data: { minPassengers: 0, maxPassengers: 0, priceUsd: '30', validFrom: new Date('2201-01-01') },
+    });
+    const period = (startsOn: string, status: 'IN_PROGRESS' | 'UNPAID' | 'PAID') =>
+      client.membershipPeriod.create({
+        data: {
+          companyId: sur.id,
+          startsOn: new Date(startsOn),
+          endsOn: new Date(startsOn),
+          dueOn: new Date(startsOn),
+          priceTierId: tier.id,
+          peakPassengers: 3,
+          amountUsd: '30',
+          status,
+        },
+      });
+    const november = await period('2026-11-16', 'UNPAID');
+    const december = await period('2026-12-16', 'IN_PROGRESS');
+    expect(await membership.findMonth(december.id)).toMatchObject({
+      id: december.id,
+      company: { id: sur.id, name: sur.name },
+      status: 'IN_PROGRESS',
+      payment: null,
+    });
+    expect(await membership.findMonth(999_999_999n)).toBeNull();
+    expect(await membership.owes(sur.id, '2026-11-15')).toBe(false);
+    expect(await membership.owes(sur.id, '2026-11-16')).toBe(true);
+
+    const pay = { paidOn: '2026-11-20', reference: 'Transferencia', recordedBy: admin.id };
+    expect(await transactions.run((tx) => membership.recordPayment(november.id, pay, tx))).toBe(true);
+    expect(await membership.recordPayment(november.id, pay)).toBe(false);
+    expect(await client.membershipPayment.count({ where: { membershipPeriodId: november.id } })).toBe(1);
+    expect(await membership.owes(sur.id, '2026-12-15')).toBe(false);
+    expect(await membership.owes(sur.id, '2026-12-16')).toBe(true);
+
+    const months = await membership.months({ companyId: sur.id });
+    expect(months.map((one) => [one.startsOn, one.status])).toEqual([
+      ['2026-12-16', 'IN_PROGRESS'],
+      ['2026-11-16', 'PAID'],
+    ]);
+    expect(months[1]).toEqual({
+      id: november.id,
+      company: { id: sur.id, name: sur.name },
+      startsOn: '2026-11-16',
+      endsOn: '2026-11-16',
+      dueOn: '2026-11-16',
+      peakPassengers: 3,
+      priceTier: { id: tier.id, minPassengers: 0, maxPassengers: 0 },
+      amountUsd: '30.00',
+      status: 'PAID',
+      payment: {
+        method: 'MANUAL',
+        paidOn: '2026-11-20',
+        reference: 'Transferencia',
+        recordedBy: { id: admin.id, firstName: 'Admin', lastName: 'Sistema' },
+      },
+    });
+    expect(await membership.findMonth(november.id)).toEqual(months[1]);
+    const filtered = await membership.months({
+      companyId: sur.id,
+      startsFrom: '2026-12-01',
+      startsTo: '2026-12-31',
+      status: 'IN_PROGRESS',
+    });
+    expect(filtered.map((one) => one.id)).toEqual([december.id]);
+    expect(await membership.months({ companyId: sur.id, status: 'UNPAID' })).toEqual([]);
+  });
+});

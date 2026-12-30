@@ -1067,6 +1067,29 @@
       }
     }
   },
+  "adminMembershipListQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminMembershipListQuery",
+    "$defs": {
+      "AdminMembershipListQuery": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "UNPAID",
+              "PAID"
+            ]
+          }
+        }
+      }
+    }
+  },
   "adminTermsListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AdminTermsList",
@@ -5800,12 +5823,333 @@
       }
     }
   },
+  "membershipMonthListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/MembershipMonthList",
+    "$defs": {
+      "MembershipMonthList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/MembershipMonth"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "MembershipMonth": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "company": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "startsOn": {
+            "type": "string"
+          },
+          "endsOn": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string"
+          },
+          "peakPassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "priceTier": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "minPassengers": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "maxPassengers": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "minPassengers",
+              "maxPassengers"
+            ]
+          },
+          "amountUsd": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "UNPAID",
+              "PAID"
+            ]
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "MANUAL",
+                      "ONLINE"
+                    ]
+                  },
+                  "paidOn": {
+                    "type": "string"
+                  },
+                  "reference": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "recordedBy": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "firstName": {
+                        "type": "string"
+                      },
+                      "lastName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "firstName",
+                      "lastName"
+                    ]
+                  }
+                },
+                "required": [
+                  "method",
+                  "paidOn",
+                  "reference",
+                  "recordedBy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "company",
+          "startsOn",
+          "endsOn",
+          "dueOn",
+          "peakPassengers",
+          "priceTier",
+          "amountUsd",
+          "status",
+          "payment"
+        ]
+      }
+    }
+  },
+  "membershipMonthSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/MembershipMonth",
+    "$defs": {
+      "MembershipMonth": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "company": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "startsOn": {
+            "type": "string"
+          },
+          "endsOn": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string"
+          },
+          "peakPassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "priceTier": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "minPassengers": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "maxPassengers": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "minPassengers",
+              "maxPassengers"
+            ]
+          },
+          "amountUsd": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "UNPAID",
+              "PAID"
+            ]
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "MANUAL",
+                      "ONLINE"
+                    ]
+                  },
+                  "paidOn": {
+                    "type": "string"
+                  },
+                  "reference": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "recordedBy": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "firstName": {
+                        "type": "string"
+                      },
+                      "lastName": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "firstName",
+                      "lastName"
+                    ]
+                  }
+                },
+                "required": [
+                  "method",
+                  "paidOn",
+                  "reference",
+                  "recordedBy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "company",
+          "startsOn",
+          "endsOn",
+          "dueOn",
+          "peakPassengers",
+          "priceTier",
+          "amountUsd",
+          "status",
+          "payment"
+        ]
+      }
+    }
+  },
   "membershipStandingSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
     "enum": [
       "UP_TO_DATE",
       "OVERDUE"
+    ]
+  },
+  "membershipStatusSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "IN_PROGRESS",
+      "UNPAID",
+      "PAID"
     ]
   },
   "memberStatusSchema": {
@@ -8074,6 +8418,26 @@
           "note": {
             "type": "string",
             "maxLength": 255
+          }
+        }
+      }
+    }
+  },
+  "recordMembershipPaymentRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RecordMembershipPaymentRequest",
+    "$defs": {
+      "RecordMembershipPaymentRequest": {
+        "type": "object",
+        "properties": {
+          "paidOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 120
           }
         }
       }

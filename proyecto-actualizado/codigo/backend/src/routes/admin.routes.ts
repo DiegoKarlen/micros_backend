@@ -15,6 +15,9 @@ import {
   parameterListSchema,
   parameterSchema,
   updateParameterRequestSchema,
+  membershipMonthListSchema,
+  membershipMonthSchema,
+  recordMembershipPaymentRequestSchema,
 } from '@micros/shared';
 import { createAdminMembershipController } from '../controllers/admin-membership.controller';
 import { createAdminCompanyController } from '../controllers/admin-company.controller';
@@ -37,7 +40,13 @@ export function createAdminRouter(services: Services): Router {
     companies.setStatus,
   );
   router.post('/companies/:id/enter', authorize(services.permissions, 'admin.company.enter'), companies.enter);
-  const membership = createAdminMembershipController(services.priceTiers);
+  const membership = createAdminMembershipController(services.priceTiers, services.membership);
+  router.get('/memberships', authorize(services.permissions, 'admin.membership.list'), membership.listMonths);
+  router.post(
+    '/memberships/:id/payments',
+    authorize(services.permissions, 'admin.membership.pay'),
+    membership.recordPayment,
+  );
   router.get('/price-tiers', authorize(services.permissions, 'admin.priceTier.list'), membership.listPriceTiers);
   router.post('/price-tiers', authorize(services.permissions, 'admin.priceTier.create'), membership.createPriceTier);
   router.post(
@@ -136,6 +145,29 @@ export const adminDocs: RouteDoc[] = [
     responses: {
       200: { description: 'Cerrada', schema: priceTierSchema },
       409: { description: 'Ya estaba cerrada (PRICE_TIER_CLOSED)' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/admin/memberships',
+    tag: TAG,
+    summary:
+      'Los meses de membresía de todas las empresas, del más nuevo al más viejo y por nombre. Filtros: `month` (AAAA-MM, el mes en que empieza) y `status` (`IN_PROGRESS`, `UNPAID` o `PAID`) (P-07).',
+    auth: true,
+    responses: { 200: { description: 'Meses', schema: membershipMonthListSchema } },
+  },
+  {
+    method: 'post',
+    path: '/admin/memberships/{id}/payments',
+    tag: TAG,
+    summary:
+      'Registra a mano el pago de un mes: `paidOn` (hoy si no viene, nunca un día que no llegó) y `reference`. Si la empresa estaba suspendida por falta de pago y ya no debe nada, se reactiva en el momento; suspendida a mano, no (P-18, P-16, RN-12, D-56).',
+    auth: true,
+    body: recordMembershipPaymentRequestSchema,
+    responses: {
+      200: { description: 'El mes, pagado', schema: membershipMonthSchema },
+      404: { description: 'No existe' },
+      409: { description: 'Ya estaba pagado (MEMBERSHIP_ALREADY_PAID)' },
     },
   },
   {

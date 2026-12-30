@@ -240,6 +240,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     }),
     membership: createMembershipService({
       membership: repositories.membership,
+      companies: repositories.companies,
       transactions: repositories.transactions,
       changeLog,
       clock: deps.clock,

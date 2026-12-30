@@ -264,6 +264,7 @@ export function memoryRepositories() {
     companyId: bigint;
     status?: 'IN_PROGRESS' | 'UNPAID' | 'PAID';
   })[] = [];
+  const membershipPayments: { periodId: bigint; paidOn: string; reference: string | null; recordedBy: bigint }[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
   const parameterUpdates = new Map<string, { userId: bigint; at: Date }>();
   /** Los mensajes, con a quién les llegó cada uno y cuándo lo leyó (N-19). */
@@ -1544,6 +1545,58 @@ export function memoryRepositories() {
           .sort((a, b) => a.minPassengers - b.minPassengers || Number(a.id - b.id))[0];
         return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
       },
+      async months({ companyId, startsFrom, startsTo, status }) {
+        const nameOf = (one: { companyId: bigint }) => findCompany(one.companyId)!.name;
+        return periods
+          .filter(
+            (one) =>
+              (companyId === undefined || one.companyId === companyId) &&
+              (status === undefined || (one.status ?? 'IN_PROGRESS') === status) &&
+              (startsFrom === undefined || one.startsOn >= startsFrom) &&
+              (startsTo === undefined || one.startsOn <= startsTo),
+          )
+          .sort(
+            (a, b) => b.startsOn.localeCompare(a.startsOn) || nameOf(a).localeCompare(nameOf(b)) || Number(a.id - b.id),
+          )
+          .map((one) => {
+            const tier = priceTiers.find((row) => row.id === one.priceTierId)!;
+            const payment = membershipPayments.filter((row) => row.periodId === one.id).at(-1);
+            const by = payment && users.find((user) => user.id === payment.recordedBy)!;
+            return {
+              id: one.id,
+              company: { id: one.companyId, name: nameOf(one) },
+              startsOn: one.startsOn,
+              endsOn: one.endsOn,
+              dueOn: one.dueOn,
+              peakPassengers: one.peakPassengers,
+              priceTier: { id: tier.id, minPassengers: tier.minPassengers, maxPassengers: tier.maxPassengers },
+              amountUsd: one.amountUsd,
+              status: one.status ?? 'IN_PROGRESS',
+              payment:
+                payment && by
+                  ? {
+                      method: 'MANUAL' as const,
+                      paidOn: payment.paidOn,
+                      reference: payment.reference,
+                      recordedBy: { id: by.id, firstName: by.firstName, lastName: by.lastName },
+                    }
+                  : null,
+            };
+          });
+      },
+      async findMonth(monthId) {
+        return (await repositories.membership.months({})).find((one) => one.id === monthId) ?? null;
+      },
+      async recordPayment(monthId, payment) {
+        const found = periods.find((one) => one.id === monthId)!;
+        if (found.status === 'PAID') return false;
+        found.status = 'PAID';
+        membershipPayments.push({ periodId: monthId, ...payment });
+        return true;
+      },
+      async owes(companyId, today) {
+        return periods.some((one) => one.companyId === companyId && one.status !== 'PAID' && one.dueOn <= today);
+      },
       async createPeriod(scope, period) {
         if (periods.some((row) => row.companyId === scope.companyId && row.startsOn === period.startsOn)) return;
         periods.push({ ...period, id: id(), companyId: scope.companyId });
@@ -2379,6 +2432,7 @@ export function memoryRepositories() {
     changeLog,
     parameters,
     priceTiers,
+    membershipPayments,
     suspensions,
     termsVersions,
     consents,

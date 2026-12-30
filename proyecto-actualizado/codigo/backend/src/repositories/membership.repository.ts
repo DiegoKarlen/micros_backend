@@ -1,4 +1,4 @@
-import type { PrismaClient } from '../generated/prisma/client';
+import type { Prisma, PrismaClient } from '../generated/prisma/client';
 import { fromDbDate, toDbDate } from '../lib/dates';
 import { companyData, companyWhere, type CompanyScope } from './company-scope';
 import { dbOf, type Tx } from './transaction';
@@ -29,7 +29,54 @@ export interface NewMembershipPeriod {
   amountUsd: string;
 }
 
+export type MembershipStatus = 'IN_PROGRESS' | 'UNPAID' | 'PAID';
+
+/** Un mes de membresía con su empresa, su franja y su pago (P-07). Fechas AAAA-MM-DD. */
+export interface MembershipMonthRecord {
+  id: bigint;
+  company: { id: bigint; name: string };
+  startsOn: string;
+  endsOn: string;
+  dueOn: string;
+  peakPassengers: number;
+  priceTier: { id: bigint; minPassengers: number; maxPassengers: number | null };
+  amountUsd: string;
+  status: MembershipStatus;
+  payment: {
+    method: 'MANUAL' | 'ONLINE';
+    paidOn: string;
+    reference: string | null;
+    recordedBy: { id: bigint; firstName: string; lastName: string };
+  } | null;
+}
+
+/** El pago de un mes, registrado a mano (P-18, RN-12). */
+export interface NewMembershipPayment {
+  paidOn: string;
+  reference: string | null;
+  recordedBy: bigint;
+}
+
 export interface MembershipRepository {
+  /**
+   * Los meses de todas las empresas, o de una, del más nuevo al más viejo (y por empresa). `startsFrom` y
+   * `startsTo` filtran el día en que empieza, los dos incluidos (P-07).
+   */
+  months(filter: {
+    companyId?: bigint;
+    startsFrom?: string;
+    startsTo?: string;
+    status?: MembershipStatus;
+  }): Promise<MembershipMonthRecord[]>;
+  /** Un mes de cualquier empresa, o null. */
+  findMonth(id: bigint, tx?: Tx): Promise<MembershipMonthRecord | null>;
+  /**
+   * Lo marca pagado y guarda el pago (manual), si todavía no estaba pagado. Falso si ya lo estaba: dos
+   * pagos a la vez no lo pagan dos veces.
+   */
+  recordPayment(id: bigint, payment: NewMembershipPayment, tx?: Tx): Promise<boolean>;
+  /** Si la empresa debe algún mes: sin pagar y con el vencimiento `today` o antes. */
+  owes(companyId: bigint, today: string, tx?: Tx): Promise<boolean>;
   /** Las empresas en prueba cuya prueba termina `lastDay` o antes, de todas las empresas (P-14). */
   findTrialsEndingBy(lastDay: string): Promise<TrialCompany[]>;
   /** Pasa a activa la empresa si sigue en prueba. Falso si ya no lo estaba (otro servidor la pasó). */
@@ -44,8 +91,99 @@ export interface MembershipRepository {
   createPeriod(scope: CompanyScope, period: NewMembershipPeriod, tx?: Tx): Promise<void>;
 }
 
+const monthSelect = {
+  id: true,
+  startsOn: true,
+  endsOn: true,
+  dueOn: true,
+  peakPassengers: true,
+  amountUsd: true,
+  status: true,
+  company: { select: { id: true, name: true } },
+  priceTier: { select: { id: true, minPassengers: true, maxPassengers: true } },
+  membershipPayments: {
+    select: {
+      method: true,
+      paidOn: true,
+      reference: true,
+      recordedByUser: { select: { id: true, firstName: true, lastName: true } },
+    },
+    orderBy: { id: 'desc' },
+    take: 1,
+  },
+} as const;
+
+type MonthRow = Prisma.MembershipPeriodGetPayload<{ select: typeof monthSelect }>;
+
+const toMonth = ({
+  membershipPayments,
+  startsOn,
+  endsOn,
+  dueOn,
+  amountUsd,
+  ...row
+}: MonthRow): MembershipMonthRecord => {
+  const payment = membershipPayments[0];
+  return {
+    ...row,
+    startsOn: fromDbDate(startsOn),
+    endsOn: fromDbDate(endsOn),
+    dueOn: fromDbDate(dueOn),
+    amountUsd: amountUsd.toFixed(2),
+    payment: payment
+      ? {
+          method: payment.method,
+          paidOn: fromDbDate(payment.paidOn),
+          reference: payment.reference,
+          recordedBy: payment.recordedByUser,
+        }
+      : null,
+  };
+};
+
 export function createMembershipRepository(prisma: PrismaClient): MembershipRepository {
   return {
+    async months({ companyId, startsFrom, startsTo, status }) {
+      const rows = await prisma.membershipPeriod.findMany({
+        where: {
+          ...(companyId !== undefined && { companyId }),
+          ...(status !== undefined && { status }),
+          startsOn: {
+            ...(startsFrom !== undefined && { gte: toDbDate(startsFrom) }),
+            ...(startsTo !== undefined && { lte: toDbDate(startsTo) }),
+          },
+        },
+        select: monthSelect,
+        orderBy: [{ startsOn: 'desc' }, { company: { name: 'asc' } }, { id: 'asc' }],
+      });
+      return rows.map(toMonth);
+    },
+
+    async findMonth(id, tx) {
+      const row = await dbOf(prisma, tx).membershipPeriod.findUnique({ where: { id }, select: monthSelect });
+      return row && toMonth(row);
+    },
+
+    async recordPayment(id, { paidOn, reference, recordedBy }, tx) {
+      const db = dbOf(prisma, tx);
+      const { count } = await db.membershipPeriod.updateMany({
+        where: { id, status: { not: 'PAID' } },
+        data: { status: 'PAID' },
+      });
+      if (count === 0) return false;
+      await db.membershipPayment.create({
+        data: { membershipPeriodId: id, method: 'MANUAL', paidOn: toDbDate(paidOn), reference, recordedBy },
+      });
+      return true;
+    },
+
+    async owes(companyId, today, tx) {
+      const owed = await dbOf(prisma, tx).membershipPeriod.count({
+        where: { companyId, status: { not: 'PAID' }, dueOn: { lte: toDbDate(today) } },
+      });
+      return owed > 0;
+    },
+
     async findTrialsEndingBy(lastDay) {
       const rows = await prisma.company.findMany({
         where: { status: 'TRIAL', trialEndsOn: { lte: toDbDate(lastDay) } },
