@@ -79,6 +79,14 @@ const envSchema = z
     PHOTON_URL: z.url().default('https://photon.komoot.io'),
     /** Nominatim pide que cada aplicación se identifique; mejor con un contacto, por ejemplo una URL. */
     PLACES_USER_AGENT: z.string().min(1).default('MICROS/2.0'),
+    /**
+     * Push a los celulares (N-09): expo (el servicio de push de Expo) o none (los avisos quedan solo en
+     * la bandeja). EXPO_ACCESS_TOKEN es opcional: hace falta si en Expo se prende «Enhanced Security for
+     * Push Notifications».
+     */
+    PUSH_PROVIDER: z.enum(['expo', 'none']).default('expo'),
+    EXPO_PUSH_URL: z.url().default('https://exp.host/--/api/v2/push/send'),
+    EXPO_ACCESS_TOKEN: z.string().optional(),
     /** Si este servidor corre las tareas programadas. Con varios servidores, alcanza con que las corra uno. */
     JOBS_ENABLED: z
       .enum(['true', 'false'])
