@@ -1,0 +1,119 @@
+import type { NotificationType } from '@micros/shared';
+import type { Prisma, PrismaClient } from '../generated/prisma/client';
+import { assertCompanyScope, companyWhere, type CompanyScope } from './company-scope';
+
+export interface NotificationRecord {
+  id: bigint;
+  userId: bigint;
+  type: NotificationType;
+  title: string;
+  body: string;
+  passengerId: bigint | null;
+  tripId: bigint | null;
+  messageId: bigint | null;
+  data: Record<string, unknown> | null;
+  readAt: Date | null;
+  withdrawnAt: Date | null;
+  createdAt: Date;
+}
+
+export type NewNotification = Pick<
+  NotificationRecord,
+  'userId' | 'type' | 'title' | 'body' | 'passengerId' | 'tripId' | 'messageId' | 'data' | 'createdAt'
+>;
+
+export interface NewPushDelivery {
+  notificationId: bigint;
+  deviceId: bigint;
+  status: 'SENT' | 'ACCEPTED' | 'FAILED';
+  error: string;
+  createdAt: Date;
+}
+
+/** NotificationRepository (doc 8, módulo 14): la bandeja de cada persona en la empresa activa (F-12, N-09). */
+export interface NotificationRepository {
+  /** Guarda los avisos de la empresa activa, en una transacción, en el mismo orden. */
+  create(scope: CompanyScope, notifications: NewNotification[]): Promise<NotificationRecord[]>;
+  /** Los de esa persona, del más nuevo al más viejo: hasta `limit`, anteriores al aviso `before`. */
+  list(scope: CompanyScope, userId: bigint, page: { before?: bigint; limit: number }): Promise<NotificationRecord[]>;
+  /** Los no leídos y no retirados. */
+  unreadCount(scope: CompanyScope, userId: bigint): Promise<number>;
+  /** Lo marca leído si no lo estaba. false si no es de esa persona en la empresa activa. */
+  markRead(scope: CompanyScope, userId: bigint, id: bigint, now: Date): Promise<boolean>;
+  markAllRead(scope: CompanyScope, userId: bigint, now: Date): Promise<void>;
+  /** Cada intento de push y lo que contestó el servicio (N-14). */
+  recordDeliveries(deliveries: NewPushDelivery[]): Promise<void>;
+}
+
+const select = {
+  id: true,
+  userId: true,
+  type: true,
+  title: true,
+  body: true,
+  passengerId: true,
+  tripId: true,
+  messageId: true,
+  data: true,
+  readAt: true,
+  withdrawnAt: true,
+  createdAt: true,
+} as const;
+
+const toRecord = (row: Prisma.NotificationGetPayload<{ select: typeof select }>): NotificationRecord => ({
+  ...row,
+  data: (row.data as Record<string, unknown> | null) ?? null,
+});
+
+export function createNotificationRepository(prisma: PrismaClient): NotificationRepository {
+  return {
+    async create(scope, notifications) {
+      assertCompanyScope(scope);
+      const rows = await prisma.$transaction(
+        notifications.map(({ data, ...one }) =>
+          prisma.notification.create({
+            data: {
+              ...one,
+              companyId: scope.companyId,
+              data: data === null ? undefined : (data as Prisma.InputJsonObject),
+            },
+            select,
+          }),
+        ),
+      );
+      return rows.map(toRecord);
+    },
+
+    async list(scope, userId, { before, limit }) {
+      const rows = await prisma.notification.findMany({
+        where: companyWhere(scope, { userId, ...(before !== undefined && { id: { lt: before } }) }),
+        select,
+        orderBy: { id: 'desc' },
+        take: limit,
+      });
+      return rows.map(toRecord);
+    },
+
+    async unreadCount(scope, userId) {
+      return prisma.notification.count({ where: companyWhere(scope, { userId, readAt: null, withdrawnAt: null }) });
+    },
+
+    async markRead(scope, userId, id, now) {
+      const found = await prisma.notification.count({ where: companyWhere(scope, { id, userId }) });
+      if (found === 0) return false;
+      await prisma.notification.updateMany({ where: { id, readAt: null }, data: { readAt: now } });
+      return true;
+    },
+
+    async markAllRead(scope, userId, now) {
+      await prisma.notification.updateMany({
+        where: companyWhere(scope, { userId, readAt: null }),
+        data: { readAt: now },
+      });
+    },
+
+    async recordDeliveries(deliveries) {
+      await prisma.pushDelivery.createMany({ data: deliveries });
+    },
+  };
+}

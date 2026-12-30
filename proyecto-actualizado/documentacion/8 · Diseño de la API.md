@@ -352,6 +352,10 @@ Cuánto falta (21/12): dentro de la ventana y con posición, la vista trae `rema
 | POST | `/notifications/:id/read` | Marca uno como leído. | Todos | F-12 |
 | POST | `/notifications/read-all` | Marca todos como leídos. | Todos | F-12 |
 
+Bandeja (29/12): los avisos son de la persona en la empresa activa; los de otra empresa no se ven y marcarlos responde 404. `GET /notifications` devuelve `{ data, nextBefore }`: de a `limit` (20 por defecto, de 1 a 50), del más nuevo al más viejo; con `before=<nextBefore>` sigue la página siguiente, y `nextBefore` es null cuando no hay más. `unread-count` devuelve `{ count }` sin contar los retirados por una corrección (N-16). Marcar uno ya leído no cambia cuándo se leyó.
+
+Envío (29/12): `NotificationService.notify` deja un aviso por persona (sin repetir) en la bandeja, salvo a quien apagó ese tipo (RN-53), y `PushService` lo manda a cada celular suyo. Cada intento queda en `push_delivery` con lo que contestó el servicio (`ACCEPTED` o `FAILED` con el error); si dice que el celular ya no existe, el token se borra (N-14). Si el servicio no responde, cada intento queda `FAILED` y el aviso sigue en la bandeja. Un aviso que falla queda en el log y nunca hace fallar la acción que lo mandó. Qué servicio de push se usa está pendiente: hasta elegirlo, los avisos quedan solo en la bandeja.
+
 ### 15. Mensajes · `/messages`, `/quick-messages`
 
 **MessageController** → MessageService.

@@ -1,3 +1,4 @@
+import { MemoryPushSender } from '../../src/lib/push';
 import { Writable } from 'node:stream';
 import { createApp, type AppDeps } from '../../src/app';
 import { loadConfig, type Config } from '../../src/config/env';
@@ -47,8 +48,9 @@ export function testServices(config: Config = testConfig()) {
   // Nunca sale a internet: los lugares se cargan en `places.places`.
   const places = new MemoryPlaceFinder();
   const distances = new MemoryRouteDistances();
-  const services = createServices(memory.repositories, { config, mailer, places, distances, logger, clock });
-  return { services, memory, mailer, places, distances, clock, logLines: lines };
+  const push = new MemoryPushSender();
+  const services = createServices(memory.repositories, { config, mailer, places, distances, push, logger, clock });
+  return { services, memory, mailer, places, distances, push, clock, logLines: lines };
 }
 
 export function fakeServices(overrides: Partial<Services> = {}): Services {

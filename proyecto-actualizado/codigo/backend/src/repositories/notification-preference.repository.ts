@@ -10,6 +10,8 @@ export interface StoredNotificationPreferences {
 /** NotificationPreferenceRepository (doc 8, módulo 2): qué avisos quiere cada persona (F-13, RN-53). */
 export interface NotificationPreferenceRepository {
   find(userId: bigint): Promise<StoredNotificationPreferences>;
+  /** De esas personas, las que apagaron ese tipo de aviso (RN-53). */
+  disabledFor(userIds: bigint[], type: NotificationType): Promise<bigint[]>;
   /** Cambia los minutos de «llegando» y prende o apaga cada tipo que viene. */
   save(
     userId: bigint,
@@ -31,6 +33,14 @@ export function createNotificationPreferenceRepository(prisma: PrismaClient): No
         arrivingNoticeMinutes: user.arrivingNoticeMinutes,
         disabled: user.notificationPreferences.map((row) => row.type),
       };
+    },
+
+    async disabledFor(userIds, type) {
+      const rows = await prisma.notificationPreference.findMany({
+        where: { userId: { in: userIds }, type, active: false },
+        select: { userId: true },
+      });
+      return rows.map((row) => row.userId);
     },
 
     async save(userId, { arrivingNoticeMinutes, types }) {

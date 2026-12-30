@@ -28,6 +28,8 @@ const services = createServices(createRepositories(prisma), {
   mailer,
   places: createPlaceFinder(config, maps),
   distances: createRouteDistances(config, maps),
+  // El servicio de push está pendiente de elegir (N-09): mientras tanto, los avisos quedan en la bandeja.
+  push: null,
   logger,
   clock: systemClock,
 });

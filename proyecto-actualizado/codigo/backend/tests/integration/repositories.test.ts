@@ -1904,3 +1904,92 @@ describe('device and notification preference repositories (A-12, F-13)', () => {
     expect(await notificationPreferences.find(beto.id)).toEqual({ arrivingNoticeMinutes: 5, disabled: [] });
   });
 });
+
+describe('notification repository (F-12, N-09, N-14, RN-53)', () => {
+  const notice = (userId: bigint, title: string, createdAt: Date) => ({
+    userId,
+    type: 'BOARDED' as const,
+    title,
+    body: 'Subió al micro.',
+    passengerId: null,
+    tripId: null,
+    messageId: null,
+    data: title === 'Uno' ? { screen: 'trip' } : null,
+    createdAt,
+  });
+
+  it('[F-12] keeps the inbox of each person in the company, newest first, and marks it read', async () => {
+    const { notifications } = repositories;
+    const [ana, beto] = [await person(), await person()];
+    const [mine, other] = [await company(), await company()];
+    const scope = { companyId: mine.id };
+    const at = (minute: number) => new Date(`2026-12-16T12:0${minute}:00.000Z`);
+    const created = await notifications.create(scope, [notice(ana.id, 'Uno', at(1)), notice(ana.id, 'Dos', at(2))]);
+    expect(created.map(({ id: _id, ...row }) => row)).toEqual([
+      { ...notice(ana.id, 'Uno', at(1)), readAt: null, withdrawnAt: null },
+      { ...notice(ana.id, 'Dos', at(2)), readAt: null, withdrawnAt: null },
+    ]);
+    await notifications.create(scope, [notice(beto.id, 'De Beto', at(3))]);
+    const [foreign] = await notifications.create({ companyId: other.id }, [notice(ana.id, 'Otra', at(4))]);
+
+    const titles = async (page: { before?: bigint; limit: number }) =>
+      (await notifications.list(scope, ana.id, page)).map((one) => one.title);
+    expect(await titles({ limit: 10 })).toEqual(['Dos', 'Uno']);
+    expect(await titles({ limit: 1 })).toEqual(['Dos']);
+    expect(await titles({ before: created[1]!.id, limit: 10 })).toEqual(['Uno']);
+
+    await client.notification.update({ where: { id: created[0]!.id }, data: { withdrawnAt: at(5) } });
+    expect(await notifications.unreadCount(scope, ana.id)).toBe(1);
+    expect(await notifications.markRead(scope, ana.id, foreign!.id, at(6))).toBe(false);
+    expect(await notifications.markRead(scope, beto.id, created[1]!.id, at(6))).toBe(false);
+    expect(await notifications.markRead(scope, ana.id, created[1]!.id, at(6))).toBe(true);
+    expect(await notifications.markRead(scope, ana.id, created[1]!.id, at(7))).toBe(true);
+    expect((await notifications.list(scope, ana.id, { limit: 1 }))[0]!.readAt).toEqual(at(6));
+    expect(await notifications.unreadCount(scope, ana.id)).toBe(0);
+
+    await notifications.markAllRead(scope, ana.id, at(8));
+    const readAt = async (id: bigint) => (await client.notification.findUnique({ where: { id } }))!.readAt;
+    expect(await readAt(created[0]!.id)).toEqual(at(8));
+    expect(await readAt(foreign!.id)).toBeNull();
+    expect(await notifications.unreadCount(scope, beto.id)).toBe(1);
+  });
+
+  it('[N-14] [RN-53] the phones to push to, each try, the gone ones and who turned a type off', async () => {
+    const { notifications, devices, notificationPreferences } = repositories;
+    const [ana, beto] = [await person(), await person()];
+    const scope = { companyId: (await company()).id };
+    const now = new Date('2026-12-16T12:00:00.000Z');
+    const [tokenA, tokenB] = [crypto.randomUUID(), crypto.randomUUID()];
+    await devices.register(ana.id, crypto.randomUUID(), { pushToken: tokenA, platform: 'ANDROID' }, now);
+    await devices.register(beto.id, crypto.randomUUID(), { pushToken: tokenB, platform: 'IOS' }, now);
+    const phones = await devices.listForUsers([ana.id, beto.id]);
+    expect(phones.map(({ userId, pushToken }) => [userId, pushToken])).toEqual([
+      [ana.id, tokenA],
+      [beto.id, tokenB],
+    ]);
+
+    const [sent] = await notifications.create(scope, [notice(ana.id, 'Dos', now)]);
+    await notifications.recordDeliveries([
+      { notificationId: sent!.id, deviceId: phones[0]!.id, status: 'ACCEPTED', error: '', createdAt: now },
+      {
+        notificationId: sent!.id,
+        deviceId: phones[1]!.id,
+        status: 'FAILED',
+        error: 'DeviceNotRegistered',
+        createdAt: now,
+      },
+    ]);
+    const tries = await client.pushDelivery.findMany({ where: { notificationId: sent!.id }, orderBy: { id: 'asc' } });
+    expect(tries.map(({ deviceId, status, error }) => [deviceId, status, error])).toEqual([
+      [phones[0]!.id, 'ACCEPTED', ''],
+      [phones[1]!.id, 'FAILED', 'DeviceNotRegistered'],
+    ]);
+
+    await devices.removeByIds([phones[1]!.id]);
+    expect((await devices.listForUsers([ana.id, beto.id])).map((one) => one.pushToken)).toEqual([tokenA]);
+
+    await notificationPreferences.save(beto.id, { types: { BOARDED: false, FEE: true } });
+    expect(await notificationPreferences.disabledFor([ana.id, beto.id], 'BOARDED')).toEqual([beto.id]);
+    expect(await notificationPreferences.disabledFor([ana.id, beto.id], 'FEE')).toEqual([]);
+  });
+});

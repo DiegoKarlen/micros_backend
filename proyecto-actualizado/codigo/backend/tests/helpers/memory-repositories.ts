@@ -12,7 +12,8 @@ import type { PassengerData, PassengerRecord } from '../../src/repositories/pass
 import type { NewWeeklyPlanEntry } from '../../src/repositories/weekly-plan.repository';
 import type { AbsenceRecord, AbsenceRepository } from '../../src/repositories/absence.repository';
 import type { AddressByDateRecord, AddressByDateRepository } from '../../src/repositories/address-by-date.repository';
-import type { CompanyScope } from '../../src/repositories/company-scope';
+import { assertCompanyScope, type CompanyScope } from '../../src/repositories/company-scope';
+import type { NewPushDelivery, NotificationRecord } from '../../src/repositories/notification.repository';
 import type { ChangeLogEntry } from '../../src/repositories/change-log.repository';
 import type { NewMembershipPeriod } from '../../src/repositories/membership.repository';
 import type { CompanyRecord } from '../../src/repositories/company.repository';
@@ -191,6 +192,9 @@ export function memoryRepositories() {
   const attempts: { email: string; ip: string; succeeded: boolean; createdAt: Date }[] = [];
   const resets: StoredReset[] = [];
   const devices: { id: bigint; userId: bigint; pushToken: string; platform: DevicePlatform; lastUsedAt: Date }[] = [];
+  /** Bandeja de avisos e intentos de push (F-12, N-09, N-14). */
+  const notifications: (NotificationRecord & { companyId: bigint })[] = [];
+  const pushDeliveries: NewPushDelivery[] = [];
   /** Minutos de «llegando» y tipos de aviso apagados de cada persona (F-13). */
   const preferences = new Map<bigint, { arrivingNoticeMinutes: number; types: Map<NotificationType, boolean> }>();
   const companies: CompanyRecord[] = [];
@@ -525,6 +529,60 @@ export function memoryRepositories() {
         const index = devices.findIndex((one) => one.userId === userId && one.pushToken === pushToken);
         if (index >= 0) devices.splice(index, 1);
       },
+      async listForUsers(userIds) {
+        return devices
+          .filter((one) => userIds.includes(one.userId))
+          .map(({ id, userId, pushToken }) => ({ id, userId, pushToken }));
+      },
+      async removeByIds(ids) {
+        for (let i = devices.length - 1; i >= 0; i--) if (ids.includes(devices[i]!.id)) devices.splice(i, 1);
+      },
+    },
+
+    notifications: {
+      async create(scope, rows) {
+        assertCompanyScope(scope);
+        const created = rows.map((row) => ({
+          ...row,
+          id: id(),
+          companyId: scope.companyId,
+          readAt: null,
+          withdrawnAt: null,
+        }));
+        notifications.push(...created);
+        return created.map(({ companyId: _companyId, ...row }) => ({ ...row }));
+      },
+      async list(scope, userId, { before, limit }) {
+        return notifications
+          .filter(
+            (one) =>
+              one.companyId === scope.companyId && one.userId === userId && (before === undefined || one.id < before),
+          )
+          .sort((a, b) => (a.id < b.id ? 1 : -1))
+          .slice(0, limit)
+          .map(({ companyId: _companyId, ...row }) => ({ ...row }));
+      },
+      async unreadCount(scope, userId) {
+        return notifications.filter(
+          (one) => one.companyId === scope.companyId && one.userId === userId && !one.readAt && !one.withdrawnAt,
+        ).length;
+      },
+      async markRead(scope, userId, notificationId, now) {
+        const found = notifications.find(
+          (one) => one.companyId === scope.companyId && one.userId === userId && one.id === notificationId,
+        );
+        if (!found) return false;
+        found.readAt ??= now;
+        return true;
+      },
+      async markAllRead(scope, userId, now) {
+        for (const one of notifications) {
+          if (one.companyId === scope.companyId && one.userId === userId) one.readAt ??= now;
+        }
+      },
+      async recordDeliveries(rows) {
+        pushDeliveries.push(...rows);
+      },
     },
 
     notificationPreferences: {
@@ -537,6 +595,9 @@ export function memoryRepositories() {
             .map(([type]) => type)
             .sort(),
         };
+      },
+      async disabledFor(userIds, type) {
+        return userIds.filter((userId) => preferences.get(userId)?.types.get(type) === false);
       },
       async save(userId, { arrivingNoticeMinutes, types }) {
         const saved = preferences.get(userId) ?? { arrivingNoticeMinutes: 5, types: new Map() };
@@ -1893,6 +1954,8 @@ export function memoryRepositories() {
     users,
     sessions,
     devices,
+    notifications,
+    pushDeliveries,
     attempts,
     resets,
     companies,

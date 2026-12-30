@@ -26,6 +26,7 @@ describe('companies, active company and members against MySQL', () => {
       mailer: new MemoryMailer(),
       places: new MemoryPlaceFinder(),
       distances: new MemoryRouteDistances(),
+      push: null,
       logger,
       clock: testClock(new Date()),
     });
