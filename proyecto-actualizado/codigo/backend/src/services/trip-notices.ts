@@ -1,7 +1,6 @@
 import type { MarkStatus, NotificationType } from '@micros/shared';
 import type { CompanyScope } from '../repositories/company-scope';
 import type { FamilyMemberRepository } from '../repositories/family-member.repository';
-import type { NotificationRepository } from '../repositories/notification.repository';
 import type { TripPassengerRecord, TripRecord, TripStopRecord } from '../repositories/trip.repository';
 import type { NotificationService } from './notification.service';
 
@@ -54,11 +53,9 @@ export interface TripNotices {
 
 export function createTripNotices(deps: {
   familyMembers: FamilyMemberRepository;
-  notifications: NotificationRepository;
   notifier: NotificationService;
-  clock: () => Date;
 }): TripNotices {
-  const { familyMembers, notifications, notifier, clock } = deps;
+  const { familyMembers, notifier } = deps;
 
   async function send(
     scope: CompanyScope,
@@ -107,12 +104,11 @@ export function createTripNotices(deps: {
     },
 
     async marked(scope, trip, changes) {
-      const now = clock();
       for (const { passenger, corrects } of changes) {
         if (corrects === null) continue;
         // El aviso equivocado (o la corrección anterior) se retira de la bandeja (N-16).
         const types = [typeOf[corrects], 'CORRECTION' as const];
-        await notifications.withdraw(scope, { tripId: trip.id, passengerId: passenger.passenger.id, types }, now);
+        await notifier.withdraw(scope, { tripId: trip.id, passengerId: passenger.passenger.id, types });
       }
       await send(
         scope,

@@ -37,8 +37,11 @@ async function live(direction: 'OUTBOUND' | 'RETURN' = 'OUTBOUND') {
   const father = await family([leo!, sol!]);
   let trip: Trip | undefined;
   const sent = world.realtime.sent;
-  /** Lo mandado desde la última vez, y lo deja vacío. */
-  const take = () => sent.splice(0);
+  /**
+   * Lo del viaje mandado desde la última vez, y lo deja vacío. Los avisos en vivo (`notification:new`) se
+   * prueban en notifications.test.ts y trip-notices.test.ts.
+   */
+  const take = () => sent.splice(0).filter((one) => !one.event.startsWith('notification:'));
   const start = async () => {
     const started = await world.start(direction === 'OUTBOUND' ? outbound.id : outbound.pairedRouteId!);
     if (started.status !== 201) throw new Error(JSON.stringify(started.body));

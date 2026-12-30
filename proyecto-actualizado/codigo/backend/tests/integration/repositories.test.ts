@@ -2216,17 +2216,25 @@ describe('notification withdrawal (N-16)', () => {
     ]);
     const now = new Date('2026-12-16T12:05:00Z');
     const types = ['BOARDED' as const, 'CORRECTION' as const];
-    await notifications.withdraw(
-      { companyId: (await company()).id },
-      { tripId: trip.id, passengerId: tomas.id, types },
-      now,
-    );
-    await notifications.withdraw(scope, { tripId: trip.id, passengerId: tomas.id, types }, now);
-    await notifications.withdraw(
-      scope,
-      { tripId: trip.id, passengerId: tomas.id, types },
-      new Date('2026-12-16T12:09:00Z'),
-    );
+    expect(
+      await notifications.withdraw(
+        { companyId: (await company()).id },
+        { tripId: trip.id, passengerId: tomas.id, types },
+        now,
+      ),
+    ).toEqual([]);
+    // Devuelve los que retiró, para avisar en vivo a cada persona.
+    expect(await notifications.withdraw(scope, { tripId: trip.id, passengerId: tomas.id, types }, now)).toEqual([
+      { id: rows[0]!.id, userId: ana.id },
+      { id: rows[2]!.id, userId: ana.id },
+    ]);
+    expect(
+      await notifications.withdraw(
+        scope,
+        { tripId: trip.id, passengerId: tomas.id, types },
+        new Date('2026-12-16T12:09:00Z'),
+      ),
+    ).toEqual([]);
     const withdrawnAt = async () =>
       (
         await client.notification.findMany({

@@ -540,6 +540,8 @@ Tiempo real (30/12):
   - `trip:location` lleva el último punto del viaje (`tripId`, `lat`, `lng`, `speed`, `heading`, `capturedAt`). Los puntos atrasados de la cola no mueven el micro para atrás, y los de un viaje cerrado no salen.
   - `tracking:location` lleva lo mismo más `passengerIds`, los hijos de esa persona en el viaje. Le llega mientras alguno siga en su ventana.
   - `tracking:status` lleva `{ tripId, passengerIds }` cuando el viaje empieza, cuando hay una marca, «Llegué a» o «Salí de» que cambia algo, y cuando se cierra. La app vuelve a pedir `GET /tracking/passengers/:id`; no se calcula la vista para cada familia en cada marca porque «cuánto falta» usa el servicio de mapas.
+  - `notification:new` lleva el aviso nuevo de esa persona, igual que en `GET /notifications`: la app lo suma arriba de la bandeja y al contador sin volver a pedirla. Sale de cada aviso guardado, también de los que no van por push (F-12).
+  - `notification:withdrawn` lleva `{ ids }`: los avisos de esa persona que salieron de la bandeja, por ejemplo cuando el conductor corrige una marca (N-16).
   - Los esquemas están en `shared/src/realtime.ts`.
 - **Si falla el envío,** la acción del conductor sigue igual y el error queda en el log.
 - **Decisión técnica (30/12): un solo servidor por ahora.** Las salas viven en la memoria del servidor (el adapter de Socket.IO en memoria). Para correr más de uno hace falta el adapter de Redis, que se suma en `realtime/socket-server.ts` sin tocar nada más; elegir el Redis (y su costo) queda para cuando haga falta.
