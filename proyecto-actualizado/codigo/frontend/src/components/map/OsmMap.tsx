@@ -37,16 +37,16 @@ function Follow({ lat, lng }: Point) {
 }
 
 /** Muestra todos los puntos a la vez. */
-function Fit({ pins }: Required<Pick<MapProps, 'pins'>>) {
+function Fit({ shown }: { shown: Point[] }) {
   const map = useMap();
-  const points = JSON.stringify(pins.map(({ lat, lng }) => [lat, lng]));
+  const points = JSON.stringify(shown.map(({ lat, lng }) => [lat, lng]));
   useEffect(() => {
     map.fitBounds(JSON.parse(points) as [number, number][], { maxZoom: 15, padding: [40, 40] });
   }, [map, points]);
   return null;
 }
 
-export default function OsmMap({ label, point, near, pins = [], line, onPick }: MapProps) {
+export default function OsmMap({ label, point, near, pins = [], line, path = [], onPick }: MapProps) {
   const start = near ? { center: near, zoom: 13 } : SOUTH_AMERICA;
   return (
     <div className="map" role="region" aria-label={label}>
@@ -57,6 +57,7 @@ export default function OsmMap({ label, point, near, pins = [], line, onPick }: 
         {line && pins.length > 1 && (
           <Polyline positions={pins.map(({ lat, lng }) => ({ lat, lng }))} pathOptions={{ className: 'map-line' }} />
         )}
+        {path.length > 1 && <Polyline positions={path} className="map-path" />}
         {pins.map((one) => (
           <Marker
             key={one.id}
@@ -71,7 +72,7 @@ export default function OsmMap({ label, point, near, pins = [], line, onPick }: 
             </Tooltip>
           </Marker>
         ))}
-        {pins.length > 0 && <Fit pins={pins} />}
+        {pins.length + path.length > 0 && <Fit shown={[...pins, ...path]} />}
         {onPick && <Clicks onPick={onPick} />}
       </MapContainer>
     </div>

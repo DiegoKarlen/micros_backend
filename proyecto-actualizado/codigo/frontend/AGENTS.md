@@ -79,6 +79,8 @@ Decidido por Diego (18/12/2026):
 - **«7 de 8»** son los que subieron de los que viajaban: quien tenía una ausencia no cuenta en el total y se dice aparte.
 - **Un viaje que se cerró solo** (RN-45) muestra solo la hora de salida: la de cierre es la de la tarea que lo cerró.
 - **Cuánto se guardan los viajes** no se dice con un número: es configurable (RN-70) y la API no se lo da a la empresa.
+- **Un viaje** (`TripDetail.tsx`, H-01) junta `GET /trips/:id` (paradas y marcas) y `GET /trips/:id/locations` (el camino del GPS). Si el camino falla o no hay, el resto se ve igual. El mapa lo recibe en `path`, con línea llena; `line` sigue siendo el camino previsto.
+- **En cada casa** se dice lo que se marcó ahí: en la ida, si subió; en la vuelta, si bajó. En cada destino, a qué hora llegó (ida) o salió (vuelta) y cuántos.
 - **El Excel** baja con `download` de `api/client.ts`, que usa la misma sesión que `request`. El nombre lo arma la web (`exportName`), igual que la API: por CORS no se puede leer el que manda.
 
 ## Cómo sumar una pantalla
