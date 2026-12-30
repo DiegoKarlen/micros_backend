@@ -52,6 +52,14 @@ export interface ChangeLogRepository {
   record(entry: ChangeLogEntry, now: Date, tx?: Tx): Promise<void>;
   /** Las filas de la empresa activa, de la más nueva a la más vieja (E-09, RN-08). */
   list(scope: CompanyScope, filter: ChangeLogFilter): Promise<{ data: ChangeLogRecord[]; total: number }>;
+  /**
+   * Los nombres de esas familias y de esos miembros del equipo de la empresa activa, en una consulta
+   * por tabla (E-09): un miembro dado de baja también. Lo que no es de la empresa no está.
+   */
+  namesOf(
+    scope: CompanyScope,
+    ids: { familyIds: bigint[]; memberIds: bigint[] },
+  ): Promise<{ families: Map<bigint, string>; members: Map<bigint, string> }>;
 }
 
 /** Los BigInt y las fechas no entran en un JSON tal cual: se guardan como texto. */
@@ -105,6 +113,27 @@ export function createChangeLogRepository(prisma: PrismaClient): ChangeLogReposi
           after: row.after as Record<string, unknown> | null,
         })),
         total,
+      };
+    },
+
+    async namesOf(scope, { familyIds, memberIds }) {
+      const [families, members] = await Promise.all([
+        familyIds.length === 0
+          ? []
+          : prisma.family.findMany({
+              where: companyWhere(scope, { id: { in: familyIds } }),
+              select: { id: true, name: true },
+            }),
+        memberIds.length === 0
+          ? []
+          : prisma.companyMember.findMany({
+              where: companyWhere(scope, { id: { in: memberIds } }),
+              select: { id: true, user: { select: { firstName: true, lastName: true } } },
+            }),
+      ]);
+      return {
+        families: new Map(families.map((family) => [family.id, family.name])),
+        members: new Map(members.map((member) => [member.id, `${member.user.firstName} ${member.user.lastName}`])),
       };
     },
   };

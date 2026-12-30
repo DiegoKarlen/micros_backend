@@ -22,6 +22,10 @@ export function addDays(date: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
+/** Cuántos días van de `from` a `to` (fechas `AAAA-MM-DD`); negativo si `to` es antes. */
+export const daysBetween = (from: string, to: string): number =>
+  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+
 /** Para guardar en una columna DATE con Prisma. */
 export const toDbDate = (date: string): Date => new Date(`${date}T00:00:00Z`);
 

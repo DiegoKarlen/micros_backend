@@ -40,7 +40,7 @@ Un pedido entra por la ruta y baja siempre en este orden: **route → controller
 
 **Transacciones:** cuando una regla y sus escrituras tienen que ir juntas, el service abre la transacción y le pasa el `Tx` (opaco, de `repositories/transaction.ts`) a cada repository que usa: `repositories.transactions.run(async (tx) => …)`, o `members.withCompanyLock(scope, async (tx) => …)` cuando además hay que bloquear la fila de la empresa. Si el service tira un `AppError` adentro, no queda nada escrito. Los métodos de repository que pueden ir en una transacción reciben `tx?` como último parámetro.
 
-**Servicios transversales** (doc 8): `ChangeLogService` guarda el registro de cambios (RN-71) y `ParameterService` lee los parámetros (P-09) con una caché de un minuto (`invalidate()` para cuando se cambie uno). Los services los usan; los repositories no escriben el registro de cambios.
+**Servicios transversales** (doc 8): `ChangeLogService` guarda el registro de cambios (RN-71) y `ParameterService` lee los parámetros (P-09) con una caché de un minuto. Los parámetros que existen, con su unidad, su valor por defecto y su rango, están en `lib/parameters.ts` (`PARAMETERS`, la tabla del doc 5; el seed la usa). `set` revisa el rango, guarda y deja la fila en `change_log` en una transacción, y borra ese valor de la caché. Los services los usan; los repositories no escriben el registro de cambios.
 
 Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `createXController(service)`), así se testea con dobles sin base. `repositories/index.ts` y `services/index.ts` arman todas; `index.ts` les pasa el cliente único de Prisma.
 
@@ -106,7 +106,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 **Lo que hace el sistema solo** (una tarea programada) se guarda con `userId: null`: la API lo devuelve con `user: null` y `author: 'Sistema'` (`SYSTEM_AUTHOR`). Lo que hace una persona lleva `author` con su nombre y apellido.
 
-`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45), el nombre y apellido del pasajero (`passengerName`, aunque esté dado de baja; nulo sin `passengerId`, sale en la misma consulta) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
+`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45), el nombre y apellido del pasajero (`passengerName`, aunque esté dado de baja; nulo sin `passengerId`, sale en la misma consulta), el nombre de la familia (`familyName`: el `entityId` de `family`, o el `familyId` que guarda un `fee_payment` en su `after` o su `before`) y el del miembro del equipo (`memberName`, de `company_member`, aunque esté dado de baja), y el antes y el después. Los dos nombres salen de `changeLog.namesOf`, una consulta por tabla para toda la página (`familyIdOf` y `memberIdOf` en el service). Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
 
 ## Vehículos y destinos (E-03, R-14)
 
@@ -155,9 +155,9 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 ## Avisos (F-12, N-09, N-14)
 
-- **`NotificationService.notify(scope, notice)`** es lo que usan los demás services para avisar: filtra a quien apagó el tipo (`notificationPreferences.disabledFor`, RN-53), guarda un aviso por persona y se lo pasa a `PushService`. Nunca tira: un error queda en el log (`notification failed`). Se llama después de la transacción de la acción.
+- **`NotificationService.notify(scope, notice)`** es lo que usan los demás services para avisar: filtra a quien apagó el tipo (`notificationPreferences.disabledFor`, RN-53), guarda un aviso por persona y se lo pasa a `PushService`. Cada aviso guardado sale además en vivo a su sala (`notification:new`). `withdraw` retira avisos de la bandeja (N-16) y manda `notification:withdrawn` con los ids a cada persona. Nunca tira: un error queda en el log (`notification failed`). Se llama después de la transacción de la acción.
 - **`lib/push.ts`** define `PushSender` y `expoPush`, el servicio de push de Expo (D-52): `createPushSender` lo arma según `PUSH_PROVIDER` (`none`: ninguno, los avisos quedan solo en la bandeja), con `EXPO_PUSH_URL` y el `EXPO_ACCESS_TOKEN` opcional. Manda de a 100; `DeviceNotRegistered` vuelve como `invalidToken`, y un pedido que falla deja los suyos `FAILED` y sigue con el resto. Los tests de los services usan `MemoryPushSender` (`testServices().push`): `sent`, `answers` por token y `down`; los de Expo, un fetch falso (`tests/expo-push.test.ts`).
-- **`PushService`** deja cada intento en `push_delivery` y borra los tokens con `invalidToken` (N-14).
+- **`PushService`** deja cada intento en `push_delivery` y borra los tokens con `invalidToken` (N-14). `listDeliveries` los muestra al administrador del sistema con `notifications.deliveries` (toda la base, sin el token); los de un celular borrado se van con él.
 
 ## Mensualidades (C-01 a C-12)
 
@@ -196,9 +196,14 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Quién acepta qué:** todos, los términos y la privacidad; el consentimiento, solo la familia (`terms.isFamily`: responsable o autorizado activo de un pasajero que no está dado de baja).
 - **El bloqueo es del servidor:** `PermissionService.authorize`, después de la matriz, pide el consentimiento vigente (`terms.currentConsent`) cuando la acción solo la deja un rol de familia (ningún otro rol de la persona alcanza). Sin aceptarlo, 403 `CONSENT_REQUIRED`. Sin versión publicada, no pide nada: por eso los tests que no publican una no lo ven.
 
-## Administración del sistema (P-03, P-05)
+## Administración del sistema (P-02, P-03, P-05)
 
+- **Estado (`CompanyService.setStatusForSystemAdmin`, P-02):** bloquea la empresa (`companies.lockStatus`), decide el estado nuevo (`nextStatus`) y lo guarda con su `change_log`. Si queda suspendida o de baja, corta el tiempo real de `companies.userIds`. `company.suspension_reason` dice si fue a mano o por falta de pago (D-56).
+- **Terminar el viaje en una empresa suspendida:** `companyAccess.accessIn` trae `drivingTrip` (el conductor tiene un viaje suyo en curso). `PermissionService` le deja solo `FINISHING_TRIP_ACTIONS`, como conductor; lo demás responde 404 `COMPANY_UNAVAILABLE`.
+- **Viajes en curso (`TripService.fleetForSystemAdmin`, P-13):** `trips.companiesInProgress` (toda la base) da las empresas con algún viaje en curso, y para cada una se arma su flota con el mismo `fleetOf` de `GET /trips/in-progress`.
 - **Listado de empresas:** `CompanyService.listForSystemAdmin` usa `companies.overviews`, que trabaja sobre todas las empresas (sin empresa activa): los conteos salen de `_count` y el vencimiento sin pagar más viejo de `membership_period`. Si está vencida se decide en el service, con el día de cada empresa en su zona.
+- **Meses y pagos (`MembershipService`, P-07, P-18):** `membership.months` trae los meses con su empresa, franja y último pago, sin empresa activa (o de una, para `GET /membership/months`). `recordPayment` lee el mes, bloquea la empresa (`companies.lockStatus`) y marca el pago con un `updateMany` condicionado (dos pagos a la vez: entra uno). Si la empresa estaba suspendida por falta de pago y `membership.owes` dice que no debe nada, la reactiva en la misma transacción.
+- **«Tu plan» y subir de franja (P-17, RN-10):** `MembershipService.plan` arma «Tu plan» con `membership.months` y la franja de hoy. `FamilyService.confirmDetails` y `PassengerService` (al reactivar uno listo) llaman a `membershipTiers.recount(scope, tx)` en su transacción: bloquea el período en curso (`lockCurrentPeriod`), cuenta los activos y lo sube con `raisePeriod`. Después de la transacción, `announceUpgrade` avisa a los administradores (`messages.admins`).
 - **Franjas (`PriceTierService`):** `PriceTierRepository` trabaja sin empresa, como la retención. El alta mira si se cruza con otra y la crea en una transacción `Serializable`: si dos altas que se cruzan van a la vez, MySQL deshace una (P2034) y se reintenta, y ahí ve la otra. Los tests contra MySQL usan franjas de 0 pasajeros desde el año 2200, y antes cierran en 2199 las abiertas de los demás tests.
 
 ## Cómo crear un endpoint nuevo

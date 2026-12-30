@@ -331,7 +331,7 @@ export function createInvitationService(deps: {
     async list(access, query) {
       const now = clock();
       const { data, total } = await invitations.list(companyScopeOf(access), query, now);
-      return { data: data.map((invitation) => toInvitationDto(invitation, now)), total };
+      return { data: data.map((invitation) => toInvitationDto(invitation, now)), total, validDays: await validDays() };
     },
 
     async resend(access, id) {

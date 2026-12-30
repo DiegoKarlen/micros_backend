@@ -653,6 +653,7 @@ La cuenta de una empresa de transporte (o conductor independiente).
 | trial_ends_on | DATE | Fin del período de prueba, que es gratis (P-14): el primer día sin prueba, en la zona horaria de la empresa (fecha de alta más los días de prueba). Ese día la empresa pasa a activa y su primer período de membresía empieza el primer día de vencimiento desde esta fecha (ese mismo día, si es de vencimiento) (D-42, 16/12; 17/12) |
 | billing_day | TINYINT | Día del mes en que vence la membresía. Sale del día de alta y se puede cambiar (D-42) |
 | suspended_at | DATETIME |  |
+| suspension_reason | ENUM | MANUAL, NONPAYMENT. Por qué está suspendida: a mano (P-02) o por falta de pago (P-16); solo la de falta de pago se reactiva sola al pagar (P-18, D-56, 30/12). Null si no está suspendida |
 | fees_enabled | BOOLEAN | Módulo de mensualidades, apagado por defecto (C-01) |
 | created_at | DATETIME | Fecha de alta |
 

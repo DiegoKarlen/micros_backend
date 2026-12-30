@@ -45,6 +45,17 @@ export interface CompanyOverview {
   drivers: number;
   /** El vencimiento más viejo de un período sin pagar, AAAA-MM-DD; null si no debe ninguno. */
   oldestUnpaidDueOn: string | null;
+  /** Por qué está suspendida (P-02, P-16); null si no lo está. */
+  suspensionReason: SuspensionReason | null;
+}
+
+export type SuspensionReason = 'MANUAL' | 'NONPAYMENT';
+
+/** El estado de una empresa y, si está suspendida, desde cuándo y por qué (P-02). */
+export interface CompanyStatusChange {
+  status: CompanyStatus;
+  suspendedAt: Date | null;
+  suspensionReason: SuspensionReason | null;
 }
 
 export interface CompanyRepository {
@@ -58,6 +69,15 @@ export interface CompanyRepository {
   updateCurrent(scope: CompanyScope, changes: CompanyChanges, tx?: Tx): Promise<CompanyRecord>;
   /** Todas las empresas, o una, con sus números (P-03). Sin empresa activa: es del administrador del sistema. */
   overviews(filter: { id?: bigint; status?: CompanyStatus }): Promise<CompanyOverview[]>;
+  /** Bloquea la empresa (`SELECT … FOR UPDATE`) y devuelve su estado, o null si no existe. */
+  lockStatus(
+    id: bigint,
+    tx: Tx,
+  ): Promise<(CompanyStatusChange & { trialEndsOn: string | null; timeZone: string }) | null>;
+  /** Le cambia el estado (P-02). Sin empresa activa: es del administrador del sistema. */
+  setStatus(id: bigint, change: CompanyStatusChange, tx?: Tx): Promise<void>;
+  /** Quienes trabajan en ella o son familia de un pasajero suyo, para cortarles el tiempo real. */
+  userIds(id: bigint): Promise<bigint[]>;
 }
 
 const select = {
@@ -108,6 +128,7 @@ export function createCompanyRepository(prisma: PrismaClient): CompanyRepository
         where: { ...(id !== undefined && { id }), ...(status !== undefined && { status }) },
         select: {
           ...select,
+          suspensionReason: true,
           _count: {
             select: {
               passengers: { where: { activatedAt: { not: null }, status: { not: 'INACTIVE' as const } } },
@@ -125,12 +146,39 @@ export function createCompanyRepository(prisma: PrismaClient): CompanyRepository
         },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       });
-      return rows.map(({ _count, membershipPeriods, ...row }) => ({
+      return rows.map(({ _count, membershipPeriods, suspensionReason, ...row }) => ({
         company: toRecord(row),
+        suspensionReason,
         activePassengers: _count.passengers,
         drivers: _count.companyMembers,
         oldestUnpaidDueOn: membershipPeriods[0] ? fromDbDate(membershipPeriods[0].dueOn) : null,
       }));
+    },
+
+    async lockStatus(id, tx) {
+      const db = dbOf(prisma, tx);
+      const locked = await db.$queryRaw<unknown[]>`SELECT id FROM company WHERE id = ${id} FOR UPDATE`;
+      if (locked.length === 0) return null;
+      const row = (await db.company.findUnique({
+        where: { id },
+        select: { status: true, suspendedAt: true, suspensionReason: true, trialEndsOn: true, timeZone: true },
+      }))!;
+      return { ...row, trialEndsOn: row.trialEndsOn ? fromDbDate(row.trialEndsOn) : null };
+    },
+
+    async setStatus(id, change, tx) {
+      await dbOf(prisma, tx).company.update({ where: { id }, data: change });
+    },
+
+    async userIds(id) {
+      const [members, families] = await Promise.all([
+        prisma.companyMember.findMany({ where: { companyId: id, status: 'ACTIVE' }, select: { userId: true } }),
+        prisma.familyMember.findMany({
+          where: { deactivatedAt: null, passenger: { companyId: id, deactivatedAt: null } },
+          select: { userId: true },
+        }),
+      ]);
+      return [...new Set([...members, ...families].map((one) => one.userId))].sort((a, b) => Number(a - b));
     },
 
     async updateCurrent(scope, changes, tx) {

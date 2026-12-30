@@ -26,6 +26,21 @@ export const permissionMessages = {
 
 const FAMILY_ROLES: readonly Role[] = ['GUARDIAN', 'AUTHORIZED'];
 
+/**
+ * Lo que el conductor puede seguir haciendo en una empresa suspendida mientras tiene un viaje en curso,
+ * para terminarlo (P-02). Iniciar uno nuevo no: no está acá.
+ */
+export const FINISHING_TRIP_ACTIONS: readonly Action[] = [
+  'trip.read',
+  'trip.mark',
+  'trip.arrive',
+  'trip.depart',
+  'trip.pending',
+  'trip.locate',
+  'trip.finish',
+  'trip.cancel',
+];
+
 export interface PermissionService {
   /**
    * Resuelve los roles en la empresa activa y aplica la matriz (A-11). Sin empresa activa,
@@ -64,19 +79,21 @@ export function createPermissionService(deps: {
   async function companyRoles(
     user: Pick<UserRecord, 'id' | 'isSystemAdmin'>,
     companyId: bigint,
-  ): Promise<{ roles: Set<Role>; asSystemAdmin: boolean } | AppError> {
+  ): Promise<{ roles: Set<Role>; asSystemAdmin: boolean; finishingTrip?: boolean } | AppError> {
     const access = await companyAccess.accessIn(user.id, companyId);
     if (!access) return noCompanyAccessError(false);
     // Una empresa suspendida o de baja no deja entrar a sus usuarios (RN-05).
     const open = OPEN_COMPANY_STATUSES.includes(access.companyStatus);
-    const roles = new Set<Role>(open ? access.roles : []);
+    // Suspendida con un viaje suyo en curso: lo termina como conductor (P-02). Solo viene en una suspendida.
+    const finishingTrip = access.drivingTrip;
+    const roles = new Set<Role>(open ? access.roles : finishingTrip ? ['DRIVER'] : []);
     if (user.isSystemAdmin) {
       // Entra a cualquier empresa y la usa como su administrador (RN-06, P-12).
       const asSystemAdmin = !roles.has('ADMIN');
       roles.add('SYSTEM_ADMIN').add('ADMIN');
       return { roles, asSystemAdmin };
     }
-    if (roles.size > 0) return { roles, asSystemAdmin: false };
+    if (roles.size > 0) return { roles, asSystemAdmin: false, finishingTrip };
     // Tiene roles ahí, pero la empresa está cerrada.
     return noCompanyAccessError(access.roles.length > 0);
   }
@@ -98,8 +115,10 @@ export function createPermissionService(deps: {
       if (auth.activeCompanyId === null) {
         throw new AppError(409, 'COMPANY_REQUIRED', permissionMessages.companyRequired);
       }
-      const access = await companyRoles(user, auth.activeCompanyId);
-      if (access instanceof AppError) throw access;
+      const found = await companyRoles(user, auth.activeCompanyId);
+      if (found instanceof AppError) throw found;
+      const { finishingTrip, ...access } = found;
+      if (finishingTrip && !FINISHING_TRIP_ACTIONS.includes(action)) throw noCompanyAccessError(true);
       if (!can(access.roles, action)) throw new AppError(403, 'FORBIDDEN', permissionMessages.forbidden);
       await requireConsent(user.id, access.roles, action);
       return { ...base, companyId: auth.activeCompanyId, ...access };

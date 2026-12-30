@@ -8,7 +8,7 @@ import { createRealtime, type Realtime } from '../lib/realtime';
 import type { Logger } from '../lib/logger';
 import type { PushSender } from '../lib/push';
 import { createNotificationService, type NotificationService } from './notification.service';
-import { createPushService } from './push.service';
+import { createPushService, type PushService } from './push.service';
 import { createTripNotices } from './trip-notices';
 import { createArrivingNotices } from './arriving-notices';
 import type { Mailer } from '../lib/mailer';
@@ -73,6 +73,8 @@ export interface Services {
   /** Bandeja y envío de avisos (F-12, N-09). */
   notifications: NotificationService;
   health: HealthService;
+  /** Los envíos de push (N-14). */
+  push: PushService;
   sessions: SessionService;
   users: UserService;
   auth: AuthService;
@@ -129,7 +131,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     companies: repositories.companies,
     clock: deps.clock,
   });
-  const parameters = createParameterService({ parameters: repositories.parameters, clock: deps.clock });
+  const parameters = createParameterService({ ...repositories, changeLog, clock: deps.clock });
   const sessions = createSessionService({
     sessions: repositories.sessions,
     users,
@@ -188,6 +190,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     sessions,
     userService,
     clock: deps.clock,
+    realtime: deps.realtime,
   });
   // Lo que comparten los services de pasajeros, familias, domicilios y recorridos.
   const shared = {
@@ -206,16 +209,29 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     realtime: deps.realtime,
     clock: deps.clock,
   });
+  const push = createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock });
   const notifications = createNotificationService({
     ...repositories,
-    push: createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock }),
+    push,
+    realtime: deps.realtime,
     logger: deps.logger,
     clock: deps.clock,
   });
-  const tripNotices = createTripNotices({ ...repositories, notifier: notifications, clock: deps.clock });
+  const tripNotices = createTripNotices({ ...repositories, notifier: notifications });
+  const membership = createMembershipService({
+    membership: repositories.membership,
+    companies: repositories.companies,
+    messages: repositories.messages,
+    transactions: repositories.transactions,
+    changeLog,
+    notifications,
+    clock: deps.clock,
+    logger: deps.logger,
+  });
   const trips = createTripService({ ...shared, routeEditor, dayPlans, tripNotices });
   return {
     health: createHealthService(repositories.health),
+    push,
     sessions,
     users: userService,
     priceTiers: createPriceTierService(repositories),
@@ -237,13 +253,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
       clock: deps.clock,
       logger: deps.logger,
     }),
-    membership: createMembershipService({
-      membership: repositories.membership,
-      transactions: repositories.transactions,
-      changeLog,
-      clock: deps.clock,
-      logger: deps.logger,
-    }),
+    membership,
     vehicles: createVehicleService({
       vehicles: repositories.vehicles,
       transactions: repositories.transactions,
@@ -253,9 +263,9 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     destinations: createDestinationService(shared),
     fees: createFeeService({ ...shared, notifier: notifications }),
     places: createPlaceService({ companies: repositories.companies, places: deps.places }),
-    passengers: createPassengerService({ ...shared, invitationService: invitations }),
+    passengers: createPassengerService({ ...shared, invitationService: invitations, membershipTiers: membership }),
     weeklyPlans: createWeeklyPlanService({ ...shared, routeEditor }),
-    families: createFamilyService(shared),
+    families: createFamilyService({ ...shared, membershipTiers: membership }),
     addresses: createAddressService(shared),
     routes: createRouteService({ ...shared, routeEditor }),
     stops: createStopService({ ...shared, routeEditor }),

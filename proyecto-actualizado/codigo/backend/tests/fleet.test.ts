@@ -52,3 +52,37 @@ describe('flota en vivo (E-10)', () => {
     expect((await foreign.get('/trips/in-progress')).body).toEqual({ data: [] });
   });
 });
+
+describe('todos los micros en vivo (P-13)', () => {
+  it('[P-13] the system admin sees the trips in progress of every company, with its company, and filters by one', async () => {
+    const world = await fleet();
+    const foreign = world.memory.fullTrips.find((trip) => trip.id.toString() === world.quiet)!;
+    foreign.companyId = world.other.id;
+    await world.send([{ lat: -34.91, lng: -56.16, capturedAt: '2026-12-16T12:02:00.000Z' }]);
+    const system = await world.userWith([]);
+    world.memory.makeSystemAdmin(system.userId);
+    const admin = world.as(system);
+    const all = await admin.get('/admin/trips-in-progress');
+    expect(all.status).toBe(200);
+    // Por nombre de empresa: «Otra empresa» antes que «Transportes Sur».
+    expect(all.body.data.map((one: { id: string; company: { name: string } }) => [one.id, one.company.name])).toEqual([
+      [world.quiet, 'Otra empresa'],
+      [world.live, 'Transportes Sur'],
+    ]);
+    expect(all.body.data[1]).toMatchObject({
+      company: { id: world.company.id.toString(), name: 'Transportes Sur' },
+      status: 'IN_PROGRESS',
+      passengers: { boarded: 0, noShow: 0, notRiding: 0, unmarked: 2 },
+      position: { lat: -34.91, lng: -56.16, capturedAt: '2026-12-16T12:02:00.000Z' },
+    });
+    expect(all.body.data[0].position).toBeNull();
+    const one = await admin.get(`/admin/trips-in-progress?companyId=${world.other.id}`);
+    expect(one.body.data.map((trip: { id: string }) => trip.id)).toEqual([world.quiet]);
+    const bad = await admin.get('/admin/trips-in-progress?companyId=abc');
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.fields).toEqual({ companyId: 'El id no es válido.' });
+    // Ninguno en curso: lista vacía.
+    for (const trip of world.memory.fullTrips) trip.status = 'FINISHED';
+    expect((await admin.get('/admin/trips-in-progress')).body).toEqual({ data: [] });
+  });
+});

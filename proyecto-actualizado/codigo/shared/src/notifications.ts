@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from './companies';
+import { pageSchema, pageSizeSchema } from './members';
 
 /** Dónde está instalada la app (A-12). */
 export const devicePlatformSchema = z.enum(['ANDROID', 'IOS', 'WEB'], { error: 'Elegí el tipo de dispositivo.' });
@@ -102,3 +103,36 @@ export type Notification = z.infer<typeof notificationSchema>;
 export type NotificationListQuery = z.infer<typeof notificationListQuerySchema>;
 export type NotificationList = z.infer<typeof notificationListSchema>;
 export type UnreadCount = z.infer<typeof unreadCountSchema>;
+
+/** Qué contestó el servicio de push: mandado, aceptado o fallido (N-14). */
+export const pushDeliveryStatusSchema = z.enum(['SENT', 'ACCEPTED', 'FAILED'], {
+  error: 'Elegí mandado, aceptado o fallido.',
+});
+
+/** Filtros de los envíos de push del administrador del sistema (N-14). */
+export const pushDeliveryListQuerySchema = z
+  .object({ status: pushDeliveryStatusSchema.optional(), page: pageSchema, pageSize: pageSizeSchema })
+  .meta({ id: 'PushDeliveryListQuery' });
+
+/** Un envío de push, sin el token del celular (N-14). */
+export const pushDeliverySchema = z
+  .object({
+    id: z.string(),
+    status: pushDeliveryStatusSchema,
+    /** Lo que contestó el servicio; vacío si salió bien. */
+    error: z.string(),
+    createdAt: z.string(),
+    platform: devicePlatformSchema,
+    company: z.object({ id: z.string(), name: z.string() }),
+    user: z.object({ id: z.string(), firstName: z.string(), lastName: z.string() }),
+    notification: z.object({ id: z.string(), type: notificationTypeSchema, title: z.string() }),
+  })
+  .meta({ id: 'PushDelivery' });
+
+export const pushDeliveryListSchema = z
+  .object({ data: z.array(pushDeliverySchema), total: z.number().int() })
+  .meta({ id: 'PushDeliveryList' });
+
+export type PushDeliveryListQuery = z.infer<typeof pushDeliveryListQuerySchema>;
+export type PushDelivery = z.infer<typeof pushDeliverySchema>;
+export type PushDeliveryList = z.infer<typeof pushDeliveryListSchema>;
