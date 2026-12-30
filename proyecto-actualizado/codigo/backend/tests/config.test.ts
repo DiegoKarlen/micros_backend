@@ -64,6 +64,20 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...BASE, PLACES_USER_AGENT: '' })).toThrow('PLACES_USER_AGENT');
   });
 
+  it('[N-09] pushes with Expo by default, with an optional access token, or not at all', () => {
+    expect(loadConfig(BASE)).toMatchObject({
+      PUSH_PROVIDER: 'expo',
+      EXPO_PUSH_URL: 'https://exp.host/--/api/v2/push/send',
+    });
+    expect(loadConfig(BASE).EXPO_ACCESS_TOKEN).toBeUndefined();
+    expect(loadConfig({ ...BASE, PUSH_PROVIDER: 'none', EXPO_ACCESS_TOKEN: 'tok' })).toMatchObject({
+      PUSH_PROVIDER: 'none',
+      EXPO_ACCESS_TOKEN: 'tok',
+    });
+    expect(() => loadConfig({ ...BASE, PUSH_PROVIDER: 'firebase' })).toThrow('PUSH_PROVIDER');
+    expect(() => loadConfig({ ...BASE, EXPO_PUSH_URL: 'no-url' })).toThrow('EXPO_PUSH_URL');
+  });
+
   it('[R-06] calculates the times of a route with Google or OSRM, if they are configured', () => {
     expect(loadConfig(BASE)).toMatchObject({ ROUTES_PROVIDER: 'auto' });
     expect(loadConfig(BASE).OSRM_URL).toBeUndefined();

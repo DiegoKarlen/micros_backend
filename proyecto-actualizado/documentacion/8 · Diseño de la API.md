@@ -74,7 +74,7 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 |---|---|
 | PermissionService | Matriz de permisos: qué rol puede hacer qué sobre qué (A-11). |
 | NotificationService | Crea el aviso, respeta las preferencias, lo manda en vivo y por push (N-09). |
-| PushService | Habla con Firebase y Apple, guarda cada envío y limpia tokens inválidos (N-14). |
+| PushService | Habla con el servicio de push de Expo, guarda cada envío y limpia tokens inválidos (N-14). |
 | ChangeLogService | Guarda cada baja y cambio importante (E-09, RN-71). |
 | ParameterService | Lee los parámetros configurables, con caché (P-09). |
 | TimeZoneService | "Hoy", horarios y vencimientos en la zona de cada empresa (RNF-19). |
@@ -106,7 +106,7 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/me` | Mis datos, mis empresas y roles, y la empresa activa. | Todos | A-02, A-09 |
+| GET | `/me` | Mis datos, mis empresas (con sus roles y su zona horaria, RNF-19) y la empresa activa. | Todos | A-02, A-09 |
 | PATCH | `/me` | Cambia nombre, apellido y teléfono. | Todos | A-09 |
 | PUT | `/me/password` | Cambia la contraseña. Cierra las otras sesiones. | Todos | A-09 |
 | DELETE | `/me` | Borrado lógico de la cuenta, con las restricciones de RN-07. | Todos | A-10 |
@@ -114,6 +114,8 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 | DELETE | `/me/devices/:token` | Quita un token de push. | Todos | A-12 |
 | GET | `/me/notification-preferences` | Tipos de aviso prendidos y minutos de "llegando". | Todos | F-13 |
 | PUT | `/me/notification-preferences` | Los cambia. | Todos | F-13 |
+
+Dispositivos y preferencias (29/12): `POST /me/devices` recibe `pushToken` (hasta 255 letras) y `platform` (ANDROID, IOS o WEB) y lo deja atado a la sesión que pide: cerrar esa sesión lo borra (A-12). Si el token lo tenía otra cuenta (otra persona entró en el mismo celular), pasa a esta; si la sesión ya tenía otro token, el viejo se borra. Repetirlo solo actualiza `last_used_at`. `DELETE /me/devices/:token` quita un token propio; si no existe o es de otra persona, no hace nada (204). `GET /me/notification-preferences` devuelve `arrivingNoticeMinutes` (5 por defecto) y `types`, cada tipo de aviso con `true` (prendido) o `false`; sin elegir, todos prendidos (RN-53). `PUT` cambia solo lo que viene: `arrivingNoticeMinutes` de 1 a 30 y `types` con los tipos a prender o apagar. Son de la persona, no de una empresa.
 
 ### 3. Términos · `/terms`
 
@@ -123,6 +125,8 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 |---|---|---|---|---|
 | GET | `/terms/current` | Versiones vigentes de términos, privacidad y consentimiento, y si el usuario ya las aceptó. | Público, Todos | A-15, F-02 |
 | POST | `/terms/:id/accept` | Registra que el usuario aceptó esa versión. | Todos | F-02, RN-72 |
+
+Términos y consentimiento (A-15, F-02, P-19, RN-72, D-55, 30/12): cada versión es un link al texto (`url`, hasta 255 letras), con su tipo (`TERMS`, `PRIVACY` o `CONSENT`) y su `version` (hasta 20 letras); no hay editor de textos. La vigente de cada tipo es la última publicada. Todos aceptan los términos y la privacidad; el consentimiento, solo la familia: quien es responsable o autorizado activo de un pasajero que no está dado de baja, en cualquier empresa. `GET /terms/current` es público: sin sesión devuelve las vigentes con `accepted: null`; con sesión, `required` dice si esa persona la tiene que aceptar y `accepted` si ya lo hizo. Aceptar una versión que ya no es la vigente responde 409 `TERMS_OUTDATED`; repetirlo no cambia la fecha. Mientras no acepte el consentimiento vigente, lo que la persona hace como familia (lo que ningún otro rol suyo le deja hacer: ver sus hijos, el seguimiento, los mensajes, los avisos) responde 403 `CONSENT_REQUIRED` («Aceptá el consentimiento para seguir.»), así la app muestra la pantalla de aceptar. Lo controla el servidor, no solo la app. Hasta que se publica la primera versión de un tipo, no se pide nada.
 
 ### 4. Empresas · `/companies`
 
@@ -144,7 +148,7 @@ Administradores y conductores de la empresa (tabla `company_member`). Un solo co
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/members?role=DRIVER` | Lista de administradores o conductores. | AE | E-02 |
+| GET | `/members?role=DRIVER` | Lista de administradores o conductores. Cada conductor trae sus recorridos (para ver cuáles quedan sin conductor antes de darlo de baja, RN-09); un administrador, ninguno. | AE | E-02 |
 | GET | `/members/:id` | Un miembro, con sus recorridos asignados. | AE | E-02 |
 | PATCH | `/members/:id` | Cambia datos del miembro en la empresa. | AE | E-02 |
 | DELETE | `/members/:id` | Baja lógica del vínculo. Falla con 409 si tiene un viaje en curso; sus recorridos quedan sin conductor y se avisa. | AE | E-02, RN-09 |
@@ -222,7 +226,7 @@ Para la familia, `GET /passengers` devuelve solo sus hijos ("Mis hijos"). No hay
 | DELETE | `/passengers/:id/absences/:absenceId` | La cancela ("Sí viaja"), hasta la parada anterior a la suya. | AE, RE | F-11, RN-46 |
 | GET | `/passengers/:id/attendance?from=&to=` | Viajes, "no está" y ausencias del período. | AE | H-03 |
 
-Ausencias (22/12): `POST /passengers/:id/absences` recibe `startDate`, `endDate` (sin ella, solo ese día) y `direction` (OUTBOUND, RETURN o BOTH), desde hoy en la zona de la empresa; la familia la guarda como `FAMILY` y la empresa como `COMPANY` (R-11). El autorizado y el conductor del chico (solo de sus recorridos) las ven con `GET`, pero no las cambian. `PATCH` acorta: una fecha hasta anterior a la que tiene, desde hoy y no antes de la fecha desde. `DELETE` («Sí viaja») la cancela; si ya había empezado, los días que pasaron quedan para la asistencia (H-03) y termina ayer. Una que ya terminó responde 404. Cada alta, cambio y cancelación queda en el registro de cambios (`absence`, con su `passengerId`). Con el viaje de hoy en curso (RN-46, D-50, 22/12), la ausencia lo deja «No viaja» y «Sí viaja» lo vuelve a «Pendiente», mientras el micro no hizo la parada anterior a la suya, donde sube (su casa en la ida, su destino en la vuelta): un destino está hecho con «Llegué a» en la ida o «Salí de» en la vuelta, y una casa cuando el conductor marcó a alguien ahí. Si es la primera parada, desde que salió el viaje. Lo que el conductor ya marcó no cambia. Si una de solo hoy llega tarde en todos sus sentidos, 409 `ABSENCE_TOO_LATE` y no se guarda (cancelar, lo mismo); un rango se guarda y la respuesta trae `notice`, que dice que hoy lo resuelve el conductor en la parada. Cancelar una no saca al chico si otra ausencia de hoy lo sigue dejando afuera. El aviso al conductor (N-08) va con el módulo de avisos.
+Ausencias (22/12): `POST /passengers/:id/absences` recibe `startDate`, `endDate` (sin ella, solo ese día) y `direction` (OUTBOUND, RETURN o BOTH), desde hoy en la zona de la empresa; la familia la guarda como `FAMILY` y la empresa como `COMPANY` (R-11). El autorizado y el conductor del chico (solo de sus recorridos) las ven con `GET`, pero no las cambian. `PATCH` acorta: una fecha hasta anterior a la que tiene, desde hoy y no antes de la fecha desde. `DELETE` («Sí viaja») la cancela; si ya había empezado, los días que pasaron quedan para la asistencia (H-03) y termina ayer. Una que ya terminó responde 404. Cada alta, cambio y cancelación queda en el registro de cambios (`absence`, con su `passengerId`). Con el viaje de hoy en curso (RN-46, D-50, 22/12), la ausencia lo deja «No viaja» y «Sí viaja» lo vuelve a «Pendiente», mientras el micro no hizo la parada anterior a la suya, donde sube (su casa en la ida, su destino en la vuelta): un destino está hecho con «Llegué a» en la ida o «Salí de» en la vuelta, y una casa cuando el conductor marcó a alguien ahí. Si es la primera parada, desde que salió el viaje. Lo que el conductor ya marcó no cambia. Si una de solo hoy llega tarde en todos sus sentidos, 409 `ABSENCE_TOO_LATE` y no se guarda (cancelar, lo mismo); un rango se guarda y la respuesta trae `notice`, que dice que hoy lo resuelve el conductor en la parada. Cancelar una no saca al chico si otra ausencia de hoy lo sigue dejando afuera. El aviso al conductor (N-08, 29/12): al crearla y al cancelarla, el conductor de cada recorrido activo del chico en esos sentidos recibe «Ana no viaja hoy» o «Ana sí viaja hoy» (o «mañana», «el 18/12», «del 18/12 al 20/12»; al cancelar una que ya empezó, lo que queda desde hoy), con el nombre del recorrido. Acortar no avisa.
 
 Domicilio para una fecha (23/12): `POST /passengers/:id/addresses-by-date` recibe `startDate`, `endDate` (sin ella, solo ese día), `direction` (OUTBOUND, RETURN o BOTH) y `addressId`, que tiene que ser un domicilio activo y aceptado de la familia del pasajero (si no, 400 en `addressId`). Lo hace solo el responsable, desde hoy en la zona de la empresa, y se aplica directo (RN-27). Guarda una fila por día y sentido, y responde todas en `changes`; una nueva reemplaza la que había para ese día y sentido. Lo atiende `WeeklyPlanService`. Hoy vale solo en un sentido cuyo viaje todavía no empezó: si es solo de hoy y en todos sus sentidos ya empezó, 409 `ADDRESS_BY_DATE_TOO_LATE`; si no, se saltean esos y la respuesta trae `notice`. `GET` lista las filas desde hoy, por fecha y con la ida primero; las ven la empresa, el responsable y el conductor de un recorrido del chico. `DELETE` cancela una fila, con el mismo 409 si el viaje de ese día y sentido ya empezó; una de un día que ya pasó responde 404. Cada alta y cancelación queda en el registro de cambios (`address_by_date`, con su `passengerId`). El aviso a la empresa y al conductor va con el módulo de avisos.
 
@@ -323,7 +327,7 @@ Historial (21/12): `GET /trips` filtra por `from` y `to` (la fecha del viaje en 
 
 Cierre solo (21/12): `closeStaleTripsJob` corre cada hora y cierra como `AUTO_CLOSED` los viajes que siguen en curso de una fecha anterior al día de hoy de su empresa, en su zona horaria (RN-45). La hora de cierre es la de la tarea. El recorrido queda libre para otro viaje, el viaje no acepta más marcas (409 `TRIP_CLOSED`) y, como uno terminado, acepta los puntos del GPS atrasados de la cola. Se puede correr dos veces: la segunda no encuentra nada.
 
-Flota en vivo (21/12): `GET /trips/in-progress` devuelve los viajes en curso de la empresa, del más nuevo al más viejo, con lo mismo que el historial (recorrido, conductor, vehículo y cuántos pasajeros quedaron en cada estado) más `position`: el último punto del GPS por hora de toma, o `null` si todavía no llegó ninguno (E-10). Por ahora la web lo vuelve a pedir cada tanto; los eventos en vivo por la sala `company:{id}` llegan con el módulo de avisos.
+Flota en vivo (21/12): `GET /trips/in-progress` devuelve los viajes en curso de la empresa, del más nuevo al más viejo, con lo mismo que el historial (recorrido, conductor, vehículo y cuántos pasajeros quedaron en cada estado) más `position`: el último punto del GPS por hora de toma, o `null` si todavía no llegó ninguno (E-10). Desde el 30/12 los cambios llegan en vivo por la sala `company:{id}` (ver «Tiempo real»): `trip:location` mueve el micro, y con `trip:started` o `trip:finished` la web vuelve a pedir la lista.
 
 ### 13. Seguimiento · `/tracking`
 
@@ -350,6 +354,16 @@ Cuánto falta (21/12): dentro de la ventana y con posición, la vista trae `rema
 | POST | `/notifications/:id/read` | Marca uno como leído. | Todos | F-12 |
 | POST | `/notifications/read-all` | Marca todos como leídos. | Todos | F-12 |
 
+Bandeja (29/12): los avisos son de la persona en la empresa activa; los de otra empresa no se ven y marcarlos responde 404. `GET /notifications` devuelve `{ data, nextBefore }`: de a `limit` (20 por defecto, de 1 a 50), del más nuevo al más viejo; con `before=<nextBefore>` sigue la página siguiente, y `nextBefore` es null cuando no hay más. `unread-count` devuelve `{ count }` sin contar los retirados por una corrección (N-16). Marcar uno ya leído no cambia cuándo se leyó.
+
+Envío (29/12): `NotificationService.notify` deja un aviso por persona (sin repetir) en la bandeja, salvo a quien apagó ese tipo (RN-53), y `PushService` lo manda a cada celular suyo. Cada intento queda en `push_delivery` con lo que contestó el servicio (`ACCEPTED` o `FAILED` con el error); si dice que el celular ya no existe, el token se borra (N-14). Si el servicio no responde, cada intento queda `FAILED` y el aviso sigue en la bandeja. Un aviso que falla queda en el log y nunca hace fallar la acción que lo mandó. El servicio de push es el de Expo (D-52, 30/12), que llega a Android y a iOS con el token que da la app: se manda de a 100 mensajes; si Expo dice que el celular ya no está registrado (`DeviceNotRegistered`), el token se borra, y en `push_delivery` queda el código de error de Expo, no su texto. Un pedido a Expo que falla deja sus envíos `FAILED` («El servicio de push no respondió.») y los demás siguen. Con `PUSH_PROVIDER=none` no se manda push y los avisos quedan solo en la bandeja. El access token de Expo es opcional (`EXPO_ACCESS_TOKEN`, solo si en Expo se prende la seguridad extra del push). Los recibos de Expo (que pueden avisar más tarde que un celular ya no está) todavía no se consultan.
+
+Avisos del viaje (29/12): los manda `TripNotices` después de la transacción de cada acción, uno por pasajero, a sus responsables y autorizados activos. El título es la frase de pantalla; el cuerpo, el nombre del recorrido; `data` lleva `tripId` y `passengerId`. Iniciar la ida avisa «Salió el micro» a las familias de los que viajan, no a los que no viajan (N-01); en la vuelta no se avisa al iniciar. Cada marca avisa con el último estado del pasajero en el lote: «Ana subió» (N-03), «Ana no estaba en la parada» (N-04) o «Ana bajó en [domicilio]» (N-05). La misma marca repetida, o una más vieja que llega tarde de la cola, no avisa (V-07). Una marca que corrige otra de la que la familia ya tuvo aviso retira ese aviso (y la corrección anterior) con `withdrawn_at` y avisa «Corrección: Ana no estaba en la parada» o «Corrección: Ana sí subió» (N-16). «Llegué a» avisa «Ana llegó a [destino]» solo a los que bajaron ahí (N-06); «Salí de», «Salió de [destino] con Ana» a los que subieron ahí (N-15). Repetir «Llegué a» o «Salí de» no vuelve a avisar.
+
+«Está llegando» (N-02, RN-51, 29/12): con cada lote de posiciones de un viaje en curso, se mira la última posición contra la casa de cada pasajero que espera el micro: en la ida, los que están por subir; en la vuelta, los que van arriba desde «Salí de» su destino. Los minutos se estiman en línea recta a la velocidad del GPS, sin pedirle nada al proveedor de calles. A cada responsable o autorizado le llega una vez por pasajero y viaje, cuando la estimación llega a sus minutos (`arrivingNoticeMinutes`, 5 por defecto): «Está llegando, en unos 8 minutos» (o «en un minuto o menos»), con el nombre del pasajero y el recorrido en el cuerpo. Si no se puede estimar (sin velocidad, o a menos de 5 km/h), sale «Está llegando» cuando el micro está a menos de `arriving_fallback_meters` (200 m). Si algo falla, las posiciones igual se guardan.
+
+«Viaje demorado» (N-07, RN-52, D-53, 30/12): `delayedTripsJob` mira cada minuto los recorridos activos de las empresas en prueba o activas que se hacen hoy (en la zona de la empresa). Si el viaje de hoy no empezó `delayed_trip_minutes` minutos después de la hora de salida (parámetro, 15 por defecto), manda «El viaje de [recorrido] viene demorado» («Todavía no salió. Tenía que salir a las 07:00.») a las familias (responsables y autorizados) de los chicos que viajan ese día, sin los que no viajan, y a los administradores de la empresa. Sale una vez por recorrido y día (el aviso lleva `routeId` y `date` en `data`), y solo durante la hora siguiente: si el servidor arranca más tarde, ya no se manda. Si nadie viaja ese día, no se avisa. Decidido con Diego (D-53): todavía no hay forma de marcar un día sin servicio (un feriado); hasta que exista, un recorrido que no sale ese día también avisa.
+
 ### 15. Mensajes · `/messages`, `/quick-messages`
 
 **MessageController** → MessageService.
@@ -364,6 +378,14 @@ Cuánto falta (21/12): dentro de la ventana y con posición, la vista trae `rema
 
 No hay endpoint para borrar mensajes (N-20).
 
+Mensajes (29/12):
+
+- **Alcance** (`scope`, RN-55): `ALL` (todas las familias), `ROUTE` con `routeId`, `DESTINATION` con `destinationId` y `FAMILY` con `passengerId` son de la empresa; el conductor manda solo `ROUTE`, a sus recorridos (uno ajeno responde 404). `COMPANY` con `passengerId` es de un responsable, sobre un hijo suyo (F-18), y les llega a los administradores activos. Otro alcance responde 403.
+- **A quién le llega:** a los responsables y autorizados activos de los pasajeros activos, salvo `FAMILY`, que es solo para los responsables (N-11). En un recorrido, los que tienen una asignación vigente hoy; en un destino, los que van ahí según su ficha o algún día de su plan semanal (N-17). Quien lo manda no lo recibe. Si no le llega a nadie, 409 `NO_RECIPIENTS`.
+- **Aviso** (tipo `MESSAGE`): «Mensaje de Nombre Apellido», o «Respuesta de…», con el texto (cortado a 500 letras) y `data.messageId`. El texto lleva de 1 a 1000 letras.
+- **Respuestas** (N-13, RN-54): contesta quien recibió el mensaje, y la respuesta le llega solo a quien lo escribió, con el mismo alcance y `replyToId`. Quien la recibe la puede contestar a su vez. En `GET /messages/:id`, quien lo mandó ve todas las respuestas y `recipients` con `readAt` (N-19); quien lo recibió ve solo las suyas y `recipients` nulo.
+- **Lista:** los mandados y recibidos, del más nuevo al más viejo, con `before` y `limit` (1 a 50, 20 por defecto), como la bandeja. Cada uno trae `sent`, `readAt` (si lo recibí) y `recipientCount` y `readCount` (si lo mandé).
+
 **QuickMessageController** → MessageService.
 
 | Método | Ruta | Qué hace | Quién | Ref. |
@@ -372,6 +394,8 @@ No hay endpoint para borrar mensajes (N-20).
 | POST | `/quick-messages` | Agrega una frase de la empresa. | AE | N-12 |
 | PATCH | `/quick-messages/:id` | La cambia o la ordena. | AE | N-12 |
 | DELETE | `/quick-messages/:id` | La desactiva. | AE | N-12 |
+
+Mensajes rápidos (N-12, 29/12): las frases generales (`company_id` nulo) las deja una migración y ninguna empresa las cambia. `GET` trae primero las generales y después las de la empresa, cada grupo por `sortOrder` (a igual lugar, la más vieja primero), con `general` para saber cuáles son. Una frase nueva va al final de las de la empresa. `PATCH` cambia `text` (1 a 200 letras) o `sortOrder` (1 a 999). Una general o de otra empresa responde 404. Desactivar no la borra (RN-71). Cada alta, cambio y baja queda en `change_log` (`quick_message`).
 
 ### 16. Mensualidades · `/fees`
 
@@ -392,7 +416,13 @@ Todo el módulo responde 404 si la empresa lo tiene apagado (C-01), salvo la con
 
 \* Según el permiso que la empresa le dio al conductor (C-12).
 
-Configuración (23/12): `GET /fees/settings` devuelve `enabled`, `dueDay`, `reminderDaysBefore`, `remindOnDueDay`, `repeatEveryDays`, `reminderTime` (HH:MM, en la zona de la empresa), `reminderText` y `driverPermission` (NONE, VIEW o VIEW_AND_RECORD). Una empresa que nunca lo configuró recibe el módulo apagado y los valores de base: vence el día 10, avisa 3 días antes y el día del vencimiento, repite cada 3 días a las 09:00 y el conductor no ve nada. `PUT /fees/settings` recibe todos los campos: `dueDay` del 1 al 28 (así existe en todos los meses), `reminderDaysBefore` de 0 a 15 (0: ninguno antes), `repeatEveryDays` de 0 a 30 (0: no se repite) y `reminderText` de hasta 500 letras. Prende o apaga el módulo (`company.fees_enabled`) y guarda `fee_settings`; apagarlo no borra nada. Cada cambio deja una fila en `change_log` (`fee_settings`, con el antes y el después); guardar lo mismo no deja ninguna. Solo el administrador de la empresa.
+Configuración (23/12): `GET /fees/settings` devuelve `enabled`, `dueDay`, `reminderDaysBefore`, `remindOnDueDay`, `repeatEveryDays`, `reminderTime` (HH:MM, en la zona de la empresa), `reminderText` y `driverPermission` (NONE, VIEW o VIEW_AND_RECORD). Una empresa que nunca lo configuró recibe el módulo apagado y los valores de base: vence el día 10, avisa 3 días antes y el día del vencimiento, repite cada 3 días a las 09:00 y el conductor no ve nada. `PUT /fees/settings` recibe todos los campos: `dueDay` del 1 al 28 (así existe en todos los meses), `reminderDaysBefore` de 0 a 15 (0: ninguno antes), `repeatEveryDays` de 0 a 30 (0: no se repite) y `reminderText` de hasta 500 letras. Prende o apaga el módulo (`company.fees_enabled`) y guarda `fee_settings`; apagarlo no borra nada. Cada cambio deja una fila en `change_log` (`fee_settings`, con el antes y el después); guardar lo mismo no deja ninguna. Solo el administrador de la empresa. La primera vez que se prende queda guardado el día (`fee_settings.enabled_on`): lo anterior no se debe (D-51).
+
+Cuota de una familia (29/12, D-51): `GET /fees/families/:familyId` devuelve `family`, `passengers` (sus chicos activos; el responsable ve solo los suyos), `dueDay` (el que vale), `customDueDay` (el propio, o null), `status` (UP_TO_DATE, DUE_SOON u OVERDUE), `owedSince` (el mes más viejo vencido sin pagar, o null), `next` (`month` y `dueDate`: el mes que marca «Registrar pago») y `payments`, del más nuevo al más viejo, con `month`, `paidOn`, `note`, `recordedBy`, `createdAt` y `undoneAt`. Se paga por mes adelantado: la cuota de un mes vence su día de vencimiento de ese mes; está por vencer desde `reminderDaysBefore` días antes hasta ese día, y vencida desde el siguiente. Se debe desde el mes del primer chico activo, o desde el primer vencimiento a partir de `enabled_on` si es más tarde. Sin chicos activos, `status`, `owedSince` y `next` son null. `PATCH` recibe `dueDay` (1 a 28, o null para volver al de la empresa) y deja una fila en `change_log` (`family`). `POST …/payments` recibe `note` opcional (hasta 255 letras) y marca `next.month` con la fecha de hoy en la zona de la empresa; sin chicos activos, 409 `FEE_NOT_STARTED`. Responde 201 con la cuota. `DELETE /fees/payments/:paymentId` lo deshace (`undone_at`) y responde la cuota; repetirlo no cambia nada. Cada pago y cada deshacer deja su fila en `change_log` (`fee_payment`, CREATE y DEACTIVATE). El conductor llega solo a las familias con un chico en sus recorridos: con `driverPermission` NONE, 403; con VIEW, solo ve; con VIEW_AND_RECORD, además registra y deshace los pagos que registró él (403 para los de otro). Una familia de otra empresa, o que no es del responsable, 404.
+
+Recordatorios (C-06, C-07, C-08, RN-63, D-54, 30/12): `feeRemindersJob` corre cada 15 minutos y, en cada empresa en prueba o activa con el módulo prendido, desde la hora `reminderTime` (en su zona) hasta la medianoche, mira cada familia con chicos activos. Le toca recordatorio el día `reminderDaysBefore` días antes del vencimiento (0: ninguno antes; entre ese día y el vencimiento no se repite), el día del vencimiento si `remindOnDueDay`, y mientras siga vencida, cada `repeatEveryDays` días desde el vencimiento más viejo que debe (0: no se repite). Si ya pagó por adelantado el mes que vence, no le llega el de «vence». Le llega uno solo por día aunque deba varios meses: no se manda si ese responsable ya tiene un aviso de cuota (`FEE`) desde la medianoche. Si el servidor estuvo apagado a la hora elegida, los de ese día salen apenas vuelve; los de un día que ya pasó, no. El texto es el que redacta la empresa (`reminderText`), y el título dice «Cuota del micro · vence el 10/01» o «Cuota del micro · vencida desde el 10/12». Les llega solo a los responsables, nunca a los autorizados (RN-63), y respeta a quien apagó ese tipo (RN-53). Al registrar un pago de una familia vencida que la deja sin deber nada, sus responsables reciben «Quedaste al día con la cuota» («La empresa registró tu pago. ¡Gracias!») y los recordatorios se cortan solos (C-08); si debía dos meses y paga uno, no sale. Si se deshace el pago, los recordatorios vuelven solos.
+
+Listado (29/12): `GET /fees/families` devuelve `month` (el de hoy en la zona de la empresa), `summary` (`upToDate`, `dueSoon` y `overdue`: cuántas familias hay en cada estado, C-11) y `families`: las que tienen algún chico activo, por nombre, cada una como en `GET /fees/families/:familyId` pero sin `payments`. Filtra por `status` y por `routeId` (las familias con un chico en ese recorrido). El resumen cuenta con el filtro de recorrido y sin el de estado, así cada número dice cuántas muestra al tocarlo. El conductor, con `driverPermission` VIEW o VIEW_AND_RECORD, ve solo las familias con un chico en sus recorridos; con NONE, 403. `GET /fees/families/export` baja la misma lista, con los mismos filtros, en Excel (`cuotas-AAAA-MM-DD.xlsx`): familia, chicos, estado, debe desde, próximo vencimiento y día de vencimiento. Solo el administrador.
 
 ### 17. Membresía · `/membership`
 
@@ -427,6 +457,8 @@ Solo para el administrador del sistema. Para ver o cambiar los datos de una empr
 | POST | `/admin/companies/:id/enter` | Devuelve un token con esa empresa activa, marcado como del administrador. | AS | P-12, P-10, P-11 |
 | GET | `/admin/trips-in-progress` | Todos los viajes en curso de todas las empresas. | AS | P-13 |
 
+Listado de empresas (P-03, 30/12): cada empresa con sus datos, `activePassengers` (los que cuentan para la franja, RN-10), `drivers` (conductores activos con la cuenta activa) y `membership`: `OVERDUE` si tiene un período sin pagar cuyo vencimiento ya pasó en su zona horaria (el día del vencimiento todavía está a tiempo), con `overdueSince`, el vencimiento más viejo sin pagar; si no, `UP_TO_DATE`. Ordenadas por nombre, sin páginas. Filtros: `status` y `membership`. `GET /admin/companies/:id` trae lo mismo de una.
+
 **AdminMembershipController** → MembershipService, PriceTierService.
 
 | Método | Ruta | Qué hace | Quién | Ref. |
@@ -436,6 +468,8 @@ Solo para el administrador del sistema. Para ver o cambiar los datos de una empr
 | POST | `/admin/price-tiers/:id/close` | Cierra la vigencia de una franja. | AS | RN-11 |
 | GET | `/admin/memberships?month=&status=` | Meses de membresía de todas las empresas. | AS | P-07 |
 | POST | `/admin/memberships/:id/payments` | Registra el pago de un mes (manual). Reactiva la empresa si estaba suspendida. | AS | P-18, P-16 |
+
+Franjas (P-05, RN-11, 30/12): una franja va de `minPassengers` a `maxPassengers` (null: sin tope), con `priceUsd` (hasta dos decimales, se devuelve como texto, «120.00») y `validFrom`. Se crea sin fin; no se puede cruzar con otra que cubra alguna de esas cantidades desde ese día (409 `PRICE_TIER_OVERLAP`). Para cambiar un precio se cierra la actual con `validTo` (el último día en que vale, no antes de `validFrom`; una cerrada responde 409 `PRICE_TIER_CLOSED`) y se crea otra desde el día siguiente. No se cambian ni se borran. La lista trae todas, por cantidad de pasajeros y, en cada una, la más nueva primero. **Servicio:** `PriceTierService`.
 
 **AdminSystemController** → ParameterService, TermsService, PushService.
 
@@ -447,6 +481,8 @@ Solo para el administrador del sistema. Para ver o cambiar los datos de una empr
 | POST | `/admin/terms` | Publica una versión nueva. | AS | P-19 |
 | GET | `/admin/terms/:id/acceptances` | Quién aceptó esa versión y cuándo. | AS | P-19 |
 | GET | `/admin/push-deliveries?status=FAILED` | Envíos de push fallidos. | AS | N-14 |
+
+Versiones (P-19, D-55, 30/12): `POST /admin/terms` publica `{ type, version, url }` y queda en el registro de cambios (`terms_version`, sin empresa). `GET /admin/terms` las lista de la más nueva a la más vieja, con quién la publicó y cuántos la aceptaron; `GET /admin/terms/:id/acceptances`, quién la aceptó y cuándo, del más nuevo al más viejo. **Servicio:** `TermsService`.
 
 ### 20. Lugares · `/places`
 
@@ -473,7 +509,26 @@ Una sola conexión por usuario, autenticada con el token de acceso. El servidor 
 | `user:{id}` | Cada usuario | `notification:new`, `notification:withdrawn`, `message:new` |
 | `company:{id}` | AE | `trip:started`, `trip:finished`, `trip:location` (flota en vivo, E-10) |
 | `trip:{id}:driver` | El conductor del viaje | `passenger:absence` (cambios de último momento, V-11), `passenger:day-address` |
-| `tracking:{tripId}:{passengerId}` | La familia, solo dentro de su ventana | `tracking:location`, `tracking:status` (ya filtrados, RN-26, RN-50) |
+
+Corrección (30/12): no hay sala `tracking:{tripId}:{passengerId}`. Lo de la familia va a su sala `user:{id}`, y el servidor decide con cada punto del GPS quién está en su ventana (RN-50). Así la ventana se abre y se cierra sola, sin que la app entre ni salga de salas, y fuera de ella no le llega nada.
+
+| Sala | Quién entra | Eventos que recibe |
+|---|---|---|
+| `user:{id}` | Cada familiar | `tracking:location` (solo dentro de su ventana) y `tracking:status`, solo de sus hijos (RN-26, RN-50) |
+
+Tiempo real (30/12):
+
+- **Conexión:** Socket.IO en `/api/v1/socket`, con `auth: { token }` (el token de acceso). Sin token, o con uno vencido o de una sesión cerrada, no conecta: `connect_error` trae `data: { code, message }` con los mismos códigos que la API (`UNAUTHENTICATED`, `TOKEN_EXPIRED`, `SESSION_INVALID`).
+- **Salas:** la del usuario siempre; la de la empresa activa del token, si puede ver la flota (`trip.fleet`, el administrador o el administrador del sistema que entró). Al cambiar de empresa, la app se vuelve a conectar.
+- **Cortes:** cuando vence el token, el servidor corta y la app se reconecta con el nuevo. También corta todos los sockets del usuario cuando cambian sus roles (`PATCH /members/:id`) o se cierra una sesión: `logout`, `logout-all`, cambiar o restablecer la contraseña, borrar la cuenta y un token de renovación robado.
+- **Eventos:**
+  - `trip:started` y `trip:finished` llevan `{ tripId, status }`: la flota vuelve a pedir `GET /trips/in-progress`.
+  - `trip:location` lleva el último punto del viaje (`tripId`, `lat`, `lng`, `speed`, `heading`, `capturedAt`). Los puntos atrasados de la cola no mueven el micro para atrás, y los de un viaje cerrado no salen.
+  - `tracking:location` lleva lo mismo más `passengerIds`, los hijos de esa persona en el viaje. Le llega mientras alguno siga en su ventana.
+  - `tracking:status` lleva `{ tripId, passengerIds }` cuando el viaje empieza, cuando hay una marca, «Llegué a» o «Salí de» que cambia algo, y cuando se cierra. La app vuelve a pedir `GET /tracking/passengers/:id`; no se calcula la vista para cada familia en cada marca porque «cuánto falta» usa el servicio de mapas.
+  - Los esquemas están en `shared/src/realtime.ts`.
+- **Si falla el envío,** la acción del conductor sigue igual y el error queda en el log.
+- **Decisión técnica (30/12): un solo servidor por ahora.** Las salas viven en la memoria del servidor (el adapter de Socket.IO en memoria). Para correr más de uno hace falta el adapter de Redis, que se suma en `realtime/socket-server.ts` sin tocar nada más; elegir el Redis (y su costo) queda para cuando haga falta.
 
 **Ida y vuelta de las posiciones.** El celular del conductor no usa el socket para mandar: marcas y ubicaciones van al servidor por HTTP en lotes, para que no se pierdan sin señal. El servidor las reenvía al instante por socket a quien corresponde: la familia, dentro de su ventana, y la empresa. El celular de la familia no pide la posición: le llega sola. Solo al abrir la pantalla del viaje la pide una vez, para mostrar dónde está el micro en ese momento.
 

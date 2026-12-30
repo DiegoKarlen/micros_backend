@@ -22,7 +22,8 @@
     "vehicles": "Camionetas",
     "destinations": "Destinos",
     "companyData": "Datos de la empresa",
-    "changeLog": "Registro de cambios"
+    "changeLog": "Registro de cambios",
+    "trips": "Historial"
   },
   "brand": {
     "live": "Seguí cada viaje en el mapa",
@@ -674,6 +675,50 @@
       "OUTBOUND": "Ida",
       "RETURN": "Vuelta"
     }
+  },
+  "trips": {
+    "title": "Historial de viajes",
+    "export": "Exportar a Excel",
+    "exporting": "Exportando…",
+    "dates": "Fechas",
+    "period": {
+      "last7": "Últimos 7 días",
+      "all": "Todas las fechas",
+      "other": "Otras fechas"
+    },
+    "from": "Desde",
+    "to": "Hasta",
+    "route": "Recorrido",
+    "allRoutes": "Todos los recorridos",
+    "destination": "Destino",
+    "allDestinations": "Todos los destinos",
+    "inactive": "{{name}} (desactivado)",
+    "trip": "Viaje",
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "schedule": "Horario",
+    "times": "{{start}} a {{end}}",
+    "since": "Salió a las {{start}}",
+    "driverAndVehicle": "Conductor y camioneta",
+    "boarded": "Subieron",
+    "boardedOf": "{{boarded}} de {{total}}",
+    "noShow_one": "{{count}} no estaba",
+    "noShow_other": "{{count}} no estaban",
+    "notRiding_one": "{{count}} no viajaba",
+    "notRiding_other": "{{count}} no viajaban",
+    "unmarked": "{{count}} sin marcar",
+    "statusTitle": "Estado",
+    "status": {
+      "IN_PROGRESS": "En curso",
+      "FINISHED": "Terminado",
+      "CANCELED": "Cancelado",
+      "AUTO_CLOSED": "Se cerró solo"
+    },
+    "emptyTitle": "Todavía no hay viajes",
+    "empty": "Acá vas a ver cada viaje que hagan los conductores, con su horario y quiénes subieron.",
+    "emptyLast7": "No hay viajes en los últimos 7 días",
+    "emptyFiltered": "No hay viajes con estos filtros",
+    "kept": "Los viajes viejos se borran solos después de un tiempo."
   },
   "companyData": {
     "title": "Tu empresa",

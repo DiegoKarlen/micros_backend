@@ -748,6 +748,370 @@
       }
     }
   },
+  "adminCompanyListQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminCompanyListQuery",
+    "$defs": {
+      "AdminCompanyListQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIAL",
+              "ACTIVE",
+              "SUSPENDED",
+              "INACTIVE"
+            ]
+          },
+          "membership": {
+            "type": "string",
+            "enum": [
+              "UP_TO_DATE",
+              "OVERDUE"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "adminCompanyListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminCompanyList",
+    "$defs": {
+      "AdminCompanyList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AdminCompany"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminCompany": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactPhone": {
+            "type": "string"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIAL",
+              "ACTIVE",
+              "SUSPENDED",
+              "INACTIVE"
+            ]
+          },
+          "trialEndsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fin de la prueba gratis, AAAA-MM-DD (P-14)"
+          },
+          "billingDay": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Día del mes en que vence la membresía (D-42)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "activePassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "drivers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "membership": {
+            "type": "object",
+            "properties": {
+              "standing": {
+                "type": "string",
+                "enum": [
+                  "UP_TO_DATE",
+                  "OVERDUE"
+                ]
+              },
+              "overdueSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "standing",
+              "overdueSince"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "country",
+          "timeZone",
+          "taxId",
+          "contactName",
+          "contactPhone",
+          "contactEmail",
+          "status",
+          "trialEndsOn",
+          "billingDay",
+          "createdAt",
+          "activePassengers",
+          "drivers",
+          "membership"
+        ]
+      }
+    }
+  },
+  "adminCompanySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminCompany",
+    "$defs": {
+      "AdminCompany": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "taxId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contactName": {
+            "type": "string"
+          },
+          "contactPhone": {
+            "type": "string"
+          },
+          "contactEmail": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TRIAL",
+              "ACTIVE",
+              "SUSPENDED",
+              "INACTIVE"
+            ]
+          },
+          "trialEndsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fin de la prueba gratis, AAAA-MM-DD (P-14)"
+          },
+          "billingDay": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Día del mes en que vence la membresía (D-42)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "activePassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "drivers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "membership": {
+            "type": "object",
+            "properties": {
+              "standing": {
+                "type": "string",
+                "enum": [
+                  "UP_TO_DATE",
+                  "OVERDUE"
+                ]
+              },
+              "overdueSince": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "standing",
+              "overdueSince"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "country",
+          "timeZone",
+          "taxId",
+          "contactName",
+          "contactPhone",
+          "contactEmail",
+          "status",
+          "trialEndsOn",
+          "billingDay",
+          "createdAt",
+          "activePassengers",
+          "drivers",
+          "membership"
+        ]
+      }
+    }
+  },
+  "adminTermsListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminTermsList",
+    "$defs": {
+      "AdminTermsList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "TERMS",
+                    "PRIVACY",
+                    "CONSENT"
+                  ]
+                },
+                "version": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "publishedAt": {
+                  "type": "string"
+                },
+                "publishedBy": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName"
+                  ]
+                },
+                "acceptances": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "version",
+                "url",
+                "publishedAt",
+                "publishedBy",
+                "acceptances"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      }
+    }
+  },
   "assignPassengersRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AssignPassengersRequest",
@@ -1115,6 +1479,13 @@
               "null"
             ]
           },
+          "passengerName": {
+            "description": "Nombre y apellido de ese pasajero, aunque esté dado de baja; nulo si passengerId es nulo",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -1164,6 +1535,7 @@
           "entity",
           "entityId",
           "passengerId",
+          "passengerName",
           "action",
           "before",
           "after"
@@ -1254,6 +1626,13 @@
               "null"
             ]
           },
+          "passengerName": {
+            "description": "Nombre y apellido de ese pasajero, aunque esté dado de baja; nulo si passengerId es nulo",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -1303,6 +1682,7 @@
           "entity",
           "entityId",
           "passengerId",
+          "passengerName",
           "action",
           "before",
           "after"
@@ -1329,6 +1709,25 @@
         },
         "required": [
           "newPassword"
+        ]
+      }
+    }
+  },
+  "closePriceTierRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/ClosePriceTierRequest",
+    "$defs": {
+      "ClosePriceTierRequest": {
+        "type": "object",
+        "properties": {
+          "validTo": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "validTo"
         ]
       }
     }
@@ -1534,13 +1933,18 @@
                       "AUTHORIZED"
                     ]
                   }
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)"
                 }
               },
               "required": [
                 "id",
                 "name",
                 "status",
-                "roles"
+                "roles",
+                "timeZone"
               ]
             }
           }
@@ -2316,6 +2720,68 @@
       }
     }
   },
+  "createPriceTierRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreatePriceTierRequest",
+    "$defs": {
+      "CreatePriceTierRequest": {
+        "type": "object",
+        "properties": {
+          "minPassengers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "maxPassengers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceUsd": {
+            "type": "string",
+            "pattern": "^\\d{1,8}(\\.\\d{1,2})?$"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "minPassengers",
+          "maxPassengers",
+          "priceUsd",
+          "validFrom"
+        ]
+      }
+    }
+  },
+  "createQuickMessageRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateQuickMessageRequest",
+    "$defs": {
+      "CreateQuickMessageRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    }
+  },
   "createRouteRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/CreateRouteRequest",
@@ -2425,6 +2891,66 @@
         "required": [
           "licensePlate",
           "seats"
+        ]
+      }
+    }
+  },
+  "currentTermsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CurrentTerms",
+    "$defs": {
+      "CurrentTerms": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "TERMS",
+                    "PRIVACY",
+                    "CONSENT"
+                  ]
+                },
+                "version": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "publishedAt": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "accepted": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "version",
+                "url",
+                "publishedAt",
+                "required",
+                "accepted"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       }
     }
@@ -2552,6 +3078,15 @@
       }
     }
   },
+  "devicePlatformSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "ANDROID",
+      "IOS",
+      "WEB"
+    ]
+  },
   "documentNumberSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string"
@@ -2634,6 +3169,336 @@
             "description": "Id numérico, como texto"
           }
         }
+      }
+    }
+  },
+  "familyFeeItemSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/FamilyFeeItem",
+    "$defs": {
+      "FamilyFeeItem": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "passengers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "firstName",
+                "lastName"
+              ]
+            }
+          },
+          "dueDay": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "customDueDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "UP_TO_DATE",
+                  "DUE_SOON",
+                  "OVERDUE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owedSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                "description": "AAAA-MM"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                    "description": "AAAA-MM"
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "month",
+                  "dueDate"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "family",
+          "passengers",
+          "dueDay",
+          "customDueDay",
+          "status",
+          "owedSince",
+          "next"
+        ]
+      }
+    }
+  },
+  "familyFeeSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/FamilyFee",
+    "$defs": {
+      "FamilyFee": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "passengers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "firstName",
+                "lastName"
+              ]
+            }
+          },
+          "dueDay": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "customDueDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "UP_TO_DATE",
+                  "DUE_SOON",
+                  "OVERDUE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owedSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                "description": "AAAA-MM"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                    "description": "AAAA-MM"
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "month",
+                  "dueDate"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FeePayment"
+            }
+          }
+        },
+        "required": [
+          "family",
+          "passengers",
+          "dueDay",
+          "customDueDay",
+          "status",
+          "owedSince",
+          "next",
+          "payments"
+        ]
+      },
+      "FeePayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "AAAA-MM"
+          },
+          "paidOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recordedBy": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "undoneAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "month",
+          "paidOn",
+          "note",
+          "recordedBy",
+          "createdAt",
+          "undoneAt"
+        ]
       }
     }
   },
@@ -2973,6 +3838,278 @@
       "VIEW_AND_RECORD"
     ]
   },
+  "feeFamiliesQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/FeeFamiliesQuery",
+    "$defs": {
+      "FeeFamiliesQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP_TO_DATE",
+              "DUE_SOON",
+              "OVERDUE"
+            ]
+          },
+          "routeId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
+          }
+        }
+      }
+    }
+  },
+  "feeFamiliesResponseSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/FeeFamiliesResponse",
+    "$defs": {
+      "FeeFamiliesResponse": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "AAAA-MM"
+          },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "upToDate": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "dueSoon": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "overdue": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "upToDate",
+              "dueSoon",
+              "overdue"
+            ]
+          },
+          "families": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/FamilyFeeItem"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "summary",
+          "families"
+        ]
+      },
+      "FamilyFeeItem": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "passengers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "firstName": {
+                  "type": "string"
+                },
+                "lastName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "firstName",
+                "lastName"
+              ]
+            }
+          },
+          "dueDay": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "customDueDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "UP_TO_DATE",
+                  "DUE_SOON",
+                  "OVERDUE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owedSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                "description": "AAAA-MM"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                    "description": "AAAA-MM"
+                  },
+                  "dueDate": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "month",
+                  "dueDate"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "family",
+          "passengers",
+          "dueDay",
+          "customDueDay",
+          "status",
+          "owedSince",
+          "next"
+        ]
+      }
+    }
+  },
+  "feePaymentSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/FeePayment",
+    "$defs": {
+      "FeePayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "AAAA-MM"
+          },
+          "paidOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recordedBy": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "undoneAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "month",
+          "paidOn",
+          "note",
+          "recordedBy",
+          "createdAt",
+          "undoneAt"
+        ]
+      }
+    }
+  },
   "feeSettingsSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/FeeSettings",
@@ -3034,6 +4171,15 @@
         ]
       }
     }
+  },
+  "feeStatusSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "UP_TO_DATE",
+      "DUE_SOON",
+      "OVERDUE"
+    ]
   },
   "fleetSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4385,7 +5531,7 @@
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/Member"
+              "$ref": "#/$defs/MemberDetail"
             }
           },
           "total": {
@@ -4399,7 +5545,7 @@
           "total"
         ]
       },
-      "Member": {
+      "MemberDetail": {
         "type": "object",
         "properties": {
           "id": {
@@ -4454,6 +5600,41 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "OUTBOUND",
+                    "RETURN"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "DRAFT",
+                    "ACTIVE",
+                    "INACTIVE"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "direction",
+                "status"
+              ]
+            }
           }
         },
         "required": [
@@ -4466,7 +5647,8 @@
           "role",
           "status",
           "deactivatedAt",
-          "createdAt"
+          "createdAt",
+          "routes"
         ]
       }
     }
@@ -4588,6 +5770,14 @@
       }
     }
   },
+  "membershipStandingSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "UP_TO_DATE",
+      "OVERDUE"
+    ]
+  },
   "memberStatusSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
@@ -4662,13 +5852,18 @@
                       "AUTHORIZED"
                     ]
                   }
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)"
                 }
               },
               "required": [
                 "id",
                 "name",
                 "status",
-                "roles"
+                "roles",
+                "timeZone"
               ]
             }
           }
@@ -4686,6 +5881,582 @@
         ]
       }
     }
+  },
+  "messageDetailSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/MessageDetail",
+    "$defs": {
+      "MessageDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ROUTE",
+              "DESTINATION",
+              "FAMILY",
+              "COMPANY"
+            ]
+          },
+          "routeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destinationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passengerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replyToId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "sent": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Message"
+            }
+          },
+          "recipients": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "readAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "firstName",
+                    "lastName",
+                    "readAt"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "routeId",
+          "destinationId",
+          "passengerId",
+          "replyToId",
+          "text",
+          "author",
+          "sent",
+          "readAt",
+          "recipientCount",
+          "readCount",
+          "createdAt",
+          "replies",
+          "recipients"
+        ]
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ROUTE",
+              "DESTINATION",
+              "FAMILY",
+              "COMPANY"
+            ]
+          },
+          "routeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destinationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passengerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replyToId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "sent": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "routeId",
+          "destinationId",
+          "passengerId",
+          "replyToId",
+          "text",
+          "author",
+          "sent",
+          "readAt",
+          "recipientCount",
+          "readCount",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "messageListQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/MessageListQuery",
+    "$defs": {
+      "MessageListQuery": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        }
+      }
+    }
+  },
+  "messageListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/MessageList",
+    "$defs": {
+      "MessageList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Message"
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "nextBefore"
+        ]
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ROUTE",
+              "DESTINATION",
+              "FAMILY",
+              "COMPANY"
+            ]
+          },
+          "routeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destinationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passengerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replyToId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "sent": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "routeId",
+          "destinationId",
+          "passengerId",
+          "replyToId",
+          "text",
+          "author",
+          "sent",
+          "readAt",
+          "recipientCount",
+          "readCount",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "messageSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Message",
+    "$defs": {
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ROUTE",
+              "DESTINATION",
+              "FAMILY",
+              "COMPANY"
+            ]
+          },
+          "routeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destinationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passengerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replyToId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "sent": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipientCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "routeId",
+          "destinationId",
+          "passengerId",
+          "replyToId",
+          "text",
+          "author",
+          "sent",
+          "readAt",
+          "recipientCount",
+          "readCount",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "messageScopeSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "ALL",
+      "ROUTE",
+      "DESTINATION",
+      "FAMILY",
+      "COMPANY"
+    ]
   },
   "myCompanySchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4717,13 +6488,373 @@
             "AUTHORIZED"
           ]
         }
+      },
+      "timeZone": {
+        "type": "string",
+        "description": "Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)"
       }
     },
     "required": [
       "id",
       "name",
       "status",
-      "roles"
+      "roles",
+      "timeZone"
+    ]
+  },
+  "notificationListQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/NotificationListQuery",
+    "$defs": {
+      "NotificationListQuery": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
+          },
+          "limit": {
+            "default": 20,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        }
+      }
+    }
+  },
+  "notificationListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/NotificationList",
+    "$defs": {
+      "NotificationList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Notification"
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "nextBefore"
+        ]
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "DEPARTED",
+              "ARRIVING",
+              "BOARDED",
+              "NO_SHOW",
+              "DROPPED_OFF",
+              "ARRIVED_AT_DESTINATION",
+              "LEFT_DESTINATION",
+              "DELAYED",
+              "ABSENCE",
+              "CORRECTION",
+              "ADDRESS",
+              "FEE",
+              "MEMBERSHIP",
+              "MESSAGE",
+              "OTHER"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tripId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messageId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "withdrawnAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "body",
+          "passengerId",
+          "tripId",
+          "messageId",
+          "data",
+          "readAt",
+          "withdrawnAt",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "notificationPreferencesSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/NotificationPreferences",
+    "$defs": {
+      "NotificationPreferences": {
+        "type": "object",
+        "properties": {
+          "arrivingNoticeMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "types": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "DEPARTED",
+                "ARRIVING",
+                "BOARDED",
+                "NO_SHOW",
+                "DROPPED_OFF",
+                "ARRIVED_AT_DESTINATION",
+                "LEFT_DESTINATION",
+                "DELAYED",
+                "ABSENCE",
+                "CORRECTION",
+                "ADDRESS",
+                "FEE",
+                "MEMBERSHIP",
+                "MESSAGE",
+                "OTHER"
+              ]
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "required": [
+              "DEPARTED",
+              "ARRIVING",
+              "BOARDED",
+              "NO_SHOW",
+              "DROPPED_OFF",
+              "ARRIVED_AT_DESTINATION",
+              "LEFT_DESTINATION",
+              "DELAYED",
+              "ABSENCE",
+              "CORRECTION",
+              "ADDRESS",
+              "FEE",
+              "MEMBERSHIP",
+              "MESSAGE",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "arrivingNoticeMinutes",
+          "types"
+        ]
+      }
+    }
+  },
+  "notificationSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Notification",
+    "$defs": {
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "DEPARTED",
+              "ARRIVING",
+              "BOARDED",
+              "NO_SHOW",
+              "DROPPED_OFF",
+              "ARRIVED_AT_DESTINATION",
+              "LEFT_DESTINATION",
+              "DELAYED",
+              "ABSENCE",
+              "CORRECTION",
+              "ADDRESS",
+              "FEE",
+              "MEMBERSHIP",
+              "MESSAGE",
+              "OTHER"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tripId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messageId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "withdrawnAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "body",
+          "passengerId",
+          "tripId",
+          "messageId",
+          "data",
+          "readAt",
+          "withdrawnAt",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "notificationTypeSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "DEPARTED",
+      "ARRIVING",
+      "BOARDED",
+      "NO_SHOW",
+      "DROPPED_OFF",
+      "ARRIVED_AT_DESTINATION",
+      "LEFT_DESTINATION",
+      "DELAYED",
+      "ABSENCE",
+      "CORRECTION",
+      "ADDRESS",
+      "FEE",
+      "MEMBERSHIP",
+      "MESSAGE",
+      "OTHER"
     ]
   },
   "pageSchema": {
@@ -5464,6 +7595,268 @@
       }
     }
   },
+  "priceTierListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PriceTierList",
+    "$defs": {
+      "PriceTierList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/PriceTier"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PriceTier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "minPassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "maxPassengers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceUsd": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string"
+          },
+          "validTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "minPassengers",
+          "maxPassengers",
+          "priceUsd",
+          "validFrom",
+          "validTo"
+        ]
+      }
+    }
+  },
+  "priceTierSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PriceTier",
+    "$defs": {
+      "PriceTier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "minPassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "maxPassengers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceUsd": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string"
+          },
+          "validTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "minPassengers",
+          "maxPassengers",
+          "priceUsd",
+          "validFrom",
+          "validTo"
+        ]
+      }
+    }
+  },
+  "publishTermsRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PublishTermsRequest",
+    "$defs": {
+      "PublishTermsRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "TERMS",
+              "PRIVACY",
+              "CONSENT"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 255,
+            "format": "uri"
+          }
+        },
+        "required": [
+          "type",
+          "version",
+          "url"
+        ]
+      }
+    }
+  },
+  "quickMessageListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/QuickMessageList",
+    "$defs": {
+      "QuickMessageList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/QuickMessage"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "QuickMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "general": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "general",
+          "sortOrder"
+        ]
+      }
+    }
+  },
+  "quickMessageSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/QuickMessage",
+    "$defs": {
+      "QuickMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "general": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "general",
+          "sortOrder"
+        ]
+      }
+    }
+  },
+  "realtimeErrorSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RealtimeError",
+    "$defs": {
+      "RealtimeError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      }
+    }
+  },
+  "recordFeePaymentRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RecordFeePaymentRequest",
+    "$defs": {
+      "RecordFeePaymentRequest": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 255
+          }
+        }
+      }
+    }
+  },
   "refreshRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/RefreshRequest",
@@ -5527,6 +7920,34 @@
       }
     }
   },
+  "registerDeviceRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RegisterDeviceRequest",
+    "$defs": {
+      "RegisterDeviceRequest": {
+        "type": "object",
+        "properties": {
+          "pushToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS",
+              "WEB"
+            ]
+          }
+        },
+        "required": [
+          "pushToken",
+          "platform"
+        ]
+      }
+    }
+  },
   "registerRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/RegisterRequest",
@@ -5570,6 +7991,25 @@
           "phone",
           "email",
           "password"
+        ]
+      }
+    }
+  },
+  "replyMessageRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/ReplyMessageRequest",
+    "$defs": {
+      "ReplyMessageRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "text"
         ]
       }
     }
@@ -6563,6 +9003,130 @@
     "minimum": 1,
     "maximum": 99
   },
+  "sendMessageRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/SendMessageRequest",
+    "$defs": {
+      "SendMessageRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "const": "ALL"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "scope",
+              "text"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "const": "ROUTE"
+              },
+              "routeId": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,18}$",
+                "description": "Id numérico, como texto"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "scope",
+              "routeId",
+              "text"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "const": "DESTINATION"
+              },
+              "destinationId": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,18}$",
+                "description": "Id numérico, como texto"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "scope",
+              "destinationId",
+              "text"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "const": "FAMILY"
+              },
+              "passengerId": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,18}$",
+                "description": "Id numérico, como texto"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "scope",
+              "passengerId",
+              "text"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "string",
+                "const": "COMPANY"
+              },
+              "passengerId": {
+                "type": "string",
+                "pattern": "^[1-9]\\d{0,18}$",
+                "description": "Id numérico, como texto"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "scope",
+              "passengerId",
+              "text"
+            ]
+          }
+        ]
+      }
+    }
+  },
   "sessionResponseSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/SessionResponse",
@@ -6666,13 +9230,18 @@
                       "AUTHORIZED"
                     ]
                   }
+                },
+                "timeZone": {
+                  "type": "string",
+                  "description": "Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)"
                 }
               },
               "required": [
                 "id",
                 "name",
                 "status",
-                "roles"
+                "roles",
+                "timeZone"
               ]
             }
           }
@@ -6863,6 +9432,108 @@
       }
     }
   },
+  "termsAcceptanceListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TermsAcceptanceList",
+    "$defs": {
+      "TermsAcceptanceList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "email"
+                  ]
+                },
+                "acceptedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user",
+                "acceptedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      }
+    }
+  },
+  "termsTypeSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "TERMS",
+      "PRIVACY",
+      "CONSENT"
+    ]
+  },
+  "termsVersionSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TermsVersion",
+    "$defs": {
+      "TermsVersion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TERMS",
+              "PRIVACY",
+              "CONSENT"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "version",
+          "url",
+          "publishedAt"
+        ]
+      }
+    }
+  },
   "timeZoneSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
@@ -6946,6 +9617,64 @@
         "required": [
           "date",
           "data"
+        ]
+      }
+    }
+  },
+  "trackingLocationEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TrackingLocationEvent",
+    "$defs": {
+      "TrackingLocationEvent": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "passengerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "tripId",
+          "passengerIds",
+          "lat",
+          "lng",
+          "speed",
+          "heading",
+          "capturedAt"
         ]
       }
     }
@@ -7319,6 +10048,30 @@
       }
     }
   },
+  "trackingStatusEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TrackingStatusEvent",
+    "$defs": {
+      "TrackingStatusEvent": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "passengerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tripId",
+          "passengerIds"
+        ]
+      }
+    }
+  },
   "trackingTimelineItemSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
@@ -7467,6 +10220,33 @@
         ]
       }
     ]
+  },
+  "tripChangeEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TripChangeEvent",
+    "$defs": {
+      "TripChangeEvent": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "FINISHED",
+              "CANCELED",
+              "AUTO_CLOSED"
+            ]
+          }
+        },
+        "required": [
+          "tripId",
+          "status"
+        ]
+      }
+    }
   },
   "tripListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7633,6 +10413,57 @@
           "driver",
           "vehicle",
           "passengers"
+        ]
+      }
+    }
+  },
+  "tripLocationEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TripLocationEvent",
+    "$defs": {
+      "TripLocationEvent": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "tripId",
+          "lat",
+          "lng",
+          "speed",
+          "heading",
+          "capturedAt"
         ]
       }
     }
@@ -8706,6 +11537,25 @@
       }
     }
   },
+  "unreadCountSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UnreadCount",
+    "$defs": {
+      "UnreadCount": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "count"
+        ]
+      }
+    }
+  },
   "updateAbsenceRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/UpdateAbsenceRequest",
@@ -8869,6 +11719,32 @@
       }
     }
   },
+  "updateFamilyFeeRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateFamilyFeeRequest",
+    "$defs": {
+      "UpdateFamilyFeeRequest": {
+        "type": "object",
+        "properties": {
+          "dueDay": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 28
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dueDay"
+        ]
+      }
+    }
+  },
   "updateFeeSettingsRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/UpdateFeeSettingsRequest",
@@ -8978,6 +11854,48 @@
       }
     }
   },
+  "updateNotificationPreferencesRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateNotificationPreferencesRequest",
+    "$defs": {
+      "UpdateNotificationPreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "arrivingNoticeMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "types": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "DEPARTED",
+                "ARRIVING",
+                "BOARDED",
+                "NO_SHOW",
+                "DROPPED_OFF",
+                "ARRIVED_AT_DESTINATION",
+                "LEFT_DESTINATION",
+                "DELAYED",
+                "ABSENCE",
+                "CORRECTION",
+                "ADDRESS",
+                "FEE",
+                "MEMBERSHIP",
+                "MESSAGE",
+                "OTHER"
+              ]
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  },
   "updatePassengerRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/UpdatePassengerRequest",
@@ -9005,6 +11923,27 @@
           },
           "ridesReturn": {
             "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "updateQuickMessageRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateQuickMessageRequest",
+    "$defs": {
+      "UpdateQuickMessageRequest": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
           }
         }
       }

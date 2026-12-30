@@ -10,6 +10,9 @@ import { companyDocs, createCompanyRouter } from './company.routes';
 import { createDocsRouter } from './docs.routes';
 import { createFamilyRouter, familyDocs } from './family.routes';
 import { createFeeRouter, feeDocs } from './fee.routes';
+import { createMessageRouter, messageDocs } from './message.routes';
+import { createQuickMessageRouter, quickMessageDocs } from './quick-message.routes';
+import { createNotificationRouter, notificationDocs } from './notification.routes';
 import { createHealthRouter, healthDocs } from './health.routes';
 import { createInvitationRouter, invitationDocs } from './invitation.routes';
 import { createDestinationRouter, destinationDocs } from './destination.routes';
@@ -17,6 +20,7 @@ import { createMemberRouter, memberDocs } from './member.routes';
 import { createPassengerRouter, passengerDocs } from './passenger.routes';
 import { createPlaceRouter, placeDocs } from './place.routes';
 import { createRouteRouter, routesDocs } from './route.routes';
+import { createTermsRouter, termsDocs } from './terms.routes';
 import { createTripRouter, tripDocs } from './trip.routes';
 import { createTrackingRouter, trackingDocs } from './tracking.routes';
 import { createVehicleRouter, vehicleDocs } from './vehicle.routes';
@@ -25,6 +29,7 @@ import { createVehicleRouter, vehicleDocs } from './vehicle.routes';
 export const routeDocs: RouteDoc[] = [
   ...authDocs,
   ...accountDocs,
+  ...termsDocs,
   ...companyDocs,
   ...memberDocs,
   ...invitationDocs,
@@ -37,6 +42,9 @@ export const routeDocs: RouteDoc[] = [
   ...tripDocs,
   ...trackingDocs,
   ...feeDocs,
+  ...messageDocs,
+  ...quickMessageDocs,
+  ...notificationDocs,
   ...placeDocs,
   ...changeLogDocs,
   ...adminDocs,
@@ -48,6 +56,7 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   const router = Router();
   router.use('/auth', createAuthRouter(services, options.strictLimiter));
   router.use('/me', createAccountRouter(services));
+  router.use('/terms', createTermsRouter(services));
   router.use('/companies', createCompanyRouter(services));
   router.use('/members', createMemberRouter(services));
   router.use('/invitations', createInvitationRouter(services, options.strictLimiter));
@@ -60,6 +69,9 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   router.use('/trips', createTripRouter(services));
   router.use('/tracking', createTrackingRouter(services));
   router.use('/fees', createFeeRouter(services));
+  router.use('/messages', createMessageRouter(services));
+  router.use('/quick-messages', createQuickMessageRouter(services));
+  router.use('/notifications', createNotificationRouter(services));
   router.use('/places', createPlaceRouter(services));
   router.use('/change-log', createChangeLogRouter(services));
   router.use('/admin', createAdminRouter(services));

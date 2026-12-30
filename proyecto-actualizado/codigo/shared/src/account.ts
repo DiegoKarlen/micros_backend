@@ -10,6 +10,9 @@ export const myCompanySchema = z.object({
   name: z.string(),
   status: z.enum(['TRIAL', 'ACTIVE', 'SUSPENDED', 'INACTIVE']),
   roles: z.array(companyRoleSchema),
+  timeZone: z
+    .string()
+    .describe('Zona horaria IANA de la empresa, por ejemplo America/Montevideo: de ella sale qué día es hoy (RNF-19)'),
 });
 
 /** GET /me: mis datos, mis empresas y roles, y la empresa activa (A-02, A-09). */

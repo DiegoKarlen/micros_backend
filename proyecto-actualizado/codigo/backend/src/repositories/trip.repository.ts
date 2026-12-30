@@ -147,6 +147,8 @@ export interface TripRepository {
   findInProgressBefore(before: string): Promise<{ id: bigint; companyId: bigint; date: string; timeZone: string }[]>;
   /** Lo cierra solo (AUTO_CLOSED) si sigue en curso. Falso si ya no lo estaba (lo cerró el conductor u otro servidor). */
   autoClose(scope: CompanyScope, id: bigint, finishedAt: Date): Promise<boolean>;
+  /** Cuándo salió el primer «Está llegando» de cada uno (N-02); el que ya lo tenía queda igual. */
+  markArriving(scope: CompanyScope, tripId: bigint, tripPassengerIds: bigint[], now: Date): Promise<void>;
 }
 
 export interface MarkRecord {
@@ -461,6 +463,13 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
         data: { status: 'AUTO_CLOSED', finishedAt, inProgressRouteId: null },
       });
       return count > 0;
+    },
+
+    async markArriving(scope, tripId, tripPassengerIds, now) {
+      await prisma.tripPassenger.updateMany({
+        where: { id: { in: tripPassengerIds }, tripId, arrivingNotifiedAt: null, trip: companyWhere(scope) },
+        data: { arrivingNotifiedAt: now },
+      });
     },
   };
 }

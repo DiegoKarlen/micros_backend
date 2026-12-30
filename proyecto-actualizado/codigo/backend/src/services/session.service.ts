@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Realtime } from '../lib/realtime';
 import type { AuthTokens } from '@micros/shared';
 import { AppError } from '../lib/errors';
 import type { Clock } from '../lib/clock';
@@ -46,11 +47,12 @@ export function createSessionService(deps: {
   sessions: SessionRepository;
   users: UserRepository;
   accessTokens: AccessTokens;
+  realtime: Pick<Realtime, 'disconnectUser'>;
   clock: Clock;
   /** La empresa activa que le toca al abrir o renovar la sesión (A-04). */
   activeCompany: (user: UserRecord) => Promise<bigint | null>;
 }): SessionService {
-  const { sessions, users, accessTokens, clock, activeCompany } = deps;
+  const { sessions, users, accessTokens, realtime, clock, activeCompany } = deps;
 
   async function issue(userId: bigint, activeCompanyId: bigint | null, tokenFamily: string, now: Date) {
     const refreshToken = randomToken();
@@ -81,6 +83,7 @@ export function createSessionService(deps: {
         if (now.getTime() - stored.revokedAt.getTime() > REUSE_GRACE_MS) {
           // Un token ya renovado que vuelve a aparecer: puede ser robado (A-06).
           await sessions.revokeAll(stored.userId, now);
+          realtime.disconnectUser(stored.userId);
           throw new AppError(401, 'TOKEN_REUSED', sessionMessages.reused);
         }
         // Renovación simultánea dentro de la ventana: sigue, si la sesión no se cerró después.
@@ -117,9 +120,16 @@ export function createSessionService(deps: {
       return claims;
     },
 
-    logout: (auth) => sessions.revokeFamily(auth.userId, auth.sessionId, clock()),
+    // Con la sesión cerrada se cortan sus sockets; las otras sesiones se vuelven a conectar solas.
+    async logout(auth) {
+      await sessions.revokeFamily(auth.userId, auth.sessionId, clock());
+      realtime.disconnectUser(auth.userId);
+    },
 
-    logoutOthers: (auth) => sessions.revokeAll(auth.userId, clock(), auth.sessionId),
+    async logoutOthers(auth) {
+      await sessions.revokeAll(auth.userId, clock(), auth.sessionId);
+      realtime.disconnectUser(auth.userId);
+    },
 
     async switchCompany(auth, companyId) {
       const now = clock();

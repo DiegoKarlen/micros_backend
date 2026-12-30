@@ -6,6 +6,7 @@ import type {
   ResetPasswordRequest,
   SessionResponse,
 } from '@micros/shared';
+import type { Realtime } from '../lib/realtime';
 import { AppError } from '../lib/errors';
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
@@ -68,6 +69,7 @@ export function createAuthService(deps: {
   userService: UserService;
   mailer: Mailer;
   logger: Logger;
+  realtime: Pick<Realtime, 'disconnectUser'>;
   clock: Clock;
   passwordResetUrl: string;
 }): AuthService {
@@ -83,6 +85,7 @@ export function createAuthService(deps: {
     userService,
     mailer,
     logger,
+    realtime,
     clock,
   } = deps;
 
@@ -199,6 +202,7 @@ export function createAuthService(deps: {
       if (user.status !== 'ACTIVE') throw invalid();
       // Usado o no se decide al consumirlo, de forma atómica. Al restablecer se cierran todas las sesiones (A-08).
       if (!(await passwordResets.consume(record, await hashPassword(input.password), now))) throw invalid();
+      realtime.disconnectUser(user.id);
     },
 
     async selectActiveCompany(auth, companyId) {
