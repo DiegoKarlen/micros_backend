@@ -266,6 +266,28 @@ describe('sesión con renovación (A-06)', () => {
     });
   });
 
+  it('[E-09] [RNF-19] each company of the user says its time zone', async () => {
+    const { api, register, login, memory, bearer } = authApp();
+    const { me } = await register();
+    const userId = BigInt(me.id);
+    memory.addCompany(userId, { id: 9n, name: 'Transporte Sol', status: 'ACTIVE', roles: ['ADMIN'] });
+    memory.addCompany(userId, { id: 10n, name: 'Viajes Norte', status: 'TRIAL', roles: ['GUARDIAN'] });
+    memory.companies.find((company) => company.id === 10n)!.timeZone = 'America/Argentina/Buenos_Aires';
+
+    const { tokens } = (await login('ana1@test.local')).body;
+    const response = await api().get('/api/v1/me').set(bearer(tokens.accessToken));
+    expect(meResponseSchema.parse(response.body).companies).toEqual([
+      { id: '9', name: 'Transporte Sol', status: 'ACTIVE', roles: ['ADMIN'], timeZone: 'America/Montevideo' },
+      {
+        id: '10',
+        name: 'Viajes Norte',
+        status: 'TRIAL',
+        roles: ['GUARDIAN'],
+        timeZone: 'America/Argentina/Buenos_Aires',
+      },
+    ]);
+  });
+
   it('asks to log in when there is no token or it is not valid', async () => {
     const { api, bearer } = authApp();
     const missing = await api().get('/api/v1/me');

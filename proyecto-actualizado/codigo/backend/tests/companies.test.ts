@@ -30,7 +30,13 @@ describe('registro de la empresa (P-01, P-14, RN-01)', () => {
     });
     expect(body.me.activeCompanyId).toBe(body.company.id);
     expect(body.me.companies).toEqual([
-      { id: body.company.id, name: 'Transportes Sur', status: 'TRIAL', roles: ['ADMIN'] },
+      {
+        id: body.company.id,
+        name: 'Transportes Sur',
+        status: 'TRIAL',
+        roles: ['ADMIN'],
+        timeZone: newCompany.timeZone,
+      },
     ]);
     // Los tokens nuevos ya traen la empresa: puede administrarla enseguida, sin esperar aprobación.
     const members = await api().get('/api/v1/members').set(bearer(body.tokens.accessToken));

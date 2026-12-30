@@ -129,7 +129,13 @@ describe('authentication against MySQL', () => {
 
     const me = await api().get('/api/v1/me').set(bearer(body.tokens.accessToken));
     expect(me.body.companies).toEqual([
-      { id: company.id.toString(), name: 'Transporte A-10', status: 'TRIAL', roles: ['ADMIN'] },
+      {
+        id: company.id.toString(),
+        name: 'Transporte A-10',
+        status: 'TRIAL',
+        roles: ['ADMIN'],
+        timeZone: 'America/Montevideo',
+      },
     ]);
 
     const deleted = await api().delete('/api/v1/me').set(bearer(body.tokens.accessToken)).send({ password: PASSWORD });
