@@ -714,6 +714,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       entity: 'invitation',
       entityId: 1n,
       passengerId: null,
+      passenger: null,
       action: 'UPDATE',
       before: { n: 1 },
       after: { n: '2' },
@@ -734,6 +735,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     const ana = await person();
     const tomas = await sur.passenger();
     const sofia = await sur.passenger({ firstName: 'Sofía' });
+    const tomasName = { firstName: tomas.firstName, lastName: tomas.lastName };
     const record = (entity: string, entityId: bigint, passengerId: bigint | null, minute: number) =>
       repositories.changeLog.record(
         { companyId: sur.id, userId: ana.id, entity, entityId, passengerId, action: 'UPDATE' },
@@ -753,6 +755,11 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       ['passenger', tomas.id],
     ]);
     expect(await of(sofia.id)).toEqual([['passenger', sofia.id]]);
+    // El nombre sale con la misma consulta, aunque el pasajero esté dado de baja (E-09).
+    await client.passenger.update({ where: { id: sofia.id }, data: { status: 'INACTIVE', deactivatedAt: now } });
+    expect(
+      (await repositories.changeLog.list(sur.scope, { page: 1, pageSize: 50 })).data.map((row) => row.passenger),
+    ).toEqual([null, { firstName: 'Sofía', lastName: tomas.lastName }, tomasName, tomasName]);
     expect(
       await client.changeLog.findMany({
         where: { companyId: sur.id, entity: 'company' },
