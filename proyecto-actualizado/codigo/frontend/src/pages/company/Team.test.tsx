@@ -1,4 +1,4 @@
-import type { Member, MemberRole, MyCompany } from '@micros/shared';
+import type { MemberDetail, MemberRole, MyCompany } from '@micros/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import { apiError, company, fakeApi, invitation, invitationLink, list, me, openApp, tokensFor } from '../../test/app';
 
@@ -8,8 +8,8 @@ const member = (
   firstName: string,
   lastName: string,
   role: MemberRole,
-  extra: Partial<Member> = {},
-) => ({
+  extra: Partial<MemberDetail> = {},
+): MemberDetail => ({
   id: `${role === 'DRIVER' ? 'd' : 'a'}${userId}`,
   userId,
   firstName,
@@ -17,12 +17,15 @@ const member = (
   email: `${firstName.toLowerCase()}@ejemplo.local`,
   phone: '+598 99 000 003',
   role,
-  status: 'ACTIVE' as const,
+  status: 'ACTIVE',
   deactivatedAt: null,
   createdAt: '2026-12-01T15:00:00.000Z',
+  routes: [],
   ...extra,
 });
-const juan = member('9', 'Juan', 'Pérez', 'DRIVER');
+const toSchool = { id: '4', name: 'Ida al colegio', direction: 'OUTBOUND', status: 'ACTIVE' } as const;
+const backHome = { id: '5', name: 'Vuelta a casa', direction: 'RETURN', status: 'ACTIVE' } as const;
+const juan = member('9', 'Juan', 'Pérez', 'DRIVER', { routes: [toSchool, backHome] });
 /** Laura (id 7) es quien entró. */
 const laura = member('7', 'Laura', 'Gómez', 'ADMIN');
 const carlos = member('8', 'Carlos', 'Rodríguez', 'ADMIN');
@@ -56,9 +59,15 @@ describe('team', () => {
       within(await table('Conductores'))
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent),
-    ).toEqual(['Nombre', 'Contacto', 'Cuándo', 'Acciones']);
+    ).toEqual(['Nombre', 'Contacto', 'Recorridos', 'Cuándo', 'Acciones']);
     expect(rows(await table('Conductores'))).toEqual([
-      ['Juan Pérez', '+598 99 000 003juan@ejemplo.local', 'Desde el 1/12/2026', 'Dar de baja'],
+      [
+        'Juan Pérez',
+        '+598 99 000 003juan@ejemplo.local',
+        'Ida al colegio y Vuelta a casa',
+        'Desde el 1/12/2026',
+        'Dar de baja',
+      ],
     ]);
     expect(rows(await table('Administradores'))).toEqual([
       ['Laura Gómez Vos', '+598 99 000 003laura@ejemplo.local', 'Desde el 1/12/2026', 'Dar de baja'],
@@ -119,7 +128,7 @@ describe('team', () => {
     await user.click(await screen.findByRole('button', { name: 'Dar de baja a Juan Pérez' }));
     const dialog = screen.getByRole('dialog', { name: '¿Dar de baja a Juan Pérez como conductor?' });
     expect(dialog).toHaveTextContent(
-      'Sus recorridos quedan sin conductor y deja de ser el conductor habitual de sus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.',
+      'Quedan sin conductor: Ida al colegio y Vuelta a casa. También deja de ser el conductor habitual de sus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.',
     );
     expect(api.to('DELETE /members/d9')).toEqual([]);
 
@@ -128,6 +137,39 @@ describe('team', () => {
     expect(await screen.findByText('Diste de baja a Juan Pérez como conductor')).toBeInTheDocument();
     expect(api.to('DELETE /members/d9')).toHaveLength(1);
     expect(api.to('GET /members').length).toBeGreaterThan(asked);
+  });
+
+  it('[E-02] [RN-09] says which routes are not in use, and when a driver has none', async () => {
+    const draft = { id: '6', name: 'Ida al club', direction: 'OUTBOUND', status: 'DRAFT' } as const;
+    const off = { id: '7', name: 'Vuelta del club', direction: 'RETURN', status: 'INACTIVE' } as const;
+    const { user } = open({
+      'GET /members': ({ query }) =>
+        list(
+          query.role === 'DRIVER'
+            ? [
+                member('9', 'Juan', 'Pérez', 'DRIVER', { routes: [draft, toSchool, off] }),
+                member('10', 'Rosa', 'Núñez', 'DRIVER', { routes: [draft] }),
+                member('11', 'Pedro', 'Sosa', 'DRIVER'),
+              ]
+            : [],
+        ),
+    });
+    expect(rows(await table('Conductores')).map((cells) => cells[2])).toEqual([
+      'Ida al club (borrador), Ida al colegio y Vuelta del club (desactivado)',
+      'Ida al club (borrador)',
+      'Sin recorridos',
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Dar de baja a Rosa Núñez' }));
+    expect(screen.getByRole('dialog', { name: '¿Dar de baja a Rosa Núñez como conductor?' })).toHaveTextContent(
+      'Queda sin conductor: Ida al club (borrador). También deja de ser el conductor habitual de sus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
+
+    await user.click(screen.getByRole('button', { name: 'Dar de baja a Pedro Sosa' }));
+    expect(screen.getByRole('dialog', { name: '¿Dar de baja a Pedro Sosa como conductor?' })).toHaveTextContent(
+      'No tiene recorridos a su cargo. Deja de ser el conductor habitual de sus camionetas. No se puede con un viaje en curso.',
+    );
   });
 
   it('[E-02] [RN-09] a driver with a trip in progress is not let go, and the API says why', async () => {
@@ -172,7 +214,7 @@ describe('team', () => {
   });
 
   it('[E-02] shows who was let go, and can bring them back', async () => {
-    const gone = { ...juan, status: 'INACTIVE' as const, deactivatedAt: '2026-12-10T15:00:00.000Z' };
+    const gone = { ...juan, routes: [], status: 'INACTIVE' as const, deactivatedAt: '2026-12-10T15:00:00.000Z' };
     const { api, user } = open({
       'GET /members': ({ query }) => list(query.role === 'DRIVER' && query.status === 'INACTIVE' ? [gone] : []),
       'PATCH /members/d9': { body: juan },
@@ -208,7 +250,7 @@ describe('team', () => {
 
   it('[E-02] «Yo manejo» adds the driver role to the administrator, and can be turned off', async () => {
     let roles: MyCompany['roles'] = ['ADMIN'];
-    const lauraDriving = member('7', 'Laura', 'Gómez', 'DRIVER');
+    const lauraDriving = member('7', 'Laura', 'Gómez', 'DRIVER', { routes: [toSchool] });
     const { api, user } = open({
       'GET /me': () => ({ body: me([company('1', 'Transporte Sol', { roles })]) }),
       'GET /members': ({ query }) =>
@@ -244,7 +286,7 @@ describe('team', () => {
     await user.click(screen.getByRole('switch', { name: 'Yo manejo' }));
     const dialog = screen.getByRole('dialog', { name: '¿Dejar de manejar?' });
     expect(dialog).toHaveTextContent(
-      'Tus recorridos quedan sin conductor y dejás de ser el conductor habitual de tus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.',
+      'Queda sin conductor: Ida al colegio. También dejás de ser el conductor habitual de tus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Dejar de manejar' }));
     expect(await screen.findByText('Ya no sos conductor de la empresa')).toBeInTheDocument();

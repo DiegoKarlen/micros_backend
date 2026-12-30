@@ -1,4 +1,4 @@
-import type { Member, MemberRole } from '@micros/shared';
+import type { MemberDetail, MemberRole } from '@micros/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,9 +10,20 @@ import { EmptyState } from '../../components/Feedback';
 import { InviteDialog } from '../../components/Invitation';
 import { ActiveFilter, DataTable } from '../../components/List';
 import { ConfirmDialog } from '../../components/Modal';
-import { fullName, shortDate } from '../../lib/format';
+import { enumerate, fullName, shortDate } from '../../lib/format';
 import { messageOf } from '../../lib/use-form';
 import { useCompany, useSession } from '../../session/session';
+
+/** «Ida al colegio y Vuelta a casa»; lo que no está activo se aclara, porque también queda sin conductor. */
+function useRouteNames() {
+  const { t } = useTranslation();
+  return (routes: MemberDetail['routes']) =>
+    enumerate(
+      routes.map(({ name, status }) =>
+        status === 'ACTIVE' ? name : `${name} (${t(`routes.status.${status}`).toLowerCase()})`,
+      ),
+    );
+}
 
 /** El equipo de la empresa: «Yo manejo», los conductores y los administradores (E-02). */
 export function Team() {
@@ -64,6 +75,7 @@ function DriveMyself() {
   const { me } = useSession();
   const [asking, setAsking] = useState(false);
   const [sending, setSending] = useState(false);
+  const routeNames = useRouteNames();
   const driving = company.roles.includes('DRIVER');
   // Para dejar de manejar hace falta su fila de conductor: está entre los activos.
   const drivers = useQuery({
@@ -119,7 +131,7 @@ function DriveMyself() {
           }}
           onClose={() => setAsking(false)}
         >
-          {t('team.deactivateHelp.ownDriver')}
+          {t('team.deactivateHelp.ownDriver', { count: own.routes.length, routes: routeNames(own.routes) })}
         </ConfirmDialog>
       )}
     </div>
@@ -133,7 +145,8 @@ function Members({ role, active }: { role: MemberRole; active: boolean }) {
   const companyId = useCompany().id;
   const { me } = useSession();
   const [page, setPage] = useState(1);
-  const [leaving, setLeaving] = useState<Member>();
+  const [leaving, setLeaving] = useState<MemberDetail>();
+  const routeNames = useRouteNames();
   const status = active ? 'ACTIVE' : 'INACTIVE';
   const members = useQuery({
     queryKey: [companyId, 'members', role, status, page],
@@ -141,7 +154,7 @@ function Members({ role, active }: { role: MemberRole; active: boolean }) {
   });
   const refresh = () =>
     Promise.all([['me'], [companyId, 'members']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-  const reactivate = async (member: Member) => {
+  const reactivate = async (member: MemberDetail) => {
     try {
       await membersApi.reactivate(member.id);
       toast.success(t(`team.reactivated.${role}`, { name: fullName(member) }));
@@ -150,7 +163,7 @@ function Members({ role, active }: { role: MemberRole; active: boolean }) {
       toast.error(messageOf(failure));
     }
   };
-  const isMe = (member: Member) => member.userId === me?.id;
+  const isMe = (member: MemberDetail) => member.userId === me?.id;
 
   return (
     <>
@@ -184,6 +197,15 @@ function Members({ role, active }: { role: MemberRole; active: boolean }) {
               </div>
             ),
           },
+          // Quien está dado de baja ya no tiene recorridos, y un administrador no maneja (RN-09).
+          ...(role === 'DRIVER' && active
+            ? [
+                {
+                  title: t('team.routes'),
+                  cell: ({ routes }: MemberDetail) => (routes.length ? routeNames(routes) : t('team.noRoutes')),
+                },
+              ]
+            : []),
           {
             title: t('team.when'),
             cell: (member) =>
@@ -228,7 +250,9 @@ function Members({ role, active }: { role: MemberRole; active: boolean }) {
           }}
           onClose={() => setLeaving(undefined)}
         >
-          {t(isMe(leaving) && role === 'ADMIN' ? 'team.deactivateHelp.ownAdmin' : `team.deactivateHelp.${role}`)}
+          {role === 'DRIVER'
+            ? t('team.deactivateHelp.DRIVER', { count: leaving.routes.length, routes: routeNames(leaving.routes) })
+            : t(isMe(leaving) ? 'team.deactivateHelp.ownAdmin' : 'team.deactivateHelp.ADMIN')}
         </ConfirmDialog>
       )}
     </>
