@@ -463,7 +463,9 @@ describe('responses keep every field, with their types', () => {
     isSystemAdmin: false,
     hasPassword: true,
     activeCompanyId: null,
-    companies: [{ id: '2', name: 'Sur', status: 'SUSPENDED', roles: ['DRIVER', 'AUTHORIZED'] }],
+    companies: [
+      { id: '2', name: 'Sur', status: 'SUSPENDED', roles: ['DRIVER', 'AUTHORIZED'], timeZone: 'America/Montevideo' },
+    ],
   };
   const companyDto = {
     id: '2',

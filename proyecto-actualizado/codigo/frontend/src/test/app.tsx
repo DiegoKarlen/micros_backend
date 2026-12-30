@@ -69,6 +69,7 @@ export const company = (id: string, name: string, extra: Partial<MyCompany> = {}
   name,
   status: 'ACTIVE',
   roles: ['ADMIN'],
+  timeZone: 'America/Montevideo',
   ...extra,
 });
 

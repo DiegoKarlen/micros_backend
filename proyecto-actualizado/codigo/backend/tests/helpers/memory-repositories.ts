@@ -570,6 +570,7 @@ export function memoryRepositories() {
             name: company.name,
             status: company.status,
             roles: rolesIn(userId, company.id),
+            timeZone: company.timeZone,
           }))
           .filter((company) => company.roles.length > 0)
           .sort((a, b) => a.name.localeCompare(b.name));

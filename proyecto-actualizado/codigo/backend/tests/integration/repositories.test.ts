@@ -346,6 +346,17 @@ describe('company and company access repositories (P-01, E-01, A-02, A-04, RN-05
         [suspended.id, 'SUSPENDED', ['DRIVER']],
       ]),
     );
+    // La zona horaria de cada empresa sale en la misma consulta (E-09, RNF-19).
+    await client.company.update({ where: { id: trial.id }, data: { timeZone: 'America/Santiago' } });
+    const zones = (await companyAccess.listCompanies(someone.id)).map((c) => [c.id, c.timeZone]);
+    expect(zones).toEqual(
+      expect.arrayContaining([
+        [open.id, 'America/Montevideo'],
+        [trial.id, 'America/Santiago'],
+        [suspended.id, 'America/Montevideo'],
+      ]),
+    );
+    expect(zones).toHaveLength(3);
   });
 
   it('[RN-07] [D-44] the companies where a person is the only active administrator, whatever their status', async () => {

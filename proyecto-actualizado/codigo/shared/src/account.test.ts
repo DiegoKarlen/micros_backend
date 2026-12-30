@@ -28,7 +28,9 @@ describe('account schemas', () => {
       isSystemAdmin: false,
       hasPassword: true,
       activeCompanyId: '2',
-      companies: [{ id: '2', name: 'Transporte', status: 'ACTIVE', roles: ['ADMIN', 'GUARDIAN'] }],
+      companies: [
+        { id: '2', name: 'Transporte', status: 'ACTIVE', roles: ['ADMIN', 'GUARDIAN'], timeZone: 'America/Montevideo' },
+      ],
     };
     expect(meResponseSchema.parse(me)).toEqual(me);
     expect(meResponseSchema.safeParse({ ...me, companies: [{ ...me.companies[0], roles: ['OWNER'] }] }).success).toBe(
