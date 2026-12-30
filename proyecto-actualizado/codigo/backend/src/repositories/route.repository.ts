@@ -160,6 +160,11 @@ export interface RouteRepository {
 
   /** Los pasajeros Listos para asignar de esa lista, con sus domicilios aceptados y su plan (R-09). */
   travelers(scope: CompanyScope, passengerIds: bigint[], tx?: Tx): Promise<Traveler[]>;
+  /**
+   * Los recorridos activos de las empresas en prueba o activas, de toda la base, con la zona de su
+   * empresa. Lo usa solo `delayedTripsJob` (N-07).
+   */
+  activeDepartures(): Promise<RouteDepartureRecord[]>;
   /** Lo que cambia en una fecha: domicilio elegido para ese día (F-19) y ausencias (F-11). */
   exceptionsOn(
     scope: CompanyScope,
@@ -167,6 +172,14 @@ export interface RouteRepository {
     direction: RouteDirection,
     date: string,
   ): Promise<{ addresses: Map<bigint, bigint>; absent: Set<bigint> }>;
+}
+
+export interface RouteDepartureRecord {
+  id: bigint;
+  companyId: bigint;
+  timeZone: string;
+  weekdays: number[];
+  departureTime: string;
 }
 
 /** En la base los días son una máscara de bits: lunes = 1, martes = 2, miércoles = 4… */
@@ -465,6 +478,27 @@ export function createRouteRepository(prisma: PrismaClient): RouteRepository {
       for (const [destinationId, minutesFromDeparture] of destinations) {
         await db.routeDestination.updateMany({ where: { routeId, destinationId }, data: { minutesFromDeparture } });
       }
+    },
+
+    async activeDepartures() {
+      const rows = await prisma.route.findMany({
+        where: { status: 'ACTIVE', company: { status: { in: ['TRIAL', 'ACTIVE'] } } },
+        select: {
+          id: true,
+          companyId: true,
+          weekdays: true,
+          departureTime: true,
+          company: { select: { timeZone: true } },
+        },
+        orderBy: { id: 'asc' },
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        companyId: row.companyId,
+        timeZone: row.company.timeZone,
+        weekdays: maskToWeekdays(row.weekdays),
+        departureTime: fromDbTime(row.departureTime),
+      }));
     },
 
     async travelers(scope, passengerIds, tx) {

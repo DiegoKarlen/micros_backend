@@ -58,6 +58,7 @@ describe('registro de cambios (E-09, RN-71)', () => {
           entity: 'company_member',
           entityId: '9',
           passengerId: null,
+          passengerName: null,
           action: 'DEACTIVATE',
           before: { role: 'DRIVER', status: 'ACTIVE' },
           // Los ids guardados en el JSON salen como texto.
@@ -84,6 +85,7 @@ describe('registro de cambios (E-09, RN-71)', () => {
         entity: 'company',
         entityId: company.id.toString(),
         passengerId: null,
+        passengerName: null,
         action: 'UPDATE',
         before: { status: 'TRIAL' },
         after: { status: 'ACTIVE' },
@@ -118,16 +120,48 @@ describe('registro de cambios (E-09, RN-71)', () => {
   });
 
   it('[E-09] filters by passenger: everything that touched that child, of any kind', async () => {
-    const { add, list } = await world();
-    add('2026-12-10T12:00:00Z', { entity: 'passenger', entityId: 5n, passengerId: 5n });
-    add('2026-12-11T12:00:00Z', { entity: 'family_member', entityId: 9n, passengerId: 5n });
-    add('2026-12-12T12:00:00Z', { entity: 'invitation', entityId: 3n, passengerId: 6n });
-    add('2026-12-13T12:00:00Z', { entity: 'passenger', entityId: 6n, passengerId: 6n });
+    const { add, list, memory, company } = await world();
+    const tomas = memory.addPassenger(company.id);
+    const sofia = memory.addPassenger(company.id, { firstName: 'Sofía' });
+    add('2026-12-10T12:00:00Z', { entity: 'passenger', entityId: tomas.id, passengerId: tomas.id });
+    add('2026-12-11T12:00:00Z', { entity: 'family_member', entityId: 9n, passengerId: tomas.id });
+    add('2026-12-12T12:00:00Z', { entity: 'invitation', entityId: 3n, passengerId: sofia.id });
+    add('2026-12-13T12:00:00Z', { entity: 'passenger', entityId: sofia.id, passengerId: sofia.id });
     const ids = async (query: string) => (await list(query)).body.data.map((row: { id: string }) => row.id);
-    expect(await ids('?passengerId=5')).toEqual(['1001', '1000']);
-    expect(await ids('?passengerId=6&entity=passenger')).toEqual(['1003']);
-    expect((await list('?passengerId=5')).body.data[0].passengerId).toBe('5');
-    expect(await ids('?passengerId=7')).toEqual([]);
+    expect(await ids(`?passengerId=${tomas.id}`)).toEqual(['1001', '1000']);
+    expect(await ids(`?passengerId=${sofia.id}&entity=passenger`)).toEqual(['1003']);
+    expect((await list(`?passengerId=${tomas.id}`)).body.data[0].passengerId).toBe(tomas.id.toString());
+    expect(await ids('?passengerId=999999')).toEqual([]);
+  });
+
+  it('[E-09] [RN-71] each row says the name of its passenger, also after the passenger is deactivated', async () => {
+    const { add, list, memory, company } = await world();
+    const tomas = memory.addPassenger(company.id);
+    const valentina = memory.addPassenger(company.id, {
+      firstName: 'Valentina',
+      lastName: 'Silva',
+      status: 'INACTIVE',
+    });
+    add('2026-12-10T12:00:00Z', { entity: 'company', entityId: company.id, passengerId: null });
+    add('2026-12-11T12:00:00Z', { entity: 'passenger', entityId: tomas.id, passengerId: tomas.id });
+    add('2026-12-12T12:00:00Z', {
+      entity: 'passenger',
+      entityId: valentina.id,
+      passengerId: valentina.id,
+      action: 'DEACTIVATE',
+      before: { status: 'READY' },
+      after: { status: 'INACTIVE' },
+    });
+    const response = await list();
+    expect(
+      changeLogListSchema
+        .parse(response.body)
+        .data.map(({ passengerId, passengerName }) => [passengerId, passengerName]),
+    ).toEqual([
+      [valentina.id.toString(), 'Valentina Silva'],
+      [tomas.id.toString(), 'Tomás Pérez'],
+      [null, null],
+    ]);
   });
 
   it('[E-09] [RNF-19] filters by dates of the company time zone, both days included', async () => {

@@ -1,3 +1,4 @@
+import type { TermsRepository } from '../repositories/terms.repository';
 import { AppError } from '../lib/errors';
 import { can, PERMISSIONS, type Action, type Role } from '../lib/permissions';
 import { OPEN_COMPANY_STATUSES, type CompanyAccessRepository } from '../repositories/company-access.repository';
@@ -20,7 +21,10 @@ export const permissionMessages = {
   noCompanyAccess: 'No tenés acceso a esa empresa. Elegí otra.',
   companyUnavailable: 'Esa empresa no está disponible. Elegí otra.',
   forbidden: 'No tenés permiso para hacer esto.',
+  consentRequired: 'Aceptá el consentimiento para seguir.',
 } as const;
+
+const FAMILY_ROLES: readonly Role[] = ['GUARDIAN', 'AUTHORIZED'];
 
 export interface PermissionService {
   /**
@@ -40,8 +44,21 @@ const invalidSession = () => new AppError(401, 'SESSION_INVALID', 'Tu sesión ya
 export function createPermissionService(deps: {
   users: UserRepository;
   companyAccess: CompanyAccessRepository;
+  terms: Pick<TermsRepository, 'currentConsent' | 'acceptedBy'>;
 }): PermissionService {
-  const { users, companyAccess } = deps;
+  const { users, companyAccess, terms } = deps;
+
+  /**
+   * Lo que hace como familia (ningún otro rol suyo lo deja) pide aceptar la versión vigente del
+   * consentimiento, si hay una publicada (F-02, RN-72, D-55). 403 CONSENT_REQUIRED: la app muestra
+   * la pantalla de aceptar.
+   */
+  async function requireConsent(userId: bigint, roles: ReadonlySet<Role>, action: Action) {
+    if (can(new Set([...roles].filter((role) => !FAMILY_ROLES.includes(role))), action)) return;
+    const consent = await terms.currentConsent();
+    if (consent === null || (await terms.acceptedBy(userId, [consent])).length > 0) return;
+    throw new AppError(403, 'CONSENT_REQUIRED', permissionMessages.consentRequired);
+  }
 
   /** Roles en una empresa, o el error que explica por qué no puede trabajar en ella. */
   async function companyRoles(
@@ -84,6 +101,7 @@ export function createPermissionService(deps: {
       const access = await companyRoles(user, auth.activeCompanyId);
       if (access instanceof AppError) throw access;
       if (!can(access.roles, action)) throw new AppError(403, 'FORBIDDEN', permissionMessages.forbidden);
+      await requireConsent(user.id, access.roles, action);
       return { ...base, companyId: auth.activeCompanyId, ...access };
     },
 

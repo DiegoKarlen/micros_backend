@@ -31,6 +31,7 @@ describe('routes against MySQL', () => {
       mailer: new MemoryMailer(),
       places: new MemoryPlaceFinder(),
       distances: new MemoryRouteDistances(),
+      push: null,
       logger,
       clock: testClock(now),
     });

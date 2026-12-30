@@ -18,6 +18,7 @@ import type { Transactions } from '../repositories/transaction';
 import type { CompanyScope } from '../repositories/company-scope';
 import type { ChangeLogService } from './change-log.service';
 import { isAdmin, passengerInactive, type FamilyAccess } from './family-access';
+import type { NotificationService } from './notification.service';
 import { companyScopeOf, type Access } from './permission.service';
 import type { RouteEditor } from './route-editor';
 
@@ -28,6 +29,21 @@ export const absenceServiceMessages = {
   tooLate: 'Ya es tarde para hoy: el micro pasó por la parada anterior. El conductor lo resuelve en la parada.',
   lateToday: 'Hoy ya es tarde: el conductor lo resuelve en la parada. Los otros días quedan como avisaste.',
 } as const;
+
+/** «hoy», «mañana», «el 18/12» o «del 18/12 al 20/12». */
+export function daysText(startDate: string, endDate: string, today: string): string {
+  const short = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+  if (startDate !== endDate) return `del ${short(startDate)} al ${short(endDate)}`;
+  if (startDate === today) return 'hoy';
+  if (startDate === addDays(today, 1)) return 'mañana';
+  return `el ${short(startDate)}`;
+}
+
+/** El aviso al conductor (N-08). */
+export const absenceNoticeTexts = {
+  absent: (name: string, days: string) => `${name} no viaja ${days}`,
+  riding: (name: string, days: string) => `${name} sí viaja ${days}`,
+};
 
 type Direction = 'OUTBOUND' | 'RETURN';
 const directionsOf = (direction: AbsenceRecord['direction']): Direction[] =>
@@ -92,9 +108,36 @@ export function createAbsenceService(deps: {
   routeEditor: RouteEditor;
   transactions: Transactions;
   changeLog: ChangeLogService;
+  notifications: NotificationService;
   clock: Clock;
 }): AbsenceService {
-  const { absences, routes, trips, familyAccess, routeEditor, transactions, changeLog, clock } = deps;
+  const { absences, routes, trips, familyAccess, routeEditor, transactions, changeLog, notifications, clock } = deps;
+
+  /**
+   * Le avisa al conductor de cada recorrido activo del chico en esos sentidos (N-08, RN-46). Después de la transacción: si falla, la ausencia igual queda.
+   */
+  async function tellDrivers(
+    access: Access,
+    passenger: { id: bigint; firstName: string },
+    absence: Pick<AbsenceRecord, 'direction'>,
+    title: string,
+  ) {
+    const scope = companyScopeOf(access);
+    for (const routeId of await routes.idsOfPassengers(scope, [passenger.id])) {
+      const route = (await routes.findById(scope, routeId))!;
+      const driverId = route.driver?.id;
+      if (route.status !== 'ACTIVE' || !directionsOf(absence.direction).includes(route.direction)) continue;
+      if (driverId === undefined) continue;
+      await notifications.notify(scope, {
+        type: 'ABSENCE',
+        userIds: [driverId],
+        title,
+        body: route.name,
+        passengerId: passenger.id,
+        data: { passengerId: passenger.id.toString(), routeId: route.id.toString() },
+      });
+    }
+  }
 
   /** La familia y la empresa como siempre; el conductor, solo los chicos de sus recorridos. */
   async function canRead(access: Access, passengerId: bigint) {
@@ -246,6 +289,12 @@ export function createAbsenceService(deps: {
         await changeLog.record(record(access, null, absence), tx);
         return absence;
       });
+      await tellDrivers(
+        access,
+        passenger,
+        created,
+        absenceNoticeTexts.absent(passenger.firstName, daysText(startDate, endDate, today)),
+      );
       return { ...toDto(created), notice: late.size > 0 ? absenceServiceMessages.lateToday : null };
     },
 
@@ -262,7 +311,7 @@ export function createAbsenceService(deps: {
     },
 
     async cancel(access, passengerId, id) {
-      const { scope, today, absence } = await current(access, passengerId, id);
+      const { scope, passenger, today, absence } = await current(access, passengerId, id);
       await transactions.run(async (tx) => {
         // Una que empieza otro día no cambia nada hoy: si está «No viaja», es por otra ausencia de hoy.
         // Otra ausencia de hoy en ese sentido lo sigue dejando «No viaja».
@@ -289,6 +338,10 @@ export function createAbsenceService(deps: {
           await changeLog.record(record(access, absence, null), tx);
         }
       });
+      // Desde hoy, lo que quedaba de la ausencia.
+      const from = absence.startDate < today ? today : absence.startDate;
+      const days = daysText(from, absence.endDate, today);
+      await tellDrivers(access, passenger, absence, absenceNoticeTexts.riding(passenger.firstName, days));
     },
   };
 }
