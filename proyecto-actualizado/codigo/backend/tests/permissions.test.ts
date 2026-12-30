@@ -636,6 +636,7 @@ describe('matriz de permisos (A-11)', () => {
           ...(endpoint.path.includes(':quickMessage') && {
             ':quickMessage': (await memory.repositories.quickMessages.create({ companyId: world.company.id }, 'Frase'))
               .id,
+          }),
           ...(endpoint.path.includes(':message') && {
             // Uno que les llegó a todos los roles.
             ':message': (
