@@ -1,5 +1,12 @@
 import { Router } from 'express';
-import { companySessionResponseSchema } from '@micros/shared';
+import {
+  closePriceTierRequestSchema,
+  companySessionResponseSchema,
+  createPriceTierRequestSchema,
+  priceTierListSchema,
+  priceTierSchema,
+} from '@micros/shared';
+import { createAdminMembershipController } from '../controllers/admin-membership.controller';
 import { createAdminCompanyController } from '../controllers/admin-company.controller';
 import type { RouteDoc } from '../lib/openapi';
 import { requireAuth } from '../middleware/auth';
@@ -12,6 +19,14 @@ export function createAdminRouter(services: Services): Router {
   const router = Router();
   router.use(requireAuth(services.sessions));
   router.post('/companies/:id/enter', authorize(services.permissions, 'admin.company.enter'), companies.enter);
+  const membership = createAdminMembershipController(services.priceTiers);
+  router.get('/price-tiers', authorize(services.permissions, 'admin.priceTier.list'), membership.listPriceTiers);
+  router.post('/price-tiers', authorize(services.permissions, 'admin.priceTier.create'), membership.createPriceTier);
+  router.post(
+    '/price-tiers/:id/close',
+    authorize(services.permissions, 'admin.priceTier.close'),
+    membership.closePriceTier,
+  );
   return router;
 }
 
@@ -29,6 +44,40 @@ export const adminDocs: RouteDoc[] = [
       200: { description: 'Tokens con la empresa activa', schema: companySessionResponseSchema },
       403: { description: 'No es administrador del sistema (FORBIDDEN)' },
       404: { description: 'La empresa no existe' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/admin/price-tiers',
+    tag: TAG,
+    summary: 'Las franjas de precio de la membresía, vigentes y cerradas (P-05).',
+    auth: true,
+    responses: { 200: { description: 'Franjas', schema: priceTierListSchema } },
+  },
+  {
+    method: 'post',
+    path: '/admin/price-tiers',
+    tag: TAG,
+    summary:
+      'Crea una franja: de cuántos a cuántos pasajeros (sin tope: null), el precio por mes en dólares y desde qué día vale. 409 PRICE_TIER_OVERLAP si se cruza con otra (RN-11).',
+    auth: true,
+    body: createPriceTierRequestSchema,
+    responses: {
+      201: { description: 'Creada', schema: priceTierSchema },
+      409: { description: 'Se cruza con otra franja (PRICE_TIER_OVERLAP)' },
+    },
+  },
+  {
+    method: 'post',
+    path: '/admin/price-tiers/{id}/close',
+    tag: TAG,
+    summary:
+      'Cierra una franja: `validTo` es el último día en que vale. 409 PRICE_TIER_CLOSED si ya estaba cerrada (RN-11).',
+    auth: true,
+    body: closePriceTierRequestSchema,
+    responses: {
+      200: { description: 'Cerrada', schema: priceTierSchema },
+      409: { description: 'Ya estaba cerrada (PRICE_TIER_CLOSED)' },
     },
   },
 ];

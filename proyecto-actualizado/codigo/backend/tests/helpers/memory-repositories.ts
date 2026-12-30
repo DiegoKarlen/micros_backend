@@ -500,6 +500,39 @@ export function memoryRepositories() {
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
 
+    priceTiers: {
+      async list() {
+        return [...priceTiers]
+          .sort(
+            (a, b) =>
+              a.minPassengers - b.minPassengers || b.validFrom.localeCompare(a.validFrom) || Number(b.id - a.id),
+          )
+          .map((tier) => ({ ...tier }));
+      },
+      async findById(tierId) {
+        const tier = priceTiers.find((one) => one.id === tierId);
+        return tier ? { ...tier } : null;
+      },
+      async create(tier) {
+        const crossing = priceTiers.some(
+          (one) =>
+            (tier.maxPassengers === null || one.minPassengers <= tier.maxPassengers) &&
+            (one.maxPassengers === null || one.maxPassengers >= tier.minPassengers) &&
+            (one.validTo === null || one.validTo >= tier.validFrom),
+        );
+        if (crossing) return 'OVERLAP';
+        const row = { ...tier, id: id(), validTo: null };
+        priceTiers.push(row);
+        return { ...row };
+      },
+      async close(tierId, validTo) {
+        const tier = priceTiers.find((one) => one.id === tierId)!;
+        if (tier.validTo !== null) return 'CLOSED';
+        tier.validTo = validTo;
+        return { ...tier };
+      },
+    },
+
     fees: {
       async settings(scope) {
         const saved = feeSettings.get(scope.companyId);

@@ -102,6 +102,21 @@ const ENDPOINTS: {
     refusedFor: 'SYSTEM_ADMIN',
   },
   { method: 'post', path: '/admin/companies/:company/enter', action: 'admin.company.enter', doc8: ['SYSTEM_ADMIN'] },
+  { method: 'get', path: '/admin/price-tiers', action: 'admin.priceTier.list', doc8: ['SYSTEM_ADMIN'] },
+  {
+    method: 'post',
+    path: '/admin/price-tiers',
+    action: 'admin.priceTier.create',
+    doc8: ['SYSTEM_ADMIN'],
+    body: { minPassengers: 500, maxPassengers: 999, priceUsd: '100', validFrom: '2027-01-01' },
+  },
+  {
+    method: 'post',
+    path: '/admin/price-tiers/:tier/close',
+    action: 'admin.priceTier.close',
+    doc8: ['SYSTEM_ADMIN'],
+    body: { validTo: '2027-12-31' },
+  },
   // El responsable invita solo a otro responsable o a un autorizado de su hijo (RN-03): el pasajero es el suyo.
   {
     method: 'post',
@@ -429,6 +444,19 @@ describe('matriz de permisos (A-11)', () => {
       };
     };
 
+    /** Una franja abierta para cerrar (las cantidades de 500 a 999 quedan libres para crear otra). */
+    let tiers = 0;
+    const freshTier = async () => {
+      const min = 1000 * ++tiers;
+      const tier = await memory.repositories.priceTiers.create({
+        minPassengers: min,
+        maxPassengers: min + 9,
+        priceUsd: '10.00',
+        validFrom: '2027-01-01',
+      });
+      return { ':tier': (tier as { id: bigint }).id };
+    };
+
     const driverId = BigInt((await api().get('/api/v1/me').set(bearer(tokens.DRIVER))).body.id);
     /** Un recorrido y un borrador completos, con su conductor. */
     const freshRoute = () => {
@@ -502,6 +530,7 @@ describe('matriz de permisos (A-11)', () => {
           ...(await freshChild(role)),
           ...((endpoint.path.startsWith('/routes') || endpoint.path.startsWith('/trips')) && freshRoute()),
           ...(endpoint.path.includes('/trips/:') && (await freshTrip())),
+          ...(endpoint.path.startsWith('/admin/price-tiers') && (await freshTier())),
         });
         const fill = (text: string) => child.reduce((done, [key, id]) => done.replace(key, id.toString()), text);
         const path = fill(endpoint.path)

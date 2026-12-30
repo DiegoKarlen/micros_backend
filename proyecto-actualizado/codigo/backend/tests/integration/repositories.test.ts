@@ -1691,3 +1691,42 @@ describe('address repository (E-05, E-14, RN-23)', () => {
     expect(await inUse(home.id)).toBe(false);
   });
 });
+
+describe('price tier repository (P-05, RN-11)', () => {
+  // Las franjas son de toda la plataforma: estas usan 0 pasajeros y el año 2200, que ningún otro test toca.
+  it('[RN-11] creates only tiers that cross no other, and closes each one once', async () => {
+    const { priceTiers } = repositories;
+    const zero = { minPassengers: 0, maxPassengers: 0, priceUsd: '0.00' };
+    const first = await priceTiers.create({ ...zero, validFrom: '2200-01-01' });
+    expect(first).toEqual({ ...zero, id: (first as { id: bigint }).id, validFrom: '2200-01-01', validTo: null });
+    const id = (first as { id: bigint }).id;
+    expect(await priceTiers.create({ ...zero, validFrom: '2200-06-01' })).toBe('OVERLAP');
+    // A la vez, entra una sola.
+    const both = await Promise.all([
+      priceTiers.create({ ...zero, validFrom: '2201-01-01' }),
+      priceTiers.create({ ...zero, validFrom: '2201-01-01' }),
+    ]);
+    expect(both.filter((one) => one === 'OVERLAP')).toHaveLength(2);
+
+    expect(await priceTiers.close(id, '2200-12-31')).toEqual({
+      ...zero,
+      id,
+      validFrom: '2200-01-01',
+      validTo: '2200-12-31',
+    });
+    expect(await priceTiers.close(id, '2201-12-31')).toBe('CLOSED');
+    expect(await priceTiers.create({ ...zero, validFrom: '2200-12-31' })).toBe('OVERLAP');
+    const created = await Promise.all([
+      priceTiers.create({ ...zero, priceUsd: '1.50', validFrom: '2201-01-01' }),
+      priceTiers.create({ ...zero, priceUsd: '2.50', validFrom: '2201-02-01' }),
+    ]);
+    expect(created.filter((one) => one === 'OVERLAP')).toHaveLength(1);
+    const next = created.find((one) => one !== 'OVERLAP') as { id: bigint };
+    await priceTiers.close(next.id, '2201-12-31');
+
+    expect(await priceTiers.findById(id)).toMatchObject({ validTo: '2200-12-31' });
+    expect(await priceTiers.findById(999_999_999n)).toBeNull();
+    const ours = (await priceTiers.list()).filter((one) => one.minPassengers === 0);
+    expect(ours.map((one) => one.id)).toEqual([next.id, id]);
+  });
+});
