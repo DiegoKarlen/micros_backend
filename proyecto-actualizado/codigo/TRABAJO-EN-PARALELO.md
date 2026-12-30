@@ -34,7 +34,7 @@ Lo mismo para una persona que para su asistente de IA (Claude Code, Copilot, Cur
    - **Doc 6** (requerimientos): cada criterio de aceptación es un test.
    - **Doc 5** (reglas y decisiones D-xx) antes de mostrar o esconder algo según una regla.
    - **Doc 8** (diseño de la API): qué endpoint usar y quién lo puede usar (columna «Quién»).
-6. **El boceto de la pantalla** en [`../documentacion/bocetos/`](../documentacion/bocetos/README.md) (sección 9 dice cuál) y la guía visual de MediGest (`docs/guia-diseno.md` del repositorio `micros_frontend`, ver «Diseño» en `frontend/AGENTS.md`).
+6. **El boceto de la pantalla** en [`../documentacion/bocetos/`](../documentacion/bocetos/README.md) (sección 9 dice cuál). Los bocetos dicen qué muestra la pantalla y también cómo se ve: ver «Diseño» en `frontend/AGENTS.md`.
 
 **Para el asistente de IA:** Claude Code lee solo los `AGENTS.md` (por los `CLAUDE.md`) y Copilot lee `.github/copilot-instructions.md`. Igual, al empezar cada tarea pedile que lea esta guía y el `AGENTS.md` de la carpeta, y decile cuál es la tarea de la sección 9. La raíz del repositorio es la versión 1: no se toma como modelo.
 
@@ -146,7 +146,7 @@ Son cuatro pantallas cuya parte del servidor ya está hecha y probada. Cada una 
   - los errores de validación en cada campo, y el error de la API explicado donde está la persona (UX-09);
   - una lista que no carga se puede pedir de nuevo;
   - que se use con el teclado y en el celular (las tablas pasan a tarjetas).
-- **Terminado cuando:** cumple los criterios de aceptación del doc 6 para sus códigos; se parece al boceto y a la guía visual de MediGest, con las reglas UX por encima (letra de 16 px, contraste AA, acciones con texto); pasan `pnpm lint`, `pnpm format:check`, `pnpm typecheck` y `pnpm test:coverage`; el PR usa la plantilla; `frontend/AGENTS.md` suma una línea si la pantalla tiene algo que el próximo tiene que saber; y `ci-v2` está en verde.
+- **Terminado cuando:** cumple los criterios de aceptación del doc 6 para sus códigos; se parece al boceto, con las reglas UX por encima (letra de 16 px, contraste AA, acciones con texto); pasan `pnpm lint`, `pnpm format:check`, `pnpm typecheck` y `pnpm test:coverage`; el PR usa la plantilla; `frontend/AGENTS.md` suma una línea si la pantalla tiene algo que el próximo tiene que saber; y `ci-v2` está en verde.
 
 #### 1 · Datos de la empresa (E-01)
 
