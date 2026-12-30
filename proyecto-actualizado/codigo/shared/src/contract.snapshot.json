@@ -1786,6 +1786,20 @@
               "null"
             ]
           },
+          "familyName": {
+            "description": "El nombre de la familia, por ejemplo «Familia Silva», en el vencimiento de su cuota (entity family) y en sus pagos (entity fee_payment); nulo en el resto",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memberName": {
+            "description": "Nombre y apellido del miembro del equipo (entity company_member), aunque esté dado de baja; nulo en el resto",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -1836,6 +1850,8 @@
           "entityId",
           "passengerId",
           "passengerName",
+          "familyName",
+          "memberName",
           "action",
           "before",
           "after"
@@ -1933,6 +1949,20 @@
               "null"
             ]
           },
+          "familyName": {
+            "description": "El nombre de la familia, por ejemplo «Familia Silva», en el vencimiento de su cuota (entity family) y en sus pagos (entity fee_payment); nulo en el resto",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memberName": {
+            "description": "Nombre y apellido del miembro del equipo (entity company_member), aunque esté dado de baja; nulo en el resto",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -1983,6 +2013,8 @@
           "entityId",
           "passengerId",
           "passengerName",
+          "familyName",
+          "memberName",
           "action",
           "before",
           "after"

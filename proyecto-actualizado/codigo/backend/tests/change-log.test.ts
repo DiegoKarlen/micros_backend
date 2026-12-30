@@ -39,7 +39,8 @@ describe('registro de cambios (E-09, RN-71)', () => {
     });
     add('2026-12-12T12:00:00Z', {
       entity: 'company_member',
-      entityId: 9n,
+      // Un miembro que no está en la empresa: sin nombre.
+      entityId: 999n,
       action: 'DEACTIVATE',
       before: { role: 'DRIVER', status: 'ACTIVE' },
       after: { role: 'DRIVER', status: 'INACTIVE', unassignedRouteIds: [5n] },
@@ -56,9 +57,11 @@ describe('registro de cambios (E-09, RN-71)', () => {
           author: 'Ana Pérez',
           user: { id: admin.userId.toString(), firstName: 'Ana', lastName: 'Pérez', isSystemAdmin: false },
           entity: 'company_member',
-          entityId: '9',
+          entityId: '999',
           passengerId: null,
           passengerName: null,
+          familyName: null,
+          memberName: null,
           action: 'DEACTIVATE',
           before: { role: 'DRIVER', status: 'ACTIVE' },
           // Los ids guardados en el JSON salen como texto.
@@ -86,6 +89,8 @@ describe('registro de cambios (E-09, RN-71)', () => {
         entityId: company.id.toString(),
         passengerId: null,
         passengerName: null,
+        familyName: null,
+        memberName: null,
         action: 'UPDATE',
         before: { status: 'TRIAL' },
         after: { status: 'ACTIVE' },
@@ -161,6 +166,88 @@ describe('registro de cambios (E-09, RN-71)', () => {
       [valentina.id.toString(), 'Valentina Silva'],
       [tomas.id.toString(), 'Tomás Pérez'],
       [null, null],
+    ]);
+  });
+
+  it('[E-09] the due day and the payments of a family say the name of the family', async () => {
+    const { add, list, memory, company, other } = await world();
+    const silva = memory.addFamilyGroup(company.id, 'Familia Silva');
+    const rocha = memory.addFamilyGroup(company.id, 'Familia Rocha');
+    const foreign = memory.addFamilyGroup(other.id, 'Familia Ajena');
+    add('2026-12-10T12:00:00Z', {
+      entity: 'family',
+      entityId: silva.id,
+      before: { feeDueDay: null },
+      after: { feeDueDay: 5 },
+    });
+    add('2026-12-11T12:00:00Z', {
+      entity: 'fee_payment',
+      entityId: 50n,
+      action: 'CREATE',
+      before: null,
+      after: { familyId: rocha.id.toString(), month: '2026-12', paidOn: '2026-12-11', note: null },
+    });
+    // Deshacer un pago lo guarda en before.
+    add('2026-12-12T12:00:00Z', {
+      entity: 'fee_payment',
+      entityId: 50n,
+      action: 'DEACTIVATE',
+      before: { familyId: silva.id.toString(), month: '2026-12', paidOn: '2026-12-11', note: null },
+      after: null,
+    });
+    // Un id de otra empresa (RN-08) o un pago sin familia guardada no tienen nombre.
+    add('2026-12-13T12:00:00Z', { entity: 'family', entityId: foreign.id });
+    add('2026-12-14T12:00:00Z', { entity: 'fee_payment', entityId: 51n, before: null, after: { month: '2026-12' } });
+    add('2026-12-15T12:00:00Z', { entity: 'fee_payment', entityId: 52n, before: null, after: null });
+    // Otra tabla con el mismo id que una familia no la nombra.
+    add('2026-12-16T12:00:00Z', { entity: 'vehicle', entityId: silva.id });
+
+    const response = await list();
+    expect(
+      changeLogListSchema
+        .parse(response.body)
+        .data.map(({ entity, familyName, memberName }) => [entity, familyName, memberName]),
+    ).toEqual([
+      ['vehicle', null, null],
+      ['fee_payment', null, null],
+      ['fee_payment', null, null],
+      ['family', null, null],
+      ['fee_payment', 'Familia Silva', null],
+      ['fee_payment', 'Familia Rocha', null],
+      ['family', 'Familia Silva', null],
+    ]);
+  });
+
+  it('[E-09] [RN-71] a change of a team member says who, also after the member is deactivated', async () => {
+    const { add, list, api, bearer, driver, admin, other, memberId, userWith, memory } = await world();
+    // Todos los usuarios de prueba se llaman Ana Pérez: el conductor, otro nombre.
+    Object.assign(
+      memory.users.find((user) => user.id === driver.userId)!,
+      { firstName: 'Juan', lastName: 'Gómez' },
+    );
+    const driverMember = memberId(driver.userId, 'DRIVER');
+    const adminMember = memberId(admin.userId, 'ADMIN');
+    const outsider = await userWith(['DRIVER'], other.id);
+    add('2026-12-10T12:00:00Z', { entity: 'company_member', entityId: adminMember, action: 'CREATE' });
+    add('2026-12-11T12:00:00Z', { entity: 'company_member', entityId: memberId(outsider.userId, 'DRIVER', other.id) });
+    add('2026-12-12T12:00:00Z', { entity: 'vehicle', entityId: driverMember });
+    const deactivated = await api()
+      .patch(`/api/v1/members/${driverMember}`)
+      .set(bearer(admin.token))
+      .send({ status: 'INACTIVE' });
+    expect(deactivated.status).toBe(200);
+
+    const response = await list();
+    expect(response.status).toBe(200);
+    expect(
+      changeLogListSchema
+        .parse(response.body)
+        .data.map(({ entity, action, memberName }) => [entity, action, memberName]),
+    ).toEqual([
+      ['company_member', 'DEACTIVATE', 'Juan Gómez'],
+      ['vehicle', 'UPDATE', null],
+      ['company_member', 'UPDATE', null],
+      ['company_member', 'CREATE', 'Ana Pérez'],
     ]);
   });
 

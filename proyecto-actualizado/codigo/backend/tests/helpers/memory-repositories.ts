@@ -1457,6 +1457,19 @@ export function memoryRepositories() {
           }),
         };
       },
+      async namesOf(scope, { familyIds, memberIds }) {
+        const inCompany = <T extends { id: bigint; companyId: bigint }>(rows: T[], ids: bigint[]) =>
+          rows.filter((row) => row.companyId === scope.companyId && ids.includes(row.id));
+        return {
+          families: new Map(inCompany(families, familyIds).map((family) => [family.id, family.name])),
+          members: new Map(
+            inCompany(members, memberIds).map((member) => {
+              const user = find(member.userId)!;
+              return [member.id, `${user.firstName} ${user.lastName}`];
+            }),
+          ),
+        };
+      },
     },
 
     parameters: {

@@ -445,7 +445,7 @@ Historial (P-07, 30/12): `GET /membership/months` trae los meses de la empresa a
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/change-log` | Bajas y cambios de la empresa, con filtro por entidad, pasajero y fechas. Lo que hace el sistema solo figura con el autor «Sistema». | AE | E-09 |
+| GET | `/change-log` | Bajas y cambios de la empresa, con filtro por entidad, pasajero y fechas. Lo que hace el sistema solo figura con el autor «Sistema». Cada fila trae el nombre de su pasajero (`passengerName`), de su familia en el vencimiento y los pagos de la cuota (`familyName`) y del miembro del equipo en sus altas, cambios y bajas (`memberName`), aunque estén dados de baja. | AE | E-09 |
 
 ### 19. Administración del sistema · `/admin`
 
