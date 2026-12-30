@@ -189,6 +189,14 @@ const ENDPOINTS: {
     doc8: ['SYSTEM_ADMIN'],
     body: { validTo: '2027-12-31' },
   },
+  { method: 'get', path: '/admin/memberships', action: 'admin.membership.list', doc8: ['SYSTEM_ADMIN'] },
+  {
+    method: 'post',
+    path: '/admin/memberships/:month/payments',
+    action: 'admin.membership.pay',
+    doc8: ['SYSTEM_ADMIN'],
+  },
+  { method: 'get', path: '/membership/months', action: 'membership.months', doc8: ['ADMIN'] },
   { method: 'get', path: '/admin/parameters', action: 'admin.parameter.list', doc8: ['SYSTEM_ADMIN'] },
   {
     method: 'put',
@@ -574,6 +582,18 @@ describe('matriz de permisos (A-11)', () => {
       return { ':tier': (tier as { id: bigint }).id };
     };
 
+    /** Un mes sin pagar de la empresa, para pagarlo (P-18). */
+    let months = 0;
+    const freshMonth = async () => {
+      const startsOn = `2030-${String(++months).padStart(2, '0')}-01`;
+      const tier = (await freshTier())[':tier'];
+      await memory.repositories.membership.createPeriod(
+        { companyId: world.company.id },
+        { startsOn, endsOn: startsOn, dueOn: startsOn, priceTierId: tier, peakPassengers: 0, amountUsd: '10.00' },
+      );
+      return memory.periods.at(-1)!.id;
+    };
+
     const driverId = BigInt((await api().get('/api/v1/me').set(bearer(tokens.DRIVER))).body.id);
     // Mensualidades prendidas, y el conductor ve y registra pagos (C-01, C-12).
     await memory.repositories.fees.saveSettings(
@@ -657,6 +677,7 @@ describe('matriz de permisos (A-11)', () => {
           ...((endpoint.path.startsWith('/routes') || endpoint.path.startsWith('/trips')) && freshRoute()),
           ...(endpoint.path.includes('/trips/:') && (await freshTrip())),
           ...(endpoint.path.startsWith('/admin/price-tiers') && (await freshTier())),
+          ...(endpoint.path.includes(':month') && { ':month': await freshMonth() }),
           ...(endpoint.path.includes(':terms') && {
             ':terms': (
               await memory.repositories.terms.create({

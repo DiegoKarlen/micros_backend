@@ -435,6 +435,8 @@ Lo que ve la empresa de su membresía con el sistema.
 | GET | `/membership/plan` | "Tu plan": pasajeros activos, franja, monto, días de prueba, vencimiento y estado. | AE | P-17, P-14 |
 | GET | `/membership/months` | Historial: cada mes pagado o no, con pasajeros, franja y monto. | AE | P-07 |
 
+Historial (P-07, 30/12): `GET /membership/months` trae los meses de la empresa activa con lo mismo que `GET /admin/memberships`.
+
 ### 18. Registro de cambios · `/change-log`
 
 **ChangeLogController** → ChangeLogService.
@@ -470,6 +472,8 @@ Listado de empresas (P-03, 30/12): cada empresa con sus datos, `activePassengers
 | POST | `/admin/price-tiers/:id/close` | Cierra la vigencia de una franja. | AS | RN-11 |
 | GET | `/admin/memberships?month=&status=` | Meses de membresía de todas las empresas. | AS | P-07 |
 | POST | `/admin/memberships/:id/payments` | Registra el pago de un mes (manual). Reactiva la empresa si estaba suspendida. | AS | P-18, P-16 |
+
+Meses y pagos (P-07, P-18, P-16, RN-12, D-56, 30/12): `GET /admin/memberships` trae los meses (períodos) de todas las empresas, del más nuevo al más viejo y, el mismo día, por nombre; `month` (AAAA-MM) filtra por el mes en que empieza y `status` por `IN_PROGRESS` (en curso, todavía sin pagar), `UNPAID` (terminó sin pagar) o `PAID`. Cada uno trae la empresa, sus fechas (`startsOn`, `endsOn`, `dueOn`), los pasajeros, la franja, el monto y el pago (`method`, `paidOn`, `reference` y quién lo registró), o null. No hay saldo. `POST /admin/memberships/:id/payments` recibe `paidOn` (hoy en la zona de la empresa si no viene; un día que no llegó responde 400) y `reference` (hasta 120 letras): marca el mes pagado, guarda el pago `MANUAL` y deja la fila en el registro de cambios. Un mes ya pagado responde 409 `MEMBERSHIP_ALREADY_PAID`, también con dos pedidos a la vez. Si la empresa estaba suspendida por falta de pago y ya no debe ningún mes vencido (sin pagar, con vencimiento hoy o antes), se reactiva en el momento, con su fila en el registro de cambios; suspendida a mano, sigue suspendida. **Servicio:** `MembershipService`.
 
 Franjas (P-05, RN-11, 30/12): una franja va de `minPassengers` a `maxPassengers` (null: sin tope), con `priceUsd` (hasta dos decimales, se devuelve como texto, «120.00») y `validFrom`. Se crea sin fin; no se puede cruzar con otra que cubra alguna de esas cantidades desde ese día (409 `PRICE_TIER_OVERLAP`). Para cambiar un precio se cierra la actual con `validTo` (el último día en que vale, no antes de `validFrom`; una cerrada responde 409 `PRICE_TIER_CLOSED`) y se crea otra desde el día siguiente. No se cambian ni se borran. La lista trae todas, por cantidad de pasajeros y, en cada una, la más nueva primero. **Servicio:** `PriceTierService`.
 
