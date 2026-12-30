@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, can, PERMISSIONS, ROLES, type Action, type Role } from '../src/lib/permissions';
 import { routeDocs } from '../src/routes';
+import { DEFAULT_FEE_SETTINGS } from '../src/services/fee.service';
 import { companyWorld } from './helpers/companies';
 
 /**
@@ -96,9 +97,22 @@ const ENDPOINTS: {
       repeatEveryDays: 3,
       reminderTime: '09:00',
       reminderText: 'Vence la cuota.',
-      driverPermission: 'NONE',
+      // Lo que necesitan los endpoints de pagos que vienen después.
+      driverPermission: 'VIEW_AND_RECORD',
     },
   },
+  { method: 'get', path: '/fees/families', action: 'fee.family.list', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/fees/families/export', action: 'fee.family.export', doc8: ['ADMIN'] },
+  { method: 'get', path: '/fees/families/:family', action: 'fee.family.read', doc8: ['ADMIN', 'DRIVER', 'GUARDIAN'] },
+  {
+    method: 'patch',
+    path: '/fees/families/:family',
+    action: 'fee.family.update',
+    doc8: ['ADMIN'],
+    body: { dueDay: 5 },
+  },
+  { method: 'post', path: '/fees/families/:family/payments', action: 'fee.payment.create', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'delete', path: '/fees/payments/:payment', action: 'fee.payment.undo', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'get', path: '/members', action: 'member.list', doc8: ['ADMIN'] },
   { method: 'get', path: '/members/:member', action: 'member.read', doc8: ['ADMIN'] },
   {
@@ -360,6 +374,18 @@ const ENDPOINTS: {
   { method: 'delete', path: '/routes/:route', action: 'route.delete', doc8: ['ADMIN'] },
   { method: 'get', path: '/places?search=colegio', action: 'place.search', doc8: ['ADMIN', 'GUARDIAN'] },
   { method: 'get', path: '/change-log', action: 'changeLog.list', doc8: ['ADMIN'] },
+  {
+    method: 'get',
+    path: '/notifications',
+    action: 'notification.list',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
+  {
+    method: 'post',
+    path: '/notifications/read-all',
+    action: 'notification.markRead',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
 ];
 
 describe('matriz de permisos (A-11)', () => {
@@ -412,7 +438,11 @@ describe('matriz de permisos (A-11)', () => {
     const { memory } = world;
     /** Un pasajero nuevo de una familia con documento, domicilio y un cambio pendiente; `userId` es su familia. */
     const freshChild = async (role: Role) => {
-      const passenger = memory.addPassenger(world.company.id, { documentNumber: `D${++plates}` });
+      // Activo desde antes, para que su familia deba la cuota (C-04).
+      const passenger = memory.addPassenger(world.company.id, {
+        documentNumber: `D${++plates}`,
+        activatedAt: new Date('2026-11-01T12:00:00Z'),
+      });
       if (role === 'GUARDIAN' || role === 'AUTHORIZED') memory.addFamily(users[role], passenger.id, role);
       memory.addFamily(relative.userId, passenger.id, 'AUTHORIZED');
       const address = memory.addAddress(passenger.familyId);
@@ -434,7 +464,17 @@ describe('matriz de permisos (A-11)', () => {
         direction: 'OUTBOUND',
         canceled: false,
       });
+      // Un pago que registró el conductor: lo puede deshacer (C-04).
+      const payment = await memory.repositories.fees.createPayment(scope, {
+        familyId: passenger.familyId,
+        month: '2026-11',
+        paidOn: '2026-11-05',
+        note: null,
+        recordedBy: driverId,
+        createdAt: new Date(),
+      });
       return {
+        ':payment': payment.id,
         ':kid': passenger.id,
         ':absence': absence.id,
         ':dateChange': dateChange,
@@ -446,6 +486,15 @@ describe('matriz de permisos (A-11)', () => {
     };
 
     const driverId = BigInt((await api().get('/api/v1/me').set(bearer(tokens.DRIVER))).body.id);
+    // Mensualidades prendidas, y el conductor ve y registra pagos (C-01, C-12).
+    await memory.repositories.fees.saveSettings(
+      { companyId: world.company.id },
+      {
+        enabled: true,
+        enabledOn: '2026-01-01',
+        settings: { ...DEFAULT_FEE_SETTINGS, driverPermission: 'VIEW_AND_RECORD' },
+      },
+    );
     /** Un recorrido y un borrador completos, con su conductor. */
     const freshRoute = () => {
       const rider = () => {
@@ -568,6 +617,8 @@ describe('matriz de permisos (A-11)', () => {
         .replace(/:relative/, '{userId}')
         .replace(/:absence/, '{absenceId}')
         .replace(/:dateChange/, '{changeId}')
+        .replace(/:payment/, '{paymentId}')
+        .replace(/\/fees\/families\/:family/, '/fees/families/{familyId}')
         .replace(/:rider/, '{passengerId}')
         .replace(/:emptyStop/, '{stopId}')
         .replace(/:tripStop|:backStop/, '{tripStopId}')

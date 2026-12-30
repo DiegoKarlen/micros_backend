@@ -103,7 +103,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 **Lo que hace el sistema solo** (una tarea programada) se guarda con `userId: null`: la API lo devuelve con `user: null` y `author: 'Sistema'` (`SYSTEM_AUTHOR`). Lo que hace una persona lleva `author` con su nombre y apellido.
 
-`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
+`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45), el nombre y apellido del pasajero (`passengerName`, aunque esté dado de baja; nulo sin `passengerId`, sale en la misma consulta) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
 
 ## Vehículos y destinos (E-03, R-14)
 
@@ -143,11 +143,26 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **La cola sin señal (V-13):** las marcas se aplican por `capturedAt`; una más vieja que la última del pasajero queda en el historial sin cambiar su estado. Un `clientId` repetido no se guarda dos veces. Las que no valen vuelven en `rejected` y no frenan el resto del lote. Repetir «Llegué a», «Salí de», terminar o cancelar no cambia nada.
 - **`LocationService`** guarda los puntos del GPS (`locations.save`, con `skipDuplicates` sobre el índice único `trip_id, captured_at`: la cola se puede reenviar entera) y arma el camino con sus kilómetros (`distanceMeters` de `lib/places.ts`, punto a punto). Uno terminado acepta los puntos tomados hasta `finishedAt`; uno cancelado, 409 (RN-44).
 - **Excel (H-07):** `ExportService.trips` pide el historial a `TripService.list` de a `EXPORT_PAGE_SIZE` hasta tenerlo todo y lo arma con `lib/spreadsheet.ts` (exceljs), que sirve para cualquier planilla de una hoja (C-05). El controller manda el archivo con `res.attachment`.
-- Los avisos (N-01 y los demás) todavía no salen: llegan con el módulo de avisos.
+- **Avisos del viaje (N-01, N-03 a N-06, N-15, N-16):** `services/trip-notices.ts` arma el texto y a quién va; `TripService.start` y `MarkService` lo llaman después de su transacción. Una marca que corrige otra de la que la familia ya tuvo aviso retira ese aviso (`notifications.withdraw`) y manda la corrección. `AbsenceService` le avisa al conductor al crear o cancelar una ausencia (N-08, `daysText`). `LocationService.save` llama a `ArrivingNotices.check` con la última posición (N-02): línea recta a la velocidad del GPS (`minutesAway`), una vez por persona (se mira en `notification`). «Viaje demorado» (N-07) todavía no sale.
+
+## Dispositivos y preferencias de avisos (A-12, F-13)
+
+- **`DeviceService`** guarda el token de push atado a la sesión (`session.device_id`): `sessions.revokeFamily` lo borra al cerrar sesión, solo si sigue siendo de esa persona. El token es único: si lo registra otra cuenta, pasa a ella. Un token nuevo para la misma sesión borra el viejo.
+- **`NotificationPreferenceService`**: sin fila en `notification_preference`, el tipo está prendido; los minutos de «llegando» están en `user.arriving_notice_minutes`. Son de la persona: no usan la empresa activa.
+
+## Avisos (F-12, N-09, N-14)
+
+- **`NotificationService.notify(scope, notice)`** es lo que usan los demás services para avisar: filtra a quien apagó el tipo (`notificationPreferences.disabledFor`, RN-53), guarda un aviso por persona y se lo pasa a `PushService`. Nunca tira: un error queda en el log (`notification failed`). Se llama después de la transacción de la acción.
+- **`lib/push.ts`** define `PushSender`. Cuál servicio se usa está pendiente; `index.ts` pasa `push: null` y los avisos quedan solo en la bandeja. Los tests usan `MemoryPushSender` (`testServices().push`): `sent`, `answers` por token y `down`.
+- **`PushService`** deja cada intento en `push_delivery` y borra los tokens con `invalidToken` (N-14).
 
 ## Mensualidades (C-01 a C-12)
 
 - **`FeeService`** (doc 8, módulo 16). La configuración (C-01) es `company.fees_enabled` más la fila de `fee_settings`; sin fila, vale `DEFAULT_FEE_SETTINGS`. `fees.saveSettings` cambia las dos en la misma transacción y el service deja la fila de `change_log` (`fee_settings`), salvo que no cambie nada.
+- **Estado de una familia (C-03, D-51):** la cuenta es pura, en `lib/fees.ts` (`feeStateOf`): se paga por mes adelantado y se debe desde el mes del primer chico activo o desde el primer vencimiento a partir de `fee_settings.enabled_on` (la primera vez que se prendió), el más tarde. No se guarda: sale de los pagos sin deshacer.
+- **Pagos (C-04):** `recordPayment` y `undoPayment` bloquean la familia (`fees.lockFamily`, `SELECT … FOR UPDATE`), así dos pagos a la vez no marcan el mismo mes. Deshacer marca `undone_at` con un `updateMany` condicionado: repetirlo no deja otra fila en el registro.
+- **Listado y Excel (C-05, C-11):** `fees.familyFees` trae las familias con algún chico activo (por recorrido o por conductor, con sus pagos sin deshacer) y el service calcula el estado de cada una con la misma cuenta que la cuota; el resumen se cuenta antes del filtro de estado. El Excel usa `lib/spreadsheet.ts`, como el de viajes.
+- **Quién llega (C-09, C-12):** `reach` en el service. El conductor, según `driverPermission`, solo a las familias con un chico en sus recorridos; el responsable, a la suya con `familyAccess` (solo ve a sus hijos). Con el módulo apagado, 404 para todos.
 
 ## Mensajes rápidos (N-12, V-19)
 

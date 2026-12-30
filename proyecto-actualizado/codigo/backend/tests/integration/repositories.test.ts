@@ -124,6 +124,19 @@ describe('member repository (E-02, RN-07, RN-08, RN-09)', () => {
     expect(await members.findById(sur.scope, member.id)).toMatchObject({ id: member.id, role: 'DRIVER' });
     expect(await members.findById(sur.scope, theirs.id)).toBeNull();
     expect((await members.routesOf(sur.scope, driver.id)).map((r) => r.name)).toEqual(['Ida', 'Vuelta']);
+    // De varios conductores en una sola consulta, solo los de la empresa activa (E-02, RN-08).
+    const idle = await person();
+    const byDriver = await members.routesOfDrivers(sur.scope, [driver.id, idle.id]);
+    expect([...byDriver.keys()]).toEqual([driver.id]);
+    expect(byDriver.get(driver.id)!.map((r) => [r.name, r.direction, r.status])).toEqual([
+      ['Ida', 'OUTBOUND', 'DRAFT'],
+      ['Vuelta', 'OUTBOUND', 'DRAFT'],
+    ]);
+    expect(byDriver.get(driver.id)![0]!.id).toBe(ida.id);
+    expect((await members.routesOfDrivers(other.scope, [driver.id])).get(driver.id)!.map((r) => r.name)).toEqual([
+      'Otra',
+    ]);
+    expect((await members.routesOfDrivers(sur.scope, [])).size).toBe(0);
 
     expect(await members.hasTripInProgress(sur.scope, driver.id)).toBe(false);
     const vehicle = await client.vehicle.create({
@@ -346,6 +359,17 @@ describe('company and company access repositories (P-01, E-01, A-02, A-04, RN-05
         [suspended.id, 'SUSPENDED', ['DRIVER']],
       ]),
     );
+    // La zona horaria de cada empresa sale en la misma consulta (E-09, RNF-19).
+    await client.company.update({ where: { id: trial.id }, data: { timeZone: 'America/Santiago' } });
+    const zones = (await companyAccess.listCompanies(someone.id)).map((c) => [c.id, c.timeZone]);
+    expect(zones).toEqual(
+      expect.arrayContaining([
+        [open.id, 'America/Montevideo'],
+        [trial.id, 'America/Santiago'],
+        [suspended.id, 'America/Montevideo'],
+      ]),
+    );
+    expect(zones).toHaveLength(3);
   });
 
   it('[RN-07] [D-44] the companies where a person is the only active administrator, whatever their status', async () => {
@@ -714,6 +738,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       entity: 'invitation',
       entityId: 1n,
       passengerId: null,
+      passenger: null,
       action: 'UPDATE',
       before: { n: 1 },
       after: { n: '2' },
@@ -734,6 +759,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     const ana = await person();
     const tomas = await sur.passenger();
     const sofia = await sur.passenger({ firstName: 'Sofía' });
+    const tomasName = { firstName: tomas.firstName, lastName: tomas.lastName };
     const record = (entity: string, entityId: bigint, passengerId: bigint | null, minute: number) =>
       repositories.changeLog.record(
         { companyId: sur.id, userId: ana.id, entity, entityId, passengerId, action: 'UPDATE' },
@@ -753,6 +779,11 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       ['passenger', tomas.id],
     ]);
     expect(await of(sofia.id)).toEqual([['passenger', sofia.id]]);
+    // El nombre sale con la misma consulta, aunque el pasajero esté dado de baja (E-09).
+    await client.passenger.update({ where: { id: sofia.id }, data: { status: 'INACTIVE', deactivatedAt: now } });
+    expect(
+      (await repositories.changeLog.list(sur.scope, { page: 1, pageSize: 50 })).data.map((row) => row.passenger),
+    ).toEqual([null, { firstName: 'Sofía', lastName: tomas.lastName }, tomasName, tomasName]);
     expect(
       await client.changeLog.findMany({
         where: { companyId: sur.id, entity: 'company' },
@@ -1540,7 +1571,7 @@ describe('address repository (E-05, E-14, RN-23)', () => {
   it('[C-01] saves the fee settings of the active company and turns the module on and off', async () => {
     const [sur, other] = [await company(), await company()];
     const { fees } = repositories;
-    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, settings: null });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, enabledOn: null, settings: null });
     const settings = {
       dueDay: 5,
       reminderDaysBefore: 2,
@@ -1550,14 +1581,138 @@ describe('address repository (E-05, E-14, RN-23)', () => {
       reminderText: 'Vence la cuota.',
       driverPermission: 'VIEW_AND_RECORD' as const,
     };
-    await fees.saveSettings(sur.scope, true, settings);
-    expect(await fees.settings(sur.scope)).toEqual({ enabled: true, settings });
-    await fees.saveSettings(sur.scope, false, { ...settings, dueDay: 28, reminderTime: '00:00' });
-    expect(await fees.settings(sur.scope)).toEqual({
-      enabled: false,
-      settings: { ...settings, dueDay: 28, reminderTime: '00:00' },
+    await fees.saveSettings(sur.scope, { enabled: true, enabledOn: '2026-12-29', settings });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: true, enabledOn: '2026-12-29', settings });
+    const later = { ...settings, dueDay: 28, reminderTime: '00:00' };
+    await fees.saveSettings(sur.scope, { enabled: false, enabledOn: '2026-12-29', settings: later });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, enabledOn: '2026-12-29', settings: later });
+    expect(await fees.settings(other.scope)).toEqual({ enabled: false, enabledOn: null, settings: null });
+  });
+
+  it('[C-02] [C-04] [C-10] a family with its children, due day and payments, newest first; undoing only once', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { fees } = repositories;
+    const admin = await person({ firstName: 'Marta', lastName: 'Gómez' });
+    const leo = await sur.passenger({ firstName: 'Leo', status: 'READY' });
+    const ana = await sur.passenger({ firstName: 'Ana' });
+    const activatedAt = new Date('2026-11-20T12:00:00.000Z');
+    await client.passenger.update({ where: { id: leo.id }, data: { activatedAt } });
+    const at = (minute: number) => new Date(`2026-12-29T12:${String(minute).padStart(2, '0')}:00.000Z`);
+    const data = { familyId: sur.family.id, paidOn: '2026-12-29', recordedBy: admin.id };
+    const november = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-11',
+      note: 'Efectivo',
+      createdAt: at(1),
     });
-    expect(await fees.settings(other.scope)).toEqual({ enabled: false, settings: null });
+    expect(november).toEqual({
+      id: expect.any(BigInt),
+      familyId: sur.family.id,
+      month: '2026-11',
+      paidOn: '2026-12-29',
+      note: 'Efectivo',
+      recordedBy: { id: admin.id, firstName: 'Marta', lastName: 'Gómez' },
+      createdAt: at(1),
+      undoneAt: null,
+    });
+    const december = await fees.createPayment(sur.scope, { ...data, month: '2026-12', note: null, createdAt: at(2) });
+    await expect(
+      fees.createPayment(other.scope, { ...data, month: '2027-01', note: null, createdAt: at(3) }),
+    ).rejects.toMatchObject({ code: 'P2025' });
+
+    await fees.setDueDay(sur.scope, sur.family.id, 5);
+    await fees.setDueDay(other.scope, sur.family.id, 20);
+    expect(await fees.familyFee(sur.scope, sur.family.id)).toEqual({
+      id: sur.family.id,
+      name: sur.family.name,
+      feeDueDay: 5,
+      passengers: [
+        { id: ana.id, firstName: 'Ana', lastName: ana.lastName, activatedAt: null, deactivatedAt: null },
+        { id: leo.id, firstName: 'Leo', lastName: leo.lastName, activatedAt, deactivatedAt: null },
+      ],
+      payments: [december, november],
+    });
+    expect(await fees.familyFee(other.scope, sur.family.id)).toBeNull();
+
+    expect(await fees.findPayment(sur.scope, november.id)).toEqual(november);
+    expect(await fees.findPayment(other.scope, november.id)).toBeNull();
+    expect(await fees.undoPayment(other.scope, november.id, at(4))).toBe(false);
+    expect(await fees.undoPayment(sur.scope, november.id, at(4))).toBe(true);
+    expect(await fees.undoPayment(sur.scope, november.id, at(5))).toBe(false);
+    expect(await fees.findPayment(sur.scope, november.id)).toEqual({ ...november, undoneAt: at(4) });
+    await fees.setDueDay(sur.scope, sur.family.id, null);
+    expect((await fees.familyFee(sur.scope, sur.family.id))!.feeDueDay).toBeNull();
+    // Bloquear la familia dentro de una transacción no falla.
+    await repositories.transactions.run((tx) => fees.lockFamily(sur.scope, sur.family.id, tx));
+  });
+
+  it('[C-05] [C-12] lists the families with an active child, by name, by route and by driver', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { fees } = repositories;
+    const [driver, admin] = [await person(), await person()];
+    const activatedAt = new Date('2026-11-20T12:00:00.000Z');
+    const familyWith = async (name: string, data: { activatedAt?: Date | null; deactivatedAt?: Date } = {}) => {
+      const family = await client.family.create({ data: { companyId: sur.id, name } });
+      const passenger = await client.passenger.create({
+        data: {
+          companyId: sur.id,
+          familyId: family.id,
+          firstName: name,
+          lastName: 'Pérez',
+          destinationId: sur.destination.id,
+          status: 'READY',
+          activatedAt,
+          ...data,
+        },
+      });
+      return { family, passenger };
+    };
+    const zeta = await familyWith('Zeta');
+    await familyWith('Alfa');
+    await familyWith('Sin activar', { activatedAt: null });
+    await familyWith('De baja', { deactivatedAt: activatedAt });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: 'Ida',
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+        driverId: driver.id,
+      },
+    });
+    await client.routeAssignment.create({
+      data: { routeId: route.id, passengerId: zeta.passenger.id, createdBy: admin.id },
+    });
+    const data = { familyId: zeta.family.id, paidOn: '2026-12-01', recordedBy: admin.id, note: null };
+    const paid = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-11',
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+    });
+    const undone = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-12',
+      createdAt: new Date('2026-12-02T12:00:00Z'),
+    });
+    await fees.undoPayment(sur.scope, undone.id, new Date());
+
+    const all = await fees.familyFees(sur.scope, {});
+    expect(all.map((one) => one.name)).toEqual(['Alfa', 'Zeta']);
+    expect(all[1]).toEqual({
+      id: zeta.family.id,
+      name: 'Zeta',
+      feeDueDay: null,
+      passengers: [{ id: zeta.passenger.id, firstName: 'Zeta', lastName: 'Pérez', activatedAt, deactivatedAt: null }],
+      // Solo los pagos sin deshacer.
+      payments: [paid],
+    });
+    expect(all[0]!.payments).toEqual([]);
+    expect((await fees.familyFees(sur.scope, { routeId: route.id })).map((one) => one.name)).toEqual(['Zeta']);
+    expect((await fees.familyFees(sur.scope, { driverId: driver.id })).map((one) => one.name)).toEqual(['Zeta']);
+    expect(await fees.familyFees(sur.scope, { driverId: admin.id })).toEqual([]);
+    expect(await fees.familyFees(sur.scope, { routeId: route.id, driverId: admin.id })).toEqual([]);
+    expect(await fees.familyFees(other.scope, { routeId: route.id })).toEqual([]);
   });
 
   it('[H-03] the attendance of a passenger: her trips in the period and the absences that touch it', async () => {
@@ -1725,5 +1880,294 @@ describe('quick messages (N-12)', () => {
     expect(await texts()).toEqual([...general, 'Se rompió el micro']);
     expect(await quickMessages.find(scope, first.id)).toBeNull();
     expect((await client.quickMessage.findUnique({ where: { id: first.id } }))!.active).toBe(false);
+describe('device and notification preference repositories (A-12, F-13)', () => {
+  const sessionOf = async (userId: bigint) => {
+    const tokenFamily = crypto.randomUUID();
+    await client.session.create({
+      data: { userId, tokenFamily, tokenHash: crypto.randomUUID().padEnd(64, '0'), expiresAt: new Date('2027-01-01') },
+    });
+    return tokenFamily;
+  };
+  const deviceOf = (pushToken: string) => client.device.findUnique({ where: { pushToken } });
+
+  it('[A-12] registers a token for a session, moves it to another account and replaces the old one', async () => {
+    const { devices, sessions } = repositories;
+    const [ana, beto] = [await person(), await person()];
+    const [anaSession, betoSession] = [await sessionOf(ana.id), await sessionOf(beto.id)];
+    const now = new Date('2026-12-16T12:00:00.000Z');
+    const token = `ExponentPushToken[${crypto.randomUUID()}]`;
+    await devices.register(ana.id, anaSession, { pushToken: token, platform: 'ANDROID' }, now);
+    const first = (await deviceOf(token))!;
+    expect(first).toMatchObject({ userId: ana.id, platform: 'ANDROID', lastUsedAt: now });
+    expect((await client.session.findFirst({ where: { tokenFamily: anaSession } }))!.deviceId).toBe(first.id);
+
+    // Otra cuenta en el mismo celular se lo lleva; cerrar la sesión de la primera no lo borra.
+    const later = new Date('2026-12-16T13:00:00.000Z');
+    await devices.register(beto.id, betoSession, { pushToken: token, platform: 'IOS' }, later);
+    expect(await deviceOf(token)).toMatchObject({ id: first.id, userId: beto.id, platform: 'IOS', lastUsedAt: later });
+    await sessions.revokeFamily(ana.id, anaSession, later);
+    expect(await deviceOf(token)).not.toBeNull();
+
+    // Un token nuevo para la misma sesión reemplaza al viejo.
+    const fresh = `${token}-nuevo`;
+    await devices.register(beto.id, betoSession, { pushToken: fresh, platform: 'IOS' }, later);
+    expect(await deviceOf(token)).toBeNull();
+    expect((await client.session.findFirst({ where: { tokenFamily: betoSession } }))!.deviceId).toBe(
+      (await deviceOf(fresh))!.id,
+    );
+
+    await devices.remove(ana.id, fresh);
+    expect(await deviceOf(fresh)).not.toBeNull();
+    await devices.remove(beto.id, fresh);
+    expect(await deviceOf(fresh)).toBeNull();
+  });
+
+  it('[F-13] saves the «arriving» minutes and each type on or off, per person', async () => {
+    const { notificationPreferences } = repositories;
+    const [ana, beto] = [await person(), await person()];
+    expect(await notificationPreferences.find(ana.id)).toEqual({ arrivingNoticeMinutes: 5, disabled: [] });
+    await notificationPreferences.save(ana.id, { arrivingNoticeMinutes: 12, types: { FEE: false, BOARDED: false } });
+    const saved = await notificationPreferences.find(ana.id);
+    expect({ ...saved, disabled: [...saved.disabled].sort() }).toEqual({
+      arrivingNoticeMinutes: 12,
+      disabled: ['BOARDED', 'FEE'],
+    });
+    await notificationPreferences.save(ana.id, { types: { FEE: true } });
+    expect(await notificationPreferences.find(ana.id)).toEqual({ arrivingNoticeMinutes: 12, disabled: ['BOARDED'] });
+    expect(await notificationPreferences.find(beto.id)).toEqual({ arrivingNoticeMinutes: 5, disabled: [] });
+  });
+});
+
+describe('notification repository (F-12, N-09, N-14, RN-53)', () => {
+  const notice = (userId: bigint, title: string, createdAt: Date) => ({
+    userId,
+    type: 'BOARDED' as const,
+    title,
+    body: 'Subió al micro.',
+    passengerId: null,
+    tripId: null,
+    messageId: null,
+    data: title === 'Uno' ? { screen: 'trip' } : null,
+    createdAt,
+  });
+
+  it('[F-12] keeps the inbox of each person in the company, newest first, and marks it read', async () => {
+    const { notifications } = repositories;
+    const [ana, beto] = [await person(), await person()];
+    const [mine, other] = [await company(), await company()];
+    const scope = { companyId: mine.id };
+    const at = (minute: number) => new Date(`2026-12-16T12:0${minute}:00.000Z`);
+    const created = await notifications.create(scope, [notice(ana.id, 'Uno', at(1)), notice(ana.id, 'Dos', at(2))]);
+    expect(created.map(({ id: _id, ...row }) => row)).toEqual([
+      { ...notice(ana.id, 'Uno', at(1)), readAt: null, withdrawnAt: null },
+      { ...notice(ana.id, 'Dos', at(2)), readAt: null, withdrawnAt: null },
+    ]);
+    await notifications.create(scope, [notice(beto.id, 'De Beto', at(3))]);
+    const [foreign] = await notifications.create({ companyId: other.id }, [notice(ana.id, 'Otra', at(4))]);
+
+    const titles = async (page: { before?: bigint; limit: number }) =>
+      (await notifications.list(scope, ana.id, page)).map((one) => one.title);
+    expect(await titles({ limit: 10 })).toEqual(['Dos', 'Uno']);
+    expect(await titles({ limit: 1 })).toEqual(['Dos']);
+    expect(await titles({ before: created[1]!.id, limit: 10 })).toEqual(['Uno']);
+
+    await client.notification.update({ where: { id: created[0]!.id }, data: { withdrawnAt: at(5) } });
+    expect(await notifications.unreadCount(scope, ana.id)).toBe(1);
+    expect(await notifications.markRead(scope, ana.id, foreign!.id, at(6))).toBe(false);
+    expect(await notifications.markRead(scope, beto.id, created[1]!.id, at(6))).toBe(false);
+    expect(await notifications.markRead(scope, ana.id, created[1]!.id, at(6))).toBe(true);
+    expect(await notifications.markRead(scope, ana.id, created[1]!.id, at(7))).toBe(true);
+    expect((await notifications.list(scope, ana.id, { limit: 1 }))[0]!.readAt).toEqual(at(6));
+    expect(await notifications.unreadCount(scope, ana.id)).toBe(0);
+
+    await notifications.markAllRead(scope, ana.id, at(8));
+    const readAt = async (id: bigint) => (await client.notification.findUnique({ where: { id } }))!.readAt;
+    expect(await readAt(created[0]!.id)).toEqual(at(8));
+    expect(await readAt(foreign!.id)).toBeNull();
+    expect(await notifications.unreadCount(scope, beto.id)).toBe(1);
+  });
+
+  it('[N-14] [RN-53] the phones to push to, each try, the gone ones and who turned a type off', async () => {
+    const { notifications, devices, notificationPreferences } = repositories;
+    const [ana, beto] = [await person(), await person()];
+    const scope = { companyId: (await company()).id };
+    const now = new Date('2026-12-16T12:00:00.000Z');
+    const [tokenA, tokenB] = [crypto.randomUUID(), crypto.randomUUID()];
+    await devices.register(ana.id, crypto.randomUUID(), { pushToken: tokenA, platform: 'ANDROID' }, now);
+    await devices.register(beto.id, crypto.randomUUID(), { pushToken: tokenB, platform: 'IOS' }, now);
+    const phones = await devices.listForUsers([ana.id, beto.id]);
+    expect(phones.map(({ userId, pushToken }) => [userId, pushToken])).toEqual([
+      [ana.id, tokenA],
+      [beto.id, tokenB],
+    ]);
+
+    const [sent] = await notifications.create(scope, [notice(ana.id, 'Dos', now)]);
+    await notifications.recordDeliveries([
+      { notificationId: sent!.id, deviceId: phones[0]!.id, status: 'ACCEPTED', error: '', createdAt: now },
+      {
+        notificationId: sent!.id,
+        deviceId: phones[1]!.id,
+        status: 'FAILED',
+        error: 'DeviceNotRegistered',
+        createdAt: now,
+      },
+    ]);
+    const tries = await client.pushDelivery.findMany({ where: { notificationId: sent!.id }, orderBy: { id: 'asc' } });
+    expect(tries.map(({ deviceId, status, error }) => [deviceId, status, error])).toEqual([
+      [phones[0]!.id, 'ACCEPTED', ''],
+      [phones[1]!.id, 'FAILED', 'DeviceNotRegistered'],
+    ]);
+
+    await devices.removeByIds([phones[1]!.id]);
+    expect((await devices.listForUsers([ana.id, beto.id])).map((one) => one.pushToken)).toEqual([tokenA]);
+
+    await notificationPreferences.save(beto.id, { types: { BOARDED: false, FEE: true } });
+    expect(await notificationPreferences.disabledFor([ana.id, beto.id], 'BOARDED')).toEqual([beto.id]);
+    expect(await notificationPreferences.disabledFor([ana.id, beto.id], 'FEE')).toEqual([]);
+  });
+});
+
+describe('notification withdrawal (N-16)', () => {
+  it('[N-16] withdraws the notices of those types about a passenger in a trip, and only those', async () => {
+    const { notifications } = repositories;
+    const n = ++sequence;
+    const [ana, driver] = [await person(), await person()];
+    const sur = await company();
+    const vehicle = await client.vehicle.create({ data: { companyId: sur.id, licensePlate: `SBN${n}`, seats: 20 } });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: `Ida ${n}`,
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const trip = await client.trip.create({
+      data: {
+        companyId: sur.id,
+        routeId: route.id,
+        date: new Date('2026-12-16'),
+        direction: 'OUTBOUND',
+        status: 'IN_PROGRESS',
+        driverId: driver.id,
+        vehicleId: vehicle.id,
+        clientId: `20000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+        startedAt: new Date('2026-12-16T12:00:00Z'),
+      },
+    });
+    const [tomas, sol] = [await sur.passenger(), await sur.passenger()];
+    const scope = { companyId: sur.id };
+    const createdAt = new Date('2026-12-16T12:00:00Z');
+    const about = (type: 'BOARDED' | 'DEPARTED' | 'CORRECTION', passengerId: bigint) => ({
+      userId: ana.id,
+      type,
+      title: type,
+      body: '-',
+      passengerId,
+      tripId: trip.id,
+      messageId: null,
+      data: null,
+      createdAt,
+    });
+    const rows = await notifications.create(scope, [
+      about('BOARDED', tomas.id),
+      about('DEPARTED', tomas.id),
+      about('CORRECTION', tomas.id),
+      about('BOARDED', sol.id),
+    ]);
+    const now = new Date('2026-12-16T12:05:00Z');
+    const types = ['BOARDED' as const, 'CORRECTION' as const];
+    await notifications.withdraw(
+      { companyId: (await company()).id },
+      { tripId: trip.id, passengerId: tomas.id, types },
+      now,
+    );
+    await notifications.withdraw(scope, { tripId: trip.id, passengerId: tomas.id, types }, now);
+    await notifications.withdraw(
+      scope,
+      { tripId: trip.id, passengerId: tomas.id, types },
+      new Date('2026-12-16T12:09:00Z'),
+    );
+    const withdrawnAt = async () =>
+      (
+        await client.notification.findMany({
+          where: { id: { in: rows.map((row) => row.id) } },
+          orderBy: { id: 'asc' },
+        })
+      ).map((row) => row.withdrawnAt);
+    expect(await withdrawnAt()).toEqual([now, null, now, null]);
+  });
+});
+
+describe('arriving notices storage (N-02, RN-51)', () => {
+  it('[N-02] who already got it in a trip, each person minutes, and the first time it went out', async () => {
+    const { notifications, notificationPreferences, trips } = repositories;
+    const n = ++sequence;
+    const [ana, beto, driver] = [await person(), await person(), await person()];
+    const sur = await company();
+    const scope = { companyId: sur.id };
+    const vehicle = await client.vehicle.create({ data: { companyId: sur.id, licensePlate: `SBL${n}`, seats: 20 } });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: `Ida ${n}`,
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const trip = await client.trip.create({
+      data: {
+        companyId: sur.id,
+        routeId: route.id,
+        date: new Date('2026-12-16'),
+        direction: 'OUTBOUND',
+        status: 'IN_PROGRESS',
+        driverId: driver.id,
+        vehicleId: vehicle.id,
+        clientId: `30000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+        startedAt: new Date('2026-12-16T12:00:00Z'),
+      },
+    });
+    const stop = await client.tripStop.create({
+      data: { tripId: trip.id, sortOrder: 1, type: 'ADDRESS', name: 'Casa', lat: '-34.9', lng: '-56.1' },
+    });
+    const tomas = await sur.passenger();
+    const onTrip = await client.tripPassenger.create({
+      data: { tripId: trip.id, passengerId: tomas.id, homeStopId: stop.id, destinationStopId: stop.id },
+    });
+    const createdAt = new Date('2026-12-16T12:00:00Z');
+    const notice = (userId: bigint, type: 'ARRIVING' | 'BOARDED') => ({
+      userId,
+      type,
+      title: '-',
+      body: '-',
+      passengerId: tomas.id,
+      tripId: trip.id,
+      messageId: null,
+      data: null,
+      createdAt,
+    });
+    await notifications.create(scope, [notice(ana.id, 'ARRIVING'), notice(beto.id, 'BOARDED')]);
+    expect(await notifications.sentTo(scope, trip.id, 'ARRIVING')).toEqual([{ userId: ana.id, passengerId: tomas.id }]);
+    expect(await notifications.sentTo({ companyId: (await company()).id }, trip.id, 'ARRIVING')).toEqual([]);
+
+    await notificationPreferences.save(beto.id, { arrivingNoticeMinutes: 12, types: {} });
+    expect(await notificationPreferences.arrivingMinutes([ana.id, beto.id])).toEqual(
+      new Map([
+        [ana.id, 5],
+        [beto.id, 12],
+      ]),
+    );
+
+    const first = new Date('2026-12-16T12:05:00Z');
+    await trips.markArriving({ companyId: (await company()).id }, trip.id, [onTrip.id], first);
+    const notifiedAt = async () =>
+      (await client.tripPassenger.findUnique({ where: { id: onTrip.id } }))!.arrivingNotifiedAt;
+    expect(await notifiedAt()).toBeNull();
+    await trips.markArriving(scope, trip.id, [onTrip.id], first);
+    await trips.markArriving(scope, trip.id, [onTrip.id], new Date('2026-12-16T12:09:00Z'));
+    expect(await notifiedAt()).toEqual(first);
   });
 });

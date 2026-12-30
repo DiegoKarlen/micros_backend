@@ -30,6 +30,12 @@ export const PERMISSIONS = {
   'company.update': company('ADMIN'),
   'fee.settings.read': company('ADMIN'),
   'fee.settings.update': company('ADMIN'),
+  'fee.family.list': company('ADMIN', 'DRIVER'),
+  'fee.family.export': company('ADMIN'),
+  'fee.family.read': company('ADMIN', 'DRIVER', 'GUARDIAN'),
+  'fee.family.update': company('ADMIN'),
+  'fee.payment.create': company('ADMIN', 'DRIVER'),
+  'fee.payment.undo': company('ADMIN', 'DRIVER'),
   // 5. Miembros (E-02)
   'member.list': company('ADMIN'),
   'member.read': company('ADMIN'),
@@ -123,6 +129,9 @@ export const PERMISSIONS = {
   'trip.path': company('ADMIN'),
   // 13. Seguimiento (F-04 a F-10): la familia, solo de sus hijos (tracking.service).
   'tracking.read': company('GUARDIAN', 'AUTHORIZED'),
+  // 14. Avisos (F-12): cada uno ve los suyos en la empresa activa.
+  'notification.list': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
+  'notification.markRead': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
   // 15. Mensajes rápidos (N-12, V-19).
   'quickMessage.list': company('ADMIN', 'DRIVER'),
   'quickMessage.create': company('ADMIN'),
