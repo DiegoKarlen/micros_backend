@@ -229,7 +229,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     exports: createExportService({ trips, companies: repositories.companies, clock: deps.clock }),
     marks: createMarkService({ ...shared, tripNotices }),
     locations: createLocationService(shared),
-    absences: createAbsenceService({ ...shared, routeEditor }),
+    absences: createAbsenceService({ ...shared, routeEditor, notifications }),
     tracking: createTrackingService({ ...shared, routeEditor, distances: deps.distances }),
   };
 }
