@@ -75,7 +75,9 @@ describe('team', () => {
     ]);
     expect(membersAsked(api).sort()).toEqual(['ADMIN ACTIVE 1', 'DRIVER ACTIVE 1']);
     expect(screen.getByRole('switch', { name: 'Yo manejo' })).not.toBeChecked();
-    expect(screen.getByRole('link', { name: 'Invitaciones' })).toHaveAttribute('href', '/invitations');
+    // La nota al pie, además del enlace del menú.
+    const note = within(screen.getByRole('main')).getByRole('link', { name: 'Invitaciones' });
+    expect(note).toHaveAttribute('href', '/invitations');
     expect(screen.getByRole('link', { name: 'Equipo' })).toHaveAttribute('aria-current', 'page');
   });
 
