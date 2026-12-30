@@ -9,6 +9,7 @@ import { createRealtime } from './lib/realtime';
 import { attachSocketServer } from './realtime/socket-server';
 import { createMailer } from './lib/mailer';
 import { createPlaceFinder } from './lib/places';
+import { createPushSender } from './lib/push';
 import { createRouteDistances } from './lib/route-distances';
 import { createScheduler } from './lib/scheduler';
 import { createShutdown } from './lib/shutdown';
@@ -31,8 +32,7 @@ const services = createServices(createRepositories(prisma), {
   mailer,
   places: createPlaceFinder(config, maps),
   distances: createRouteDistances(config, maps),
-  // El servicio de push está pendiente de elegir (N-09): mientras tanto, los avisos quedan en la bandeja.
-  push: null,
+  push: createPushSender(config, maps),
   logger,
   clock: systemClock,
   realtime,
