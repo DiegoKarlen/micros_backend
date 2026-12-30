@@ -182,6 +182,14 @@ const ENDPOINTS: {
     doc8: ['SYSTEM_ADMIN'],
     body: { validTo: '2027-12-31' },
   },
+  { method: 'get', path: '/admin/parameters', action: 'admin.parameter.list', doc8: ['SYSTEM_ADMIN'] },
+  {
+    method: 'put',
+    path: '/admin/parameters/:parameter',
+    action: 'admin.parameter.update',
+    doc8: ['SYSTEM_ADMIN'],
+    body: { value: 6 },
+  },
   { method: 'get', path: '/admin/terms', action: 'admin.terms.list', doc8: ['SYSTEM_ADMIN'] },
   {
     method: 'post',
@@ -685,6 +693,7 @@ describe('matriz de permisos (A-11)', () => {
           .replace(':company', world.company.id.toString())
           .replace(':vehicle', vehicle.id.toString())
           .replace(':destination', destination.id.toString())
+          .replace(':parameter', 'gps_interval_seconds')
           .replace(':invitation', endpoint.path.includes(':invitation') ? await freshInvitation() : '');
         const body = JSON.parse(
           fill(JSON.stringify(endpoint.bodyFor?.[role] ?? endpoint.body ?? {}))
@@ -725,6 +734,7 @@ describe('matriz de permisos (A-11)', () => {
         .replace(/:absence/, '{absenceId}')
         .replace(/:dateChange/, '{changeId}')
         .replace(/:payment/, '{paymentId}')
+        .replace(/:parameter/, '{key}')
         .replace(/\/fees\/families\/:family/, '/fees/families/{familyId}')
         .replace(/:rider/, '{passengerId}')
         .replace(/:emptyStop/, '{stopId}')

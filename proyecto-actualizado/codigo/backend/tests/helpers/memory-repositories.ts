@@ -264,6 +264,7 @@ export function memoryRepositories() {
     status?: 'IN_PROGRESS' | 'UNPAID' | 'PAID';
   })[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
+  const parameterUpdates = new Map<string, { userId: bigint; at: Date }>();
   /** Los mensajes, con a quién les llegó cada uno y cuándo lo leyó (N-19). */
   const messages: (Omit<NewMessage, 'recipientIds'> & {
     id: bigint;
@@ -1383,7 +1384,27 @@ export function memoryRepositories() {
       },
     },
 
-    parameters: { getValue: async (key) => parameters.get(key) ?? null },
+    parameters: {
+      getValue: async (key) => parameters.get(key) ?? null,
+      async list() {
+        return [...parameters].map(([key, value]) => {
+          const by = parameterUpdates.get(key);
+          const user = by && users.find((one) => one.id === by.userId)!;
+          return {
+            key,
+            value,
+            updatedAt: by?.at ?? new Date('2026-12-01T12:00:00Z'),
+            updatedBy: user ? { id: user.id, firstName: user.firstName, lastName: user.lastName } : null,
+          };
+        });
+      },
+      async save({ key, value, updatedBy, updatedAt }) {
+        const before = parameters.get(key) ?? null;
+        parameters.set(key, value);
+        parameterUpdates.set(key, { userId: updatedBy, at: updatedAt });
+        return before;
+      },
+    },
 
     transactions: { run: (work) => transaction(work) },
 

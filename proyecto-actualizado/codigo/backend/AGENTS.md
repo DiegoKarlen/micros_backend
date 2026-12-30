@@ -40,7 +40,7 @@ Un pedido entra por la ruta y baja siempre en este orden: **route → controller
 
 **Transacciones:** cuando una regla y sus escrituras tienen que ir juntas, el service abre la transacción y le pasa el `Tx` (opaco, de `repositories/transaction.ts`) a cada repository que usa: `repositories.transactions.run(async (tx) => …)`, o `members.withCompanyLock(scope, async (tx) => …)` cuando además hay que bloquear la fila de la empresa. Si el service tira un `AppError` adentro, no queda nada escrito. Los métodos de repository que pueden ir en una transacción reciben `tx?` como último parámetro.
 
-**Servicios transversales** (doc 8): `ChangeLogService` guarda el registro de cambios (RN-71) y `ParameterService` lee los parámetros (P-09) con una caché de un minuto (`invalidate()` para cuando se cambie uno). Los services los usan; los repositories no escriben el registro de cambios.
+**Servicios transversales** (doc 8): `ChangeLogService` guarda el registro de cambios (RN-71) y `ParameterService` lee los parámetros (P-09) con una caché de un minuto. Los parámetros que existen, con su unidad, su valor por defecto y su rango, están en `lib/parameters.ts` (`PARAMETERS`, la tabla del doc 5; el seed la usa). `set` revisa el rango, guarda y deja la fila en `change_log` en una transacción, y borra ese valor de la caché. Los services los usan; los repositories no escriben el registro de cambios.
 
 Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `createXController(service)`), así se testea con dobles sin base. `repositories/index.ts` y `services/index.ts` arman todas; `index.ts` les pasa el cliente único de Prisma.
 

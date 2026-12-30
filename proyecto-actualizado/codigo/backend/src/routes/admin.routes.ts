@@ -11,6 +11,9 @@ import {
   termsAcceptanceListSchema,
   termsVersionSchema,
   adminTermsListSchema,
+  parameterListSchema,
+  parameterSchema,
+  updateParameterRequestSchema,
 } from '@micros/shared';
 import { createAdminMembershipController } from '../controllers/admin-membership.controller';
 import { createAdminCompanyController } from '../controllers/admin-company.controller';
@@ -36,7 +39,9 @@ export function createAdminRouter(services: Services): Router {
     authorize(services.permissions, 'admin.priceTier.close'),
     membership.closePriceTier,
   );
-  const system = createAdminSystemController(services.terms);
+  const system = createAdminSystemController(services.parameters, services.terms);
+  router.get('/parameters', authorize(services.permissions, 'admin.parameter.list'), system.listParameters);
+  router.put('/parameters/:key', authorize(services.permissions, 'admin.parameter.update'), system.updateParameter);
   router.get('/terms', authorize(services.permissions, 'admin.terms.list'), system.listTerms);
   router.post('/terms', authorize(services.permissions, 'admin.terms.publish'), system.publishTerms);
   router.get(
@@ -112,6 +117,29 @@ export const adminDocs: RouteDoc[] = [
     responses: {
       200: { description: 'Cerrada', schema: priceTierSchema },
       409: { description: 'Ya estaba cerrada (PRICE_TIER_CLOSED)' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/admin/parameters',
+    tag: TAG,
+    summary:
+      'Los parámetros de la tabla del doc 5, en su orden, con el valor actual, el de por defecto, la unidad, el rango y quién lo cambió por última vez (P-09).',
+    auth: true,
+    responses: { 200: { description: 'Parámetros', schema: parameterListSchema } },
+  },
+  {
+    method: 'put',
+    path: '/admin/parameters/{key}',
+    tag: TAG,
+    summary:
+      'Cambia un parámetro: un número entero dentro de su rango. El cambio queda en el registro de cambios y vale desde el próximo minuto (P-09, D-56).',
+    auth: true,
+    body: updateParameterRequestSchema,
+    responses: {
+      200: { description: 'Cambiado', schema: parameterSchema },
+      400: { description: 'Fuera de su rango (VALIDATION_ERROR)' },
+      404: { description: 'No es un parámetro de la tabla' },
     },
   },
   {

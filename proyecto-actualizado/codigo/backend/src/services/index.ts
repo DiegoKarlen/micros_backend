@@ -129,7 +129,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     companies: repositories.companies,
     clock: deps.clock,
   });
-  const parameters = createParameterService({ parameters: repositories.parameters, clock: deps.clock });
+  const parameters = createParameterService({ ...repositories, changeLog, clock: deps.clock });
   const sessions = createSessionService({
     sessions: repositories.sessions,
     users,

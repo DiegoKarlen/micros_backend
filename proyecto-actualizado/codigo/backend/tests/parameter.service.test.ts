@@ -4,7 +4,16 @@ import { createParameterService, PARAMETER_CACHE_MS } from '../src/services/para
 function setup(value: string | null) {
   let now = new Date('2026-12-16T12:00:00Z');
   const getValue = vi.fn(async () => value);
-  const service = createParameterService({ parameters: { getValue }, clock: () => now });
+  // Acá solo se lee: listar y cambiar se prueban con los repositories en memoria (tests/parameters.test.ts).
+  const unused = () => {
+    throw new Error('not used');
+  };
+  const service = createParameterService({
+    parameters: { getValue, list: unused, save: unused },
+    transactions: { run: unused },
+    changeLog: { record: unused, list: unused },
+    clock: () => now,
+  });
   const advance = (ms: number) => (now = new Date(now.getTime() + ms));
   return { service, getValue, advance };
 }
