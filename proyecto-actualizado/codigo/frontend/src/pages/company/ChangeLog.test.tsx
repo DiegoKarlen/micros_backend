@@ -24,6 +24,8 @@ const entry = (id: string, extra: Partial<ChangeLogEntry>): ChangeLogEntry => ({
   entityId: '12',
   passengerId: '12',
   passengerName: 'Tomás López',
+  familyName: null,
+  memberName: null,
   action: 'UPDATE',
   before: null,
   after: null,
@@ -193,16 +195,24 @@ describe('change log', () => {
         entry('3', {
           ...ofCompany,
           entity: 'fee_payment',
+          familyName: 'Familia Silva',
           action: 'CREATE',
           after: { familyId: '3', month: '2026-12', paidOn: '2026-12-20', note: null },
         }),
         entry('7', {
           ...ofCompany,
           entity: 'fee_payment',
+          familyName: 'Familia Silva',
           action: 'DEACTIVATE',
           before: { familyId: '3', month: '2026-11', paidOn: '2026-11-03', note: 'En efectivo' },
         }),
-        entry('4', { ...ofCompany, entity: 'family', before: { feeDueDay: null }, after: { feeDueDay: 15 } }),
+        entry('4', {
+          ...ofCompany,
+          entity: 'family',
+          familyName: 'Familia López',
+          before: { feeDueDay: null },
+          after: { feeDueDay: 15 },
+        }),
         entry('5', {
           ...ofCompany,
           entity: 'fee_settings',
@@ -225,14 +235,35 @@ describe('change log', () => {
         'Sentido: Ida y vuelta' +
         'Avisó: La familia',
       'Domicilio elegido para una fecha · Tomás López' + 'Día: 28/12/2026' + 'Sentido: Vuelta',
-      'Pago registrado' + 'Mes: diciembre de 2026' + 'Fecha de pago: 20/12/2026' + 'Nota: —',
-      'Pago deshecho' + 'Mes: noviembre de 2026 → —' + 'Fecha de pago: 3/11/2026 → —' + 'Nota: En efectivo → —',
-      'Vencimiento de la cuota de una familia cambiado' + 'Día de vencimiento: — → 15',
+      'Pago registrado · Familia Silva' + 'Mes: diciembre de 2026' + 'Fecha de pago: 20/12/2026' + 'Nota: —',
+      'Pago deshecho · Familia Silva' +
+        'Mes: noviembre de 2026 → —' +
+        'Fecha de pago: 3/11/2026 → —' +
+        'Nota: En efectivo → —',
+      'Vencimiento de la cuota de una familia cambiado · Familia López' + 'Día de vencimiento: — → 15',
       'Mensualidades: cambio' +
         'Llevar las cuotas en la app: No → Sí' +
         'Los conductores: No ven nada → Registran pagos',
       'Mensaje rápido quitado' + 'Texto: Llego en 5 minutos → —',
     ]);
+  });
+
+  it('[E-09] says who of the team each change is about', async () => {
+    open('/change-log', {
+      'GET /change-log': list([
+        entry('1', {
+          passengerId: null,
+          passengerName: null,
+          entity: 'company_member',
+          memberName: 'Juan Pérez',
+          action: 'DEACTIVATE',
+          before: { role: 'DRIVER', status: 'ACTIVE' },
+          after: { role: 'DRIVER', status: 'INACTIVE' },
+        }),
+      ]),
+    });
+    await screen.findByRole('table', { name: 'Registro de cambios' });
+    expect(rows()[0]![0]).toBe('Miembro del equipo dado de baja · Juan Pérez' + 'Estado: Activo → Inactivo');
   });
 
   it('[E-09] [RN-71] names the months of the plan, and why the company was suspended', async () => {

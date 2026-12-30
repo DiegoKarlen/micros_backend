@@ -153,13 +153,14 @@ export function ChangeLog() {
   );
 }
 
-/** El título del cambio, de qué pasajero es y, debajo, cada campo con su valor anterior y el nuevo. */
+/** El título del cambio, de quién es (el pasajero, la familia o el miembro del equipo) y, debajo, cada campo con su valor anterior y el nuevo. */
 function Change({ entry, timeZone }: { entry: ChangeLogEntry; timeZone: string }) {
   const changes = fieldChanges(entry, timeZone);
+  const whose = entry.passengerName ?? entry.familyName ?? entry.memberName;
   return (
     <div className="change">
       <strong>{changeTitle(entry)}</strong>
-      {entry.passengerName && ` · ${entry.passengerName}`}
+      {whose && ` · ${whose}`}
       {changes.length > 0 && (
         <ul className="change-fields">
           {changes.map(({ field, label, before, after }) => (
