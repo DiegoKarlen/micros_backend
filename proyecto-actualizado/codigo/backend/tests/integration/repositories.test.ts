@@ -1993,3 +1993,76 @@ describe('notification repository (F-12, N-09, N-14, RN-53)', () => {
     expect(await notificationPreferences.disabledFor([ana.id, beto.id], 'FEE')).toEqual([]);
   });
 });
+
+describe('notification withdrawal (N-16)', () => {
+  it('[N-16] withdraws the notices of those types about a passenger in a trip, and only those', async () => {
+    const { notifications } = repositories;
+    const n = ++sequence;
+    const [ana, driver] = [await person(), await person()];
+    const sur = await company();
+    const vehicle = await client.vehicle.create({ data: { companyId: sur.id, licensePlate: `SBN${n}`, seats: 20 } });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: `Ida ${n}`,
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const trip = await client.trip.create({
+      data: {
+        companyId: sur.id,
+        routeId: route.id,
+        date: new Date('2026-12-16'),
+        direction: 'OUTBOUND',
+        status: 'IN_PROGRESS',
+        driverId: driver.id,
+        vehicleId: vehicle.id,
+        clientId: `20000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+        startedAt: new Date('2026-12-16T12:00:00Z'),
+      },
+    });
+    const [tomas, sol] = [await sur.passenger(), await sur.passenger()];
+    const scope = { companyId: sur.id };
+    const createdAt = new Date('2026-12-16T12:00:00Z');
+    const about = (type: 'BOARDED' | 'DEPARTED' | 'CORRECTION', passengerId: bigint) => ({
+      userId: ana.id,
+      type,
+      title: type,
+      body: '-',
+      passengerId,
+      tripId: trip.id,
+      messageId: null,
+      data: null,
+      createdAt,
+    });
+    const rows = await notifications.create(scope, [
+      about('BOARDED', tomas.id),
+      about('DEPARTED', tomas.id),
+      about('CORRECTION', tomas.id),
+      about('BOARDED', sol.id),
+    ]);
+    const now = new Date('2026-12-16T12:05:00Z');
+    const types = ['BOARDED' as const, 'CORRECTION' as const];
+    await notifications.withdraw(
+      { companyId: (await company()).id },
+      { tripId: trip.id, passengerId: tomas.id, types },
+      now,
+    );
+    await notifications.withdraw(scope, { tripId: trip.id, passengerId: tomas.id, types }, now);
+    await notifications.withdraw(
+      scope,
+      { tripId: trip.id, passengerId: tomas.id, types },
+      new Date('2026-12-16T12:09:00Z'),
+    );
+    const withdrawnAt = async () =>
+      (
+        await client.notification.findMany({
+          where: { id: { in: rows.map((row) => row.id) } },
+          orderBy: { id: 'asc' },
+        })
+      ).map((row) => row.withdrawnAt);
+    expect(await withdrawnAt()).toEqual([now, null, now, null]);
+  });
+});

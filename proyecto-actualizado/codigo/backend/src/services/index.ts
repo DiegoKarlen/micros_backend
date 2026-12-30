@@ -4,6 +4,7 @@ import type { Logger } from '../lib/logger';
 import type { PushSender } from '../lib/push';
 import { createNotificationService, type NotificationService } from './notification.service';
 import { createPushService } from './push.service';
+import { createTripNotices } from './trip-notices';
 import type { Mailer } from '../lib/mailer';
 import type { PlaceFinder } from '../lib/places';
 import type { RouteDistances } from '../lib/route-distances';
@@ -172,19 +173,21 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
   const routeEditor = createRouteEditor(shared);
   const dayPlans = createDayPlanService({ ...shared, routeEditor, distances: deps.distances });
   const members = createMemberService({ members: repositories.members, changeLog, clock: deps.clock });
-  const trips = createTripService({ ...shared, routeEditor, dayPlans });
+  const notifications = createNotificationService({
+    ...repositories,
+    push: createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock }),
+    logger: deps.logger,
+    clock: deps.clock,
+  });
+  const tripNotices = createTripNotices({ ...repositories, notifier: notifications, clock: deps.clock });
+  const trips = createTripService({ ...shared, routeEditor, dayPlans, tripNotices });
   return {
     health: createHealthService(repositories.health),
     sessions,
     users: userService,
     devices: createDeviceService({ devices: repositories.devices, clock: deps.clock }),
     notificationPreferences: createNotificationPreferenceService(repositories),
-    notifications: createNotificationService({
-      ...repositories,
-      push: createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock }),
-      logger: deps.logger,
-      clock: deps.clock,
-    }),
+    notifications,
     auth,
     permissions,
     companies,
@@ -224,7 +227,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     dayPlans,
     trips,
     exports: createExportService({ trips, companies: repositories.companies, clock: deps.clock }),
-    marks: createMarkService(shared),
+    marks: createMarkService({ ...shared, tripNotices }),
     locations: createLocationService(shared),
     absences: createAbsenceService({ ...shared, routeEditor }),
     tracking: createTrackingService({ ...shared, routeEditor, distances: deps.distances }),
