@@ -11,6 +11,7 @@ import {
   FiRepeat,
   FiSend,
   FiSettings,
+  FiUserCheck,
   FiUsers,
   FiX,
 } from 'react-icons/fi';
@@ -25,6 +26,7 @@ const LINKS = [
   { to: '/passengers', label: 'menu.passengers', icon: FiUsers },
   { to: '/vehicles', label: 'menu.vehicles', icon: MdOutlineAirportShuttle },
   { to: '/destinations', label: 'menu.destinations', icon: FiMapPin },
+  { to: '/team', label: 'menu.team', icon: FiUserCheck },
   { to: '/invitations', label: 'menu.invitations', icon: FiSend },
   { to: '/company', label: 'menu.companyData', icon: FiSettings },
   { to: '/change-log', label: 'menu.changeLog', icon: FiClock },

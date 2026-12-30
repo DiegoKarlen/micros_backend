@@ -52,7 +52,7 @@ Decidido por Diego (18/12/2026):
 - **«Cargar los datos yo»** (E-13, `LoadDetails.tsx`) usa los mismos pasos que la familia (F-16) y guarda cada uno al seguir. Confirmar vale para toda la familia: por eso pide también los datos de los hermanos que esperan. `lib/plan-draft.ts` es el plan semanal mientras se edita.
 - **Un domicilio que cambia la empresa vale en el momento** y cierra el cambio que la familia tenga pendiente (D-47): si solo cambió el nombre corto, no se manda la ubicación.
 - Las claves de React Query de los pasajeros empiezan con `[company.id, 'passengers']`: un cambio refresca la lista, los totales y la ficha.
-- **La pantalla de invitaciones** (E-08, `Invitations.tsx`) las muestra por estado, en cuatro pestañas: las canceladas van aparte de las vencidas (D-46). Una pendiente se reenvía o se cancela; una vencida, solo se reenvía. Reenviar usa `ResendInvitationDialog`, el mismo de la ficha. Las de un pasajero dicen «Familia de Tomás». Cada pestaña vacía dice para qué sirve y qué hacer (UX-16). Reenviar o cancelar refresca `[company.id, 'invitations']` y la ficha del pasajero.
+- **La pantalla de invitaciones** (E-08, `Invitations.tsx`) las muestra por estado, en cuatro pestañas: las canceladas van aparte de las vencidas (D-46). Una pendiente se reenvía o se cancela; una vencida, solo se reenvía. Reenviar usa `ResendInvitationDialog`, el mismo de la ficha. Cuántos días vale un link es un parámetro: sale de `validDays` de `GET /invitations`, nunca escrito en la web. Las de un pasajero dicen «Familia de Tomás». Cada pestaña vacía dice para qué sirve y qué hacer (UX-16). Reenviar o cancelar refresca `[company.id, 'invitations']` y la ficha del pasajero.
 
 ## Recorridos
 
@@ -67,6 +67,13 @@ Decidido por Diego (18/12/2026):
 - **Cada parada** tiene «Cambiar»: su nombre y su hora estimada (R-06). Se manda solo lo que cambió. Una parada a mano también se puede borrar; si alguien sube ahí, la API no deja.
 - **La parada a mano** (R-16) se agrega desde «Más» en la ficha, fuera del asistente: se marca en el mapa (o se busca la esquina) y se tildan los pasajeros del recorrido que suben ahí, que dejan su parada de siempre.
 - **Las fechas de cada pasajero** (R-08), desde y hasta, son opcionales: vacías, viaja desde hoy y sin fin. Se ven y se cambian en la sección «Pasajeros» de la ficha del recorrido y en «Recorridos» de la ficha del pasajero (`components/RouteDialogs.tsx`). En el paso 2 del asistente se pueden poner para los que se suman. Las fechas se muestran sin pasar por la hora (`dayLabel`), para que no cambie el día por la zona horaria.
+
+## Equipo
+
+- **`Team.tsx`** (E-02) lista conductores y administradores, en uso o dados de baja. Se suman solo por invitación (`InviteDialog` con el rol ya dado). Se dan de baja (`DELETE /members/:id`) y se reactivan; la API responde `TRIP_IN_PROGRESS`, `LAST_ADMIN` o `ACCOUNT_DELETED` y se muestra su mensaje.
+- **Los recorridos de cada conductor** vienen en `GET /members` y se ven en la lista. Antes de darlo de baja se nombran los que quedan sin conductor (RN-09); los borradores y los desactivados también, aclarados.
+- **«Yo manejo»** se ve prendido si la empresa activa de `GET /me` tiene el rol `DRIVER`. Prenderlo es `POST /members/drive-myself`; apagarlo da de baja tu fila de conductor, con las mismas reglas que cualquier baja. Después se vuelve a pedir `/me`. El administrador del sistema no lo ve. Es un interruptor (`.switch`, un checkbox con `role="switch"`), con «Sí» o «No» al lado como en el boceto.
+- **No van acá** las camionetas, que tienen su pantalla (E-03), ni las invitaciones pendientes, que están en «Invitaciones» (E-08). Tampoco se cambia el rol: para sumar uno están «Yo manejo» y las invitaciones.
 
 ## Registro de cambios
 
