@@ -1,11 +1,10 @@
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
-import type { PushResult, PushSender } from '../lib/push';
+import { PUSH_UNAVAILABLE, type PushResult, type PushSender } from '../lib/push';
 import type { DeviceRepository } from '../repositories/device.repository';
 import type { NotificationRecord, NotificationRepository } from '../repositories/notification.repository';
 
-/** Lo que queda en `push_delivery` cuando el servicio no contestó (N-14). */
-export const PUSH_UNAVAILABLE = 'El servicio de push no respondió.';
+export { PUSH_UNAVAILABLE } from '../lib/push';
 
 /**
  * PushService (doc 8, módulo 14): manda cada aviso a los celulares de su persona, guarda lo que contestó
