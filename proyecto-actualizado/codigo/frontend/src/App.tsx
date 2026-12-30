@@ -15,6 +15,7 @@ import { Passengers } from './pages/company/Passengers';
 import { RouteDetail } from './pages/company/RouteDetail';
 import { RouteList } from './pages/company/RouteList';
 import { RouteWizard } from './pages/company/RouteWizard';
+import { TripHistory } from './pages/company/TripHistory';
 import { Vehicles } from './pages/company/Vehicles';
 import { Login } from './pages/public/Login';
 import { ForgotPassword, ResetPassword } from './pages/public/Recovery';
@@ -60,6 +61,7 @@ export function App() {
               <Route path="/passengers/address-changes" element={<AddressChanges />} />
               <Route path="/vehicles" element={<Vehicles />} />
               <Route path="/destinations" element={<Destinations />} />
+              <Route path="/trips" element={<TripHistory />} />
               <Route path="/company" element={<CompanyData />} />
             </Route>
           </Route>

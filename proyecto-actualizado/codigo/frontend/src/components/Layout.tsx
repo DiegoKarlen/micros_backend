@@ -12,7 +12,7 @@ import {
   FiUsers,
   FiX,
 } from 'react-icons/fi';
-import { MdDirectionsBus, MdOutlineAirportShuttle } from 'react-icons/md';
+import { MdDirectionsBus, MdHistory, MdOutlineAirportShuttle } from 'react-icons/md';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useCompany, useSession } from '../session/session';
 import { ConfirmDialog } from './Modal';
@@ -24,6 +24,7 @@ const LINKS = [
   { to: '/vehicles', label: 'menu.vehicles', icon: MdOutlineAirportShuttle },
   { to: '/destinations', label: 'menu.destinations', icon: FiMapPin },
   { to: '/company', label: 'menu.companyData', icon: FiSettings },
+  { to: '/trips', label: 'menu.trips', icon: MdHistory },
 ] as const;
 
 export function Layout() {
