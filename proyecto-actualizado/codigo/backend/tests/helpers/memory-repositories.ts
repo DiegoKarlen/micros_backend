@@ -1,6 +1,6 @@
 import type { DevicePlatform } from '../../src/repositories/device.repository';
 import type { NotificationType } from '@micros/shared';
-import type { FeeSettingsRecord } from '../../src/repositories/fee.repository';
+import type { FeePaymentRecord, FeeSettingsRecord } from '../../src/repositories/fee.repository';
 import type { CompanyRole, CompanyStatus, InvitationRole, MemberRole, MemberStatus } from '@micros/shared';
 import type { Repositories } from '../../src/repositories';
 import type { AddressLocation, AddressRecord, PendingChangeRecord } from '../../src/repositories/address.repository';
@@ -63,7 +63,7 @@ interface StoredFamilyRole {
 
 type StoredPassenger = Omit<PassengerRecord, 'destination'> & PassengerData & { companyId: bigint };
 
-type StoredFamily = FamilyRecord & { companyId: bigint };
+type StoredFamily = FamilyRecord & { companyId: bigint; feeDueDay?: number | null };
 
 /** Un domicilio: llega a la empresa por su familia. */
 interface StoredAddress extends Omit<AddressRecord, 'pendingChange'> {
@@ -199,8 +199,9 @@ export function memoryRepositories() {
   const preferences = new Map<bigint, { arrivingNoticeMinutes: number; types: Map<NotificationType, boolean> }>();
   const companies: CompanyRecord[] = [];
   /** Las mensualidades de cada empresa (C-01): si está prendido y su configuración. */
-  const feeSettings = new Map<bigint, { enabled: boolean; settings: FeeSettingsRecord }>();
+  const feeSettings = new Map<bigint, { enabled: boolean; enabledOn: string | null; settings: FeeSettingsRecord }>();
   const members: StoredMember[] = [];
+  const feePayments: (Omit<FeePaymentRecord, 'recordedBy'> & { recordedBy: bigint })[] = [];
   const familyRoles: StoredFamilyRole[] = [];
   const passengers: StoredPassenger[] = [];
   const families: StoredFamily[] = [];
@@ -266,6 +267,10 @@ export function memoryRepositories() {
     status: user.status,
   });
   const find = (userId: bigint) => users.find((user) => user.id === userId);
+  const feePayment = ({ recordedBy, ...one }: (typeof feePayments)[number]): FeePaymentRecord => {
+    const user = find(recordedBy)!;
+    return { ...one, recordedBy: { id: user.id, firstName: user.firstName, lastName: user.lastName } };
+  };
   const vehicleRecord = ({ companyId: _companyId, regularDriverId, ...row }: StoredVehicle) => {
     const driver = regularDriverId === null ? undefined : find(regularDriverId);
     return {
@@ -611,10 +616,85 @@ export function memoryRepositories() {
     fees: {
       async settings(scope) {
         const saved = feeSettings.get(scope.companyId);
-        return { enabled: saved?.enabled ?? false, settings: saved ? { ...saved.settings } : null };
+        return {
+          enabled: saved?.enabled ?? false,
+          enabledOn: saved?.enabledOn ?? null,
+          settings: saved ? { ...saved.settings } : null,
+        };
       },
-      async saveSettings(scope, enabled, settings) {
-        feeSettings.set(scope.companyId, { enabled, settings: { ...settings } });
+      async saveSettings(scope, { enabled, enabledOn, settings }) {
+        feeSettings.set(scope.companyId, { enabled, enabledOn, settings: { ...settings } });
+      },
+      async familyFee(scope, familyId) {
+        const family = families.find((f) => f.id === familyId && f.companyId === scope.companyId);
+        if (!family) return null;
+        return {
+          id: family.id,
+          name: family.name,
+          feeDueDay: family.feeDueDay ?? null,
+          passengers: passengers
+            .filter((p) => p.familyId === familyId)
+            .sort((a, b) => a.firstName.localeCompare(b.firstName) || Number(a.id - b.id))
+            .map(({ id, firstName, lastName, activatedAt, deactivatedAt }) => ({
+              id,
+              firstName,
+              lastName,
+              activatedAt,
+              deactivatedAt,
+            })),
+          payments: feePayments
+            .filter((one) => one.familyId === familyId)
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || Number(b.id - a.id))
+            .map(feePayment),
+        };
+      },
+      async familyFees(scope, { routeId, driverId }) {
+        const reaches = (passengerId: bigint) =>
+          (routeId === undefined && driverId === undefined) ||
+          assignments.some((one) => {
+            const route = routes.find((r) => r.id === one.routeId)!;
+            return (
+              one.passengerId === passengerId &&
+              one.deactivatedAt === null &&
+              (routeId === undefined || route.id === routeId) &&
+              (driverId === undefined || route.driverId === driverId)
+            );
+          });
+        const listed = families
+          .filter((family) => family.companyId === scope.companyId)
+          .filter((family) =>
+            passengers.some(
+              (p) => p.familyId === family.id && p.activatedAt !== null && p.deactivatedAt === null && reaches(p.id),
+            ),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id));
+        const all = await Promise.all(listed.map((family) => this.familyFee(scope, family.id)));
+        return all.map((one) => ({ ...one!, payments: one!.payments.filter((p) => p.undoneAt === null) }));
+      },
+      async lockFamily() {},
+      async setDueDay(scope, familyId, dueDay) {
+        const family = families.find((f) => f.id === familyId && f.companyId === scope.companyId);
+        if (family) family.feeDueDay = dueDay;
+      },
+      async createPayment(scope, payment) {
+        if (!families.some((f) => f.id === payment.familyId && f.companyId === scope.companyId)) {
+          throw new Error('family of another company');
+        }
+        const stored = { id: id(), ...payment, undoneAt: null };
+        feePayments.push(stored);
+        return feePayment(stored);
+      },
+      async findPayment(scope, paymentId) {
+        const found = feePayments.find((one) => one.id === paymentId);
+        const own = found && families.some((f) => f.id === found.familyId && f.companyId === scope.companyId);
+        return own ? feePayment(found) : null;
+      },
+      async undoPayment(scope, paymentId, now) {
+        const found = feePayments.find((one) => one.id === paymentId);
+        const own = found && families.some((f) => f.id === found.familyId && f.companyId === scope.companyId);
+        if (!own || found.undoneAt) return false;
+        found.undoneAt = now;
+        return true;
       },
     },
 
@@ -678,6 +758,7 @@ export function memoryRepositories() {
             name: company.name,
             status: company.status,
             roles: rolesIn(userId, company.id),
+            timeZone: company.timeZone,
           }))
           .filter((company) => company.roles.length > 0)
           .sort((a, b) => a.name.localeCompare(b.name));
@@ -850,6 +931,22 @@ export function memoryRepositories() {
           .map(({ id: routeId, name, direction, status }) => ({ id: routeId, name, direction, status }))
           .sort((a, b) => a.name.localeCompare(b.name));
       },
+      async routesOfDrivers(scope, userIds) {
+        const byDriver = new Map<
+          bigint,
+          { id: bigint; name: string; direction: 'OUTBOUND' | 'RETURN'; status: 'DRAFT' | 'ACTIVE' | 'INACTIVE' }[]
+        >();
+        routes
+          .filter(
+            (route) =>
+              route.companyId === scope.companyId && route.driverId !== null && userIds.includes(route.driverId),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id))
+          .forEach(({ id: routeId, name, direction, status, driverId }) =>
+            byDriver.set(driverId!, [...(byDriver.get(driverId!) ?? []), { id: routeId, name, direction, status }]),
+          );
+        return byDriver;
+      },
       hasTripInProgress: async (scope, userId) =>
         trips.some((trip) => trip.companyId === scope.companyId && trip.driverId === userId) ||
         fullTrips.some(
@@ -917,6 +1014,12 @@ export function memoryRepositories() {
                 JSON.stringify(value, (_key, item: unknown) => (typeof item === 'bigint' ? item.toString() : item)),
               ) as Record<string, unknown>)
             : null;
+        // Como el FK de la base: el pasajero de la fila existe, aunque esté dado de baja.
+        const passengerNameOf = (passengerId: bigint | null | undefined) => {
+          if (passengerId === null || passengerId === undefined) return null;
+          const passenger = passengers.find((item) => item.id === passengerId)!;
+          return { firstName: passenger.firstName, lastName: passenger.lastName };
+        };
         const rows = changeLog
           .filter(
             (row) =>
@@ -941,6 +1044,7 @@ export function memoryRepositories() {
               entity: row.entity,
               entityId: row.entityId,
               passengerId: row.passengerId ?? null,
+              passenger: passengerNameOf(row.passengerId),
               action: row.action,
               before: json(row.before),
               after: json(row.after),

@@ -1432,6 +1432,7 @@ erDiagram
     time reminder_time
     varchar reminder_text
     enum driver_permission
+    date enabled_on
   }
   fee_payment {
     bigint id PK
@@ -1459,6 +1460,7 @@ Configuración del módulo de cada empresa (C-01, C-06, C-07, C-12).
 | reminder_time | TIME |  |
 | reminder_text | VARCHAR(500) |  |
 | driver_permission | ENUM | NONE, VIEW, VIEW_AND_RECORD |
+| enabled_on | DATE | El día de la empresa en que se prendió el módulo por primera vez; antes no se debe nada (D-51) |
 
 #### fee_payment
 

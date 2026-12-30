@@ -25,6 +25,47 @@ describe('miembros de la empresa (E-02)', () => {
     expect((await list('?role=GUARDIAN')).status).toBe(400);
   });
 
+  it('[E-02] [RN-09] the list brings the routes of each driver; an administrator, none', async () => {
+    const world = companyWorld();
+    // Ana es administradora y también maneja: su fila de administradora va sin recorridos.
+    const admin = await world.userWith(['ADMIN', 'DRIVER']);
+    const juan = await world.userWith(['DRIVER']);
+    const idle = await world.userWith(['DRIVER']);
+    const ida = world.memory.addRoute(world.company.id, juan.userId, 'Ida al colegio');
+    const vuelta = world.memory.addRoute(world.company.id, juan.userId, 'Vuelta a casa', {
+      direction: 'RETURN',
+      status: 'DRAFT',
+    });
+    const own = world.memory.addRoute(world.company.id, admin.userId, 'Club');
+    world.memory.addRoute(world.other.id, juan.userId, 'De otra empresa');
+
+    const response = await world.api().get('/api/v1/members').set(world.bearer(admin.token));
+    expect(response.status).toBe(200);
+    const routesOf = (userId: bigint, role: 'ADMIN' | 'DRIVER') =>
+      memberListSchema
+        .parse(response.body)
+        .data.find((member) => member.userId === userId.toString() && member.role === role)!.routes;
+    expect(routesOf(juan.userId, 'DRIVER')).toEqual([
+      { id: ida.id.toString(), name: 'Ida al colegio', direction: 'OUTBOUND', status: 'ACTIVE' },
+      { id: vuelta.id.toString(), name: 'Vuelta a casa', direction: 'RETURN', status: 'DRAFT' },
+    ]);
+    expect(routesOf(admin.userId, 'DRIVER')).toEqual([
+      { id: own.id.toString(), name: 'Club', direction: 'OUTBOUND', status: 'ACTIVE' },
+    ]);
+    expect(routesOf(admin.userId, 'ADMIN')).toEqual([]);
+    expect(routesOf(idle.userId, 'DRIVER')).toEqual([]);
+    // Con el filtro de rol, lo mismo.
+    const drivers = await world.api().get('/api/v1/members?role=DRIVER').set(world.bearer(admin.token));
+    expect(
+      memberListSchema.parse(drivers.body).data.map((member) => [member.userId, member.routes.map((r) => r.name)]),
+    ).toEqual(
+      expect.arrayContaining([
+        [juan.userId.toString(), ['Ida al colegio', 'Vuelta a casa']],
+        [idle.userId.toString(), []],
+      ]),
+    );
+  });
+
   it('[E-02] shows a member with the routes assigned to it', async () => {
     const world = companyWorld();
     const admin = await world.userWith(['ADMIN']);
