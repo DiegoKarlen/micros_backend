@@ -429,9 +429,7 @@ export function createMembershipService(deps: {
       const tier = current?.priceTier ?? estimate;
       // Sin mes en curso: en la prueba, el primero; de vuelta de una suspensión, el próximo vencimiento (D-57).
       const restart = months.length > 0 ? today : company.trialEndsOn;
-      const following = current
-        ? addDays(current.endsOn, 1)
-        : restart && firstDueDateFrom(restart, company.billingDay);
+      const following = current ? addDays(current.endsOn, 1) : restart && firstDueDateFrom(restart, company.billingDay);
       return {
         status: company.status,
         activePassengers,
