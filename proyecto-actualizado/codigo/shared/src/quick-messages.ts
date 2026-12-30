@@ -3,7 +3,7 @@ import { z } from 'zod';
 const textSchema = z
   .string({ error: 'Escribí la frase.' })
   .trim()
-  .min(1, 'Escribí la frase.')
+  .min(1)
   .max(200, 'La frase puede tener hasta 200 letras.');
 
 /** Una frase lista para mandar desde el viaje (N-12, V-19). Las generales vienen con el sistema. */
