@@ -303,5 +303,22 @@ export const fleetSchema = z
   })
   .meta({ id: 'Fleet' });
 
+/** GET /admin/trips-in-progress: los viajes en curso de todas las empresas, con su empresa (P-13). */
+export const adminFleetSchema = z
+  .object({
+    data: z.array(
+      tripSummarySchema.extend({
+        company: z.object({ id: z.string(), name: z.string() }),
+        position: tripPositionSchema.nullable().describe('null: todavía no llegó ningún punto del GPS'),
+      }),
+    ),
+  })
+  .meta({ id: 'AdminFleet' });
+
+/** Filtro por empresa del mapa del administrador del sistema (P-13). */
+export const adminFleetQuerySchema = z.object({ companyId: idSchema.optional() }).meta({ id: 'AdminFleetQuery' });
+
+export type AdminFleet = z.infer<typeof adminFleetSchema>;
+export type AdminFleetQuery = z.infer<typeof adminFleetQuerySchema>;
 export type TripPosition = z.infer<typeof tripPositionSchema>;
 export type Fleet = z.infer<typeof fleetSchema>;

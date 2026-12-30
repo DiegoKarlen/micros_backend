@@ -2926,3 +2926,53 @@ describe('membership tier storage (RN-10)', () => {
     expect([saved.peakPassengers, saved.priceTierId, saved.amountUsd.toFixed(2)]).toEqual([4, open.id, '30.00']);
   });
 });
+
+describe('fleet storage (P-13)', () => {
+  it('[P-13] lists the companies with a trip in progress, by name, or only one', async () => {
+    const { trips } = repositories;
+    const before = (await trips.companiesInProgress()).map((one) => one.id);
+    const zeta = await company();
+    await client.company.update({ where: { id: zeta.id }, data: { name: 'ZZZ Flota' } });
+    const alfa = await company();
+    await client.company.update({ where: { id: alfa.id }, data: { name: 'AAA Flota' } });
+    const idle = await company();
+    const trip = async (companyId: bigint, status: 'IN_PROGRESS' | 'FINISHED') => {
+      const driver = await person();
+      const vehicle = await client.vehicle.create({
+        data: { companyId, licensePlate: `FLT${companyId}${status.length}`, seats: 20 },
+      });
+      const route = await client.route.create({
+        data: {
+          companyId,
+          name: 'Ida flota',
+          direction: 'OUTBOUND',
+          weekdays: 31,
+          departureTime: new Date('1970-01-01T07:00:00Z'),
+        },
+      });
+      return client.trip.create({
+        data: {
+          companyId,
+          routeId: route.id,
+          date: new Date('2026-12-16'),
+          direction: 'OUTBOUND',
+          status,
+          driverId: driver.id,
+          vehicleId: vehicle.id,
+          clientId: crypto.randomUUID(),
+          startedAt: new Date('2026-12-16T11:00:00Z'),
+        },
+      });
+    };
+    await trip(zeta.id, 'IN_PROGRESS');
+    await trip(alfa.id, 'IN_PROGRESS');
+    await trip(idle.id, 'FINISHED');
+    const found = (await trips.companiesInProgress()).filter((one) => !before.includes(one.id));
+    expect(found).toEqual([
+      { id: alfa.id, name: 'AAA Flota' },
+      { id: zeta.id, name: 'ZZZ Flota' },
+    ]);
+    expect(await trips.companiesInProgress(zeta.id)).toEqual([{ id: zeta.id, name: 'ZZZ Flota' }]);
+    expect(await trips.companiesInProgress(idle.id)).toEqual([]);
+  });
+});

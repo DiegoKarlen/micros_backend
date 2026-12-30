@@ -145,6 +145,11 @@ export interface TripRepository {
    * anterior a `before`, con la zona horaria de su empresa (RN-45).
    */
   findInProgressBefore(before: string): Promise<{ id: bigint; companyId: bigint; date: string; timeZone: string }[]>;
+  /**
+   * Las empresas con algún viaje en curso, por nombre (P-13). Sin empresa activa: es del administrador
+   * del sistema.
+   */
+  companiesInProgress(companyId?: bigint): Promise<{ id: bigint; name: string }[]>;
   /** Lo cierra solo (AUTO_CLOSED) si sigue en curso. Falso si ya no lo estaba (lo cerró el conductor u otro servidor). */
   autoClose(scope: CompanyScope, id: bigint, finishedAt: Date): Promise<boolean>;
   /** Cuándo salió el primer «Está llegando» de cada uno (N-02); el que ya lo tenía queda igual. */
@@ -456,6 +461,13 @@ export function createTripRepository(prisma: PrismaClient): TripRepository {
         timeZone: row.company.timeZone,
       }));
     },
+
+    companiesInProgress: (companyId) =>
+      prisma.company.findMany({
+        where: { ...(companyId !== undefined && { id: companyId }), trips: { some: { status: 'IN_PROGRESS' } } },
+        select: { id: true, name: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      }),
 
     async autoClose(scope, id, finishedAt) {
       const { count } = await prisma.trip.updateMany({

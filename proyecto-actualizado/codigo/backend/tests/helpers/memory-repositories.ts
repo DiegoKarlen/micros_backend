@@ -1962,6 +1962,13 @@ export function memoryRepositories() {
             date: trip.date,
             timeZone: companies.find((company) => company.id === trip.companyId)!.timeZone,
           })),
+      async companiesInProgress(companyId) {
+        const ids = new Set(fullTrips.filter((trip) => trip.status === 'IN_PROGRESS').map((trip) => trip.companyId));
+        return companies
+          .filter((one) => ids.has(one.id) && (companyId === undefined || one.id === companyId))
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id))
+          .map(({ id, name }) => ({ id, name }));
+      },
       async autoClose(scope, tripId, finishedAt) {
         const trip = ownTrip(scope, tripId);
         if (trip.status !== 'IN_PROGRESS') return false;

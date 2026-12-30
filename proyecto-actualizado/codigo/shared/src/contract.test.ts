@@ -67,6 +67,8 @@ describe('API contract', () => {
         'QuickMessage',
         'QuickMessageList',
         'UpdateQuickMessageRequest',
+        'AdminFleet',
+        'AdminFleetQuery',
         'AdminMembershipListQuery',
         'MembershipMonth',
         'MembershipMonthList',
