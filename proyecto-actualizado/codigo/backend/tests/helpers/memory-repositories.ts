@@ -669,6 +669,9 @@ export function memoryRepositories() {
       async deactivate(scope, id) {
         const row = quickMessages.find((one) => one.id === id && one.companyId === scope.companyId);
         if (row) row.active = false;
+      },
+    },
+
     devices: {
       async register(userId, tokenFamily, { pushToken, platform }, now) {
         let device = devices.find((one) => one.pushToken === pushToken);
