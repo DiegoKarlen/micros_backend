@@ -575,6 +575,12 @@ export function memoryRepositories() {
           if (one.companyId === scope.companyId && one.userId === userId) one.readAt ??= now;
         }
       },
+      async withdraw(scope, { tripId, passengerId, types }, now) {
+        for (const one of notifications) {
+          const about = one.companyId === scope.companyId && one.tripId === tripId && one.passengerId === passengerId;
+          if (about && types.includes(one.type) && !one.withdrawnAt) one.withdrawnAt = now;
+        }
+      },
       async recordDeliveries(rows) {
         pushDeliveries.push(...rows);
       },

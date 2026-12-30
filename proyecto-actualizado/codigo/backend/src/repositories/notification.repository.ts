@@ -41,6 +41,12 @@ export interface NotificationRepository {
   /** Lo marca leído si no lo estaba. false si no es de esa persona en la empresa activa. */
   markRead(scope: CompanyScope, userId: bigint, id: bigint, now: Date): Promise<boolean>;
   markAllRead(scope: CompanyScope, userId: bigint, now: Date): Promise<void>;
+  /** Retira los avisos de esos tipos de un pasajero en un viaje: una corrección (N-16). */
+  withdraw(
+    scope: CompanyScope,
+    about: { tripId: bigint; passengerId: bigint; types: NotificationType[] },
+    now: Date,
+  ): Promise<void>;
   /** Cada intento de push y lo que contestó el servicio (N-14). */
   recordDeliveries(deliveries: NewPushDelivery[]): Promise<void>;
 }
@@ -109,6 +115,13 @@ export function createNotificationRepository(prisma: PrismaClient): Notification
       await prisma.notification.updateMany({
         where: companyWhere(scope, { userId, readAt: null }),
         data: { readAt: now },
+      });
+    },
+
+    async withdraw(scope, { tripId, passengerId, types }, now) {
+      await prisma.notification.updateMany({
+        where: companyWhere(scope, { tripId, passengerId, type: { in: types }, withdrawnAt: null }),
+        data: { withdrawnAt: now },
       });
     },
 
