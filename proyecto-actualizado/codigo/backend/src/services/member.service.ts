@@ -1,4 +1,5 @@
 import type { ListMembersQuery, Member, MemberDetail, MemberList, UpdateMemberRequest } from '@micros/shared';
+import type { Realtime } from '../lib/realtime';
 import type { Clock } from '../lib/clock';
 import { AppError, notFound } from '../lib/errors';
 import type { MemberRecord, MemberRepository } from '../repositories/member.repository';
@@ -45,9 +46,10 @@ const isActiveAdmin = (member: { role: string; status: string; userStatus?: stri
 export function createMemberService(deps: {
   members: MemberRepository;
   changeLog: ChangeLogService;
+  realtime: Pick<Realtime, 'disconnectUser'>;
   clock: Clock;
 }): MemberService {
-  const { members, changeLog, clock } = deps;
+  const { members, changeLog, realtime, clock } = deps;
 
   async function find(access: Access, id: bigint): Promise<MemberRecord> {
     // Un id de otra empresa no aparece: 404 (RN-08).
@@ -118,6 +120,8 @@ export function createMemberService(deps: {
       );
       return result;
     });
+    // Con otro rol o dado de baja, sus sockets se vuelven a conectar con lo que tiene ahora (A-11).
+    realtime.disconnectUser(updated.userId);
     return toMemberDto(updated);
   }
 

@@ -1,3 +1,4 @@
+import { memoryRealtime } from './realtime';
 import { MemoryPushSender } from '../../src/lib/push';
 import { Writable } from 'node:stream';
 import { createApp, type AppDeps } from '../../src/app';
@@ -49,8 +50,18 @@ export function testServices(config: Config = testConfig()) {
   const places = new MemoryPlaceFinder();
   const distances = new MemoryRouteDistances();
   const push = new MemoryPushSender();
-  const services = createServices(memory.repositories, { config, mailer, places, distances, push, logger, clock });
-  return { services, memory, mailer, places, distances, push, clock, logLines: lines };
+  const live = memoryRealtime();
+  const services = createServices(memory.repositories, {
+    config,
+    mailer,
+    places,
+    distances,
+    push,
+    logger,
+    clock,
+    realtime: live.realtime,
+  });
+  return { services, memory, mailer, places, distances, push, clock, logger, logLines: lines, realtime: live };
 }
 
 export function fakeServices(overrides: Partial<Services> = {}): Services {

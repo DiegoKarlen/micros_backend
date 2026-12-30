@@ -17,7 +17,8 @@ src/
 ├── routes/          una ruta base por recurso (doc 8), montadas en /api/v1 desde routes/index.ts
 ├── controllers/     validan con Zod y llaman al service
 ├── services/        reglas de negocio y permisos
-└── repositories/    acceso a la base; los únicos que usan Prisma
+├── repositories/    acceso a la base; los únicos que usan Prisma
+└── realtime/        Socket.IO: autentica cada conexión y la suma a sus salas (doc 8, «Tiempo real»)
 prisma/
 ├── schema.prisma    esquema de la base (sale del doc 7)
 ├── migrations/      migraciones SQL, en orden
@@ -177,6 +178,14 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **`TrackingService`** (doc 8, módulo 13) arma la vista de la familia con funciones puras: `inWindow` (RN-50), `phraseOf` (F-04) y `timelineOf` (F-08). La familia nunca recibe un `Trip` entero: solo su parada y su destino con nombre y dirección, y las paradas ajenas agrupadas (`OTHER_STOPS`, RN-26).
 - **La posición sale solo dentro de la ventana**, contando a todos los hijos de quien pide que van en ese viaje (`familyMembers.activeLinks`): fuera de ella, `position` es `null` aunque haya puntos.
 - **Cuánto falta (F-07):** `remainingRoute` arma el camino que falta (desde la última parada que hizo el micro, solo las que tienen algo que hacer) y se lo pide a `RouteDistances`. La cuenta de cada chico se reusa `REMAINING_CACHE_MS` (30 s) mientras las paradas por hacer sean las mismas.
+
+## Tiempo real (doc 8, «Tiempo real»)
+
+- **Los services no conocen Socket.IO.** Mandan por `Realtime` (`lib/realtime.ts`): `toUsers`, `toCompany` y `disconnectUser`. Empieza mudo; `realtime/socket-server.ts` lo conecta al servidor de sockets al arrancar (`index.ts`). En los tests, `testServices().realtime` anota en `sent` lo que se manda y en `disconnected` a quién se corta.
+- **`LiveTripService`** decide qué evento va a qué sala: la flota a `company:{id}` y lo de la familia a cada `user:{id}`, solo de sus hijos y con la posición solo dentro de su ventana (`inWindow` de `TrackingService`). Lo llaman `TripService` (inicio y cierre, también el automático), `MarkService` (solo si algo cambió) y `LocationService` (solo si se guardó algún punto). Nunca hace fallar la acción: el error queda en el log.
+- **Autenticación del socket:** `sessions.authenticate` con el token del handshake; la sala de la empresa, con `permissions.authorize(auth, 'trip.fleet')`. Corta al vencer el token. Quien cambia roles o cierra sesiones llama a `realtime.disconnectUser`.
+- **Un solo servidor** por ahora: con varios, se suma el adapter de Redis en `attachSocketServer`.
+- `tests/socket-server.test.ts` levanta el servidor de verdad en un puerto libre de la máquina y se conecta con `socket.io-client`.
 
 ## Administración del sistema (P-03, P-05)
 

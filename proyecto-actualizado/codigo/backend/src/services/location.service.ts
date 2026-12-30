@@ -5,6 +5,7 @@ import type { ArrivingNotices } from './arriving-notices';
 import { distanceMeters, round6 } from '../lib/places';
 import type { LocationRecord, LocationRepository } from '../repositories/location.repository';
 import type { TripRepository } from '../repositories/trip.repository';
+import type { LiveTripService } from './live-trip.service';
 import { closedError, findTrip } from './trip-access';
 import { companyScopeOf, type Access } from './permission.service';
 
@@ -29,10 +30,11 @@ export function createLocationService(deps: {
   trips: TripRepository;
   locations: LocationRepository;
   arriving: ArrivingNotices;
+  live: LiveTripService;
   logger: Logger;
   clock: Clock;
 }): LocationService {
-  const { trips, locations, arriving, logger, clock } = deps;
+  const { trips, locations, arriving, live, logger, clock } = deps;
 
   return {
     async save(access, tripId, input) {
@@ -60,6 +62,8 @@ export function createLocationService(deps: {
         await arriving.check(scope, trip, latest).catch((error: unknown) => {
           logger.error({ err: error }, 'arriving check failed');
         });
+        // En vivo a la flota y a las familias en su ventana (E-10, F-05).
+        await live.locationSaved(scope, trip.id);
       }
       return { saved };
     },

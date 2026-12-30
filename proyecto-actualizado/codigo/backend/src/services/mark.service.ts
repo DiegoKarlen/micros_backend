@@ -11,6 +11,7 @@ import type {
 } from '../repositories/trip.repository';
 import { companyScopeOf, type Access } from './permission.service';
 import { lockInProgress, toTripDto } from './trip-access';
+import type { LiveTripService } from './live-trip.service';
 import type { MarkNotice, TripNotices } from './trip-notices';
 
 export const markMessages = {
@@ -62,9 +63,10 @@ export function createMarkService(deps: {
   trips: TripRepository;
   transactions: Transactions;
   tripNotices: TripNotices;
+  live: LiveTripService;
   clock: () => Date;
 }): MarkService {
-  const { trips, transactions, tripNotices, clock } = deps;
+  const { trips, transactions, tripNotices, live, clock } = deps;
   // Lo que se puede corregir: después de Bajó (o de bajar en el destino) no vale otra marca.
   const marked = (status: TripPassengerRecord['status']): status is MarkStatus =>
     status === 'BOARDED' || status === 'NO_SHOW';
@@ -155,6 +157,8 @@ export function createMarkService(deps: {
         return trip;
       });
       await tripNotices.marked(scope, trip, notices);
+      // En vivo, solo si a alguien le cambió el estado.
+      if (notices.length > 0) await live.tripChanged(scope, tripId);
       return { trip: await reread(access, tripId), rejected };
     },
 
@@ -173,7 +177,10 @@ export function createMarkService(deps: {
         return { trip, stop, dropped };
       });
       // Solo a las familias de los de ese destino (N-06).
-      if (done) await tripNotices.arrived(scope, done.trip, done.stop, done.dropped);
+      if (done) {
+        await tripNotices.arrived(scope, done.trip, done.stop, done.dropped);
+        await live.tripChanged(scope, tripId);
+      }
       return reread(access, tripId);
     },
 
@@ -198,6 +205,7 @@ export function createMarkService(deps: {
         const { trip, stop } = done;
         const boarded = trip.passengers.filter((one) => one.destinationStopId === stopId && one.status === 'BOARDED');
         await tripNotices.departed(scope, trip, stop, boarded);
+        await live.tripChanged(scope, tripId);
       }
       return reread(access, tripId);
     },

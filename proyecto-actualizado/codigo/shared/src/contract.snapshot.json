@@ -7652,6 +7652,27 @@
       }
     }
   },
+  "realtimeErrorSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/RealtimeError",
+    "$defs": {
+      "RealtimeError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      }
+    }
+  },
   "recordFeePaymentRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/RecordFeePaymentRequest",
@@ -9329,6 +9350,64 @@
       }
     }
   },
+  "trackingLocationEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TrackingLocationEvent",
+    "$defs": {
+      "TrackingLocationEvent": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "passengerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "tripId",
+          "passengerIds",
+          "lat",
+          "lng",
+          "speed",
+          "heading",
+          "capturedAt"
+        ]
+      }
+    }
+  },
   "trackingSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/Tracking",
@@ -9698,6 +9777,30 @@
       }
     }
   },
+  "trackingStatusEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TrackingStatusEvent",
+    "$defs": {
+      "TrackingStatusEvent": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "passengerIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tripId",
+          "passengerIds"
+        ]
+      }
+    }
+  },
   "trackingTimelineItemSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
@@ -9846,6 +9949,33 @@
         ]
       }
     ]
+  },
+  "tripChangeEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TripChangeEvent",
+    "$defs": {
+      "TripChangeEvent": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "FINISHED",
+              "CANCELED",
+              "AUTO_CLOSED"
+            ]
+          }
+        },
+        "required": [
+          "tripId",
+          "status"
+        ]
+      }
+    }
   },
   "tripListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10012,6 +10142,57 @@
           "driver",
           "vehicle",
           "passengers"
+        ]
+      }
+    }
+  },
+  "tripLocationEventSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TripLocationEvent",
+    "$defs": {
+      "TripLocationEvent": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "speed": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "heading": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "tripId",
+          "lat",
+          "lng",
+          "speed",
+          "heading",
+          "capturedAt"
         ]
       }
     }

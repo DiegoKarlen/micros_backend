@@ -3,6 +3,7 @@ import { createMessageService, type MessageService } from './message.service';
 import { createQuickMessageService, type QuickMessageService } from './quick-message.service';
 import type { Config } from '../config/env';
 import type { Clock } from '../lib/clock';
+import { createRealtime, type Realtime } from '../lib/realtime';
 import type { Logger } from '../lib/logger';
 import type { PushSender } from '../lib/push';
 import { createNotificationService, type NotificationService } from './notification.service';
@@ -37,6 +38,7 @@ import { createDayPlanService, type DayPlanService } from './day-plan.service';
 import { createExportService, type ExportService } from './export.service';
 import { createTripService, type TripService } from './trip.service';
 import { createMarkService, type MarkService } from './mark.service';
+import { createLiveTripService } from './live-trip.service';
 import { createAbsenceService, type AbsenceService } from './absence.service';
 import { createLocationService, type LocationService } from './location.service';
 import { createTrackingService, type TrackingService } from './tracking.service';
@@ -110,9 +112,12 @@ export interface ServiceDeps {
   push: PushSender | null;
   logger: Logger;
   clock: Clock;
+  /** Los eventos en vivo por Socket.IO (doc 8, «Tiempo real»). Sin él, no se mandan. */
+  realtime?: Realtime;
 }
 
-export function createServices(repositories: Repositories, deps: ServiceDeps): Services {
+export function createServices(repositories: Repositories, serviceDeps: ServiceDeps): Services {
+  const deps = { ...serviceDeps, realtime: serviceDeps.realtime ?? createRealtime() };
   const { users, companyAccess, loginAttempts, passwordResets } = repositories;
   const permissions = createPermissionService({ users, companyAccess });
   const changeLog = createChangeLogService({
@@ -124,11 +129,18 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
   const sessions = createSessionService({
     sessions: repositories.sessions,
     users,
+    realtime: deps.realtime,
     accessTokens: createAccessTokens(deps.config.JWT_SECRET),
     clock: deps.clock,
     activeCompany: permissions.resolveActiveCompany,
   });
-  const userService = createUserService({ users, companyAccess, sessions: repositories.sessions, clock: deps.clock });
+  const userService = createUserService({
+    users,
+    companyAccess,
+    sessions: repositories.sessions,
+    realtime: deps.realtime,
+    clock: deps.clock,
+  });
   const invitations = createInvitationService({
     invitations: repositories.invitations,
     passengers: repositories.passengers,
@@ -158,6 +170,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     userService,
     mailer: deps.mailer,
     logger: deps.logger,
+    realtime: deps.realtime,
     clock: deps.clock,
     passwordResetUrl: deps.config.PASSWORD_RESET_URL,
   });
@@ -178,11 +191,17 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     familyAccess: createFamilyAccess(repositories),
     routeStops: createRouteStops({ ...repositories, distances: deps.distances, clock: deps.clock }),
     changeLog,
+    live: createLiveTripService({ ...repositories, realtime: deps.realtime, logger: deps.logger }),
     clock: deps.clock,
   };
   const routeEditor = createRouteEditor(shared);
   const dayPlans = createDayPlanService({ ...shared, routeEditor, distances: deps.distances });
-  const members = createMemberService({ members: repositories.members, changeLog, clock: deps.clock });
+  const members = createMemberService({
+    members: repositories.members,
+    changeLog,
+    realtime: deps.realtime,
+    clock: deps.clock,
+  });
   const notifications = createNotificationService({
     ...repositories,
     push: createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock }),
