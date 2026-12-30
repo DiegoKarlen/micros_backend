@@ -761,6 +761,27 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     expect(page.data.map((row) => row.entityId)).toEqual([1n]);
   });
 
+  it('[E-09] [RN-08] names the families and the team members of the active company, also deactivated', async () => {
+    const sur = await company();
+    const other = await company();
+    const juan = await person({ firstName: 'Juan', lastName: 'Gómez' });
+    const driver = await sur.member(juan.id, 'DRIVER', 'INACTIVE');
+    const outsider = await other.member(juan.id, 'DRIVER');
+    expect(
+      await repositories.changeLog.namesOf(sur.scope, {
+        familyIds: [sur.family.id, other.family.id],
+        memberIds: [driver.id, outsider.id],
+      }),
+    ).toEqual({
+      families: new Map([[sur.family.id, sur.family.name]]),
+      members: new Map([[driver.id, 'Juan Gómez']]),
+    });
+    expect(await repositories.changeLog.namesOf(sur.scope, { familyIds: [], memberIds: [] })).toEqual({
+      families: new Map(),
+      members: new Map(),
+    });
+  });
+
   it('[E-09] keeps the passenger of a change and filters by it', async () => {
     const sur = await company();
     const ana = await person();

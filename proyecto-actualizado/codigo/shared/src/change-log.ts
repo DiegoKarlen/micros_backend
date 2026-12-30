@@ -81,6 +81,18 @@ export const changeLogEntrySchema = z
       .string()
       .nullable()
       .describe('Nombre y apellido de ese pasajero, aunque esté dado de baja; nulo si passengerId es nulo'),
+    familyName: z
+      .string()
+      .nullable()
+      .describe(
+        'El nombre de la familia, por ejemplo «Familia Silva», en el vencimiento de su cuota (entity family) y en sus pagos (entity fee_payment); nulo en el resto',
+      ),
+    memberName: z
+      .string()
+      .nullable()
+      .describe(
+        'Nombre y apellido del miembro del equipo (entity company_member), aunque esté dado de baja; nulo en el resto',
+      ),
     action: changeLogActionSchema,
     before: z.record(z.string(), z.unknown()).nullable(),
     after: z.record(z.string(), z.unknown()).nullable(),
