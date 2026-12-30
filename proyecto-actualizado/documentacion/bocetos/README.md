@@ -2,7 +2,7 @@
 
 Copia de los bocetos del artefacto «MICROS · Diseño de pantallas y flujos», bajada el 21/12/2026. Son 98 pantallas armadas a partir de los documentos 1 a 6.
 
-- **Para qué sirven:** dicen qué muestra cada pantalla, en qué orden y con qué textos. Cómo se ve (colores, letra, componentes) es MediGest, con las reglas UX por encima: ver «Diseño» en `codigo/frontend/AGENTS.md`.
+- **Para qué sirven:** dicen qué muestra cada pantalla, en qué orden y con qué textos. También dicen cómo se ve (colores, letra Inter, componentes), con las reglas UX por encima: ver «Diseño» en `codigo/frontend/AGENTS.md`.
 - **Si un boceto y un documento no coinciden, gana el documento** (docs 3 a 6). Los bocetos no se cambian acá: se cambia el artefacto y se vuelve a bajar.
 - **Cómo verlos:** las imágenes se ven en GitHub (abajo). Para navegarlos como en el artefacto, abrí `index.html` en el navegador: los botones llevan a la pantalla siguiente del flujo. El boceto «Viaje de ida en una casa» muestra solo el estado inicial (antes de marcar).
 - El código entre paréntesis es el del listado de funcionalidades (doc 3) o de las reglas (doc 5).
