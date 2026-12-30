@@ -14,7 +14,7 @@ import {
 import { query, request } from './client';
 
 export const routesApi = {
-  list: (filters: { status?: RouteStatus; page: number }) =>
+  list: (filters: { status?: RouteStatus; page?: number; pageSize?: number }) =>
     request('GET', `/routes${query(filters)}`, { schema: routeListSchema }),
   get: (id: string) => request('GET', `/routes/${id}`, { schema: routeDetailSchema }),
   /** Cómo queda un día puntual (R-15). */

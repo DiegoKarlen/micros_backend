@@ -905,6 +905,8 @@ model FeeSettings {
   reminderTime       DateTime                    @map("reminder_time") @db.Time(0)
   reminderText       String                      @map("reminder_text") @db.VarChar(500)
   driverPermission   FeeSettingsDriverPermission @default(NONE) @map("driver_permission")
+  /// El día de la empresa en que se prendió el módulo por primera vez: antes de eso no se debe nada (D-51).
+  enabledOn          DateTime?                   @map("enabled_on") @db.Date
   company            Company                     @relation("fee_settings_company_id", fields: [companyId], references: [id], onDelete: Restrict)
 
   @@map("fee_settings")

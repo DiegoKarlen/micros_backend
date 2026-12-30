@@ -47,6 +47,8 @@ export interface MemberRepository {
   findById(scope: CompanyScope, id: bigint, tx?: Tx): Promise<MemberRecord | null>;
   /** Recorridos de la empresa que maneja esa persona. */
   routesOf(scope: CompanyScope, userId: bigint): Promise<MemberRouteRecord[]>;
+  /** Los recorridos de la empresa de cada una de esas personas, en una sola consulta (E-02). */
+  routesOfDrivers(scope: CompanyScope, userIds: bigint[]): Promise<Map<bigint, MemberRouteRecord[]>>;
   /** Si maneja un viaje en curso de la empresa. */
   hasTripInProgress(scope: CompanyScope, userId: bigint, tx?: Tx): Promise<boolean>;
   /**
@@ -135,6 +137,21 @@ export function createMemberRepository(prisma: PrismaClient): MemberRepository {
         select: { id: true, name: true, direction: true, status: true },
         orderBy: { name: 'asc' },
       }),
+
+    async routesOfDrivers(scope, userIds) {
+      const byDriver = new Map<bigint, MemberRouteRecord[]>();
+      if (userIds.length === 0) return byDriver;
+      const rows = await prisma.route.findMany({
+        where: companyWhere(scope, { driverId: { in: userIds } }),
+        select: { id: true, name: true, direction: true, status: true, driverId: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      for (const { driverId, ...route } of rows) {
+        // El filtro deja solo recorridos con uno de esos conductores.
+        byDriver.set(driverId!, [...(byDriver.get(driverId!) ?? []), route]);
+      }
+      return byDriver;
+    },
 
     async hasTripInProgress(scope, userId, tx) {
       return (

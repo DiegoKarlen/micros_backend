@@ -1,5 +1,5 @@
 import type { Config } from './config/env';
-import { dailyAt, hourly, type Job } from './lib/scheduler';
+import { dailyAt, everyMinute, everyMinutes, hourly, type Job } from './lib/scheduler';
 import type { Services } from './services';
 
 /** Hora local (JOBS_TIME_ZONE) de la retención: de noche, sin viajes. */
@@ -7,7 +7,7 @@ export const RETENTION_TIME = '03:00';
 
 /**
  * Las tareas programadas del doc 8 que ya existen. Cada una llama a un service: la regla está ahí,
- * acá solo cuándo corre. Las demás (viajes demorados, resto de la membresía…) se suman con su módulo.
+ * acá solo cuándo corre. Las demás (resto de la membresía…) se suman con su módulo.
  */
 export function createJobs(services: Services, config: Pick<Config, 'JOBS_TIME_ZONE'>): Job[] {
   return [
@@ -27,6 +27,18 @@ export function createJobs(services: Services, config: Pick<Config, 'JOBS_TIME_Z
       name: 'closeStaleTripsJob',
       nextRun: hourly(),
       run: () => services.trips.closeStale(),
+    },
+    {
+      // Cada minuto: «viene demorado» sale 15 minutos después de la hora de salida (N-07, RN-52).
+      name: 'delayedTripsJob',
+      nextRun: everyMinute(),
+      run: () => services.delayedTrips.check(),
+    },
+    {
+      // Cada 15 minutos: los recordatorios salen a la hora que eligió cada empresa, en su zona (C-06).
+      name: 'feeRemindersJob',
+      nextRun: everyMinutes(15),
+      run: () => services.fees.sendReminders(),
     },
   ];
 }

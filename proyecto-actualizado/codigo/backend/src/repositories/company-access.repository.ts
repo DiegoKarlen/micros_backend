@@ -35,19 +35,19 @@ export function createCompanyAccessRepository(prisma: PrismaClient): CompanyAcce
       const [members, families] = await Promise.all([
         prisma.companyMember.findMany({
           where: { userId, status: 'ACTIVE' },
-          select: { role: true, company: { select: { id: true, name: true, status: true } } },
+          select: { role: true, company: { select: { id: true, name: true, status: true, timeZone: true } } },
         }),
         prisma.familyMember.findMany({
           where: { userId, deactivatedAt: null, passenger: { deactivatedAt: null } },
           select: {
             type: true,
-            passenger: { select: { company: { select: { id: true, name: true, status: true } } } },
+            passenger: { select: { company: { select: { id: true, name: true, status: true, timeZone: true } } } },
           },
         }),
       ]);
 
       const byCompany = new Map<bigint, Omit<MyCompany, 'id'> & { id: bigint }>();
-      const add = (company: { id: bigint; name: string; status: MyCompany['status'] }, role: CompanyRole) => {
+      const add = (company: Omit<MyCompany, 'id' | 'roles'> & { id: bigint }, role: CompanyRole) => {
         const entry = byCompany.get(company.id) ?? { ...company, roles: [] };
         if (!entry.roles.includes(role)) entry.roles.push(role);
         byCompany.set(company.id, entry);

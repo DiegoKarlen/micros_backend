@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, can, PERMISSIONS, ROLES, type Action, type Role } from '../src/lib/permissions';
 import { routeDocs } from '../src/routes';
+import { DEFAULT_FEE_SETTINGS } from '../src/services/fee.service';
 import { companyWorld } from './helpers/companies';
 
 /**
@@ -13,6 +14,8 @@ const ENDPOINTS: {
   action: Action;
   doc8: Role[];
   body?: object;
+  /** El cuerpo de cada rol, cuando cambia según quién pide (por ejemplo, a quién manda un mensaje). */
+  bodyFor?: Partial<Record<Role, object>>;
   /** El service lo rechaza aunque la matriz lo deje, por una regla propia. */
   refusedFor?: Role;
 }[] = [
@@ -67,6 +70,53 @@ const ENDPOINTS: {
   { method: 'get', path: '/companies/current', action: 'company.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'patch', path: '/companies/current', action: 'company.update', doc8: ['ADMIN'], body: { name: 'Sur' } },
   { method: 'get', path: '/fees/settings', action: 'fee.settings.read', doc8: ['ADMIN'] },
+  { method: 'get', path: '/quick-messages', action: 'quickMessage.list', doc8: ['ADMIN', 'DRIVER'] },
+  {
+    method: 'post',
+    path: '/quick-messages',
+    action: 'quickMessage.create',
+    doc8: ['ADMIN'],
+    body: { text: 'Hoy salimos antes' },
+  },
+  {
+    method: 'patch',
+    path: '/quick-messages/:quickMessage',
+    action: 'quickMessage.update',
+    doc8: ['ADMIN'],
+    body: { text: 'Salimos antes' },
+  },
+  { method: 'delete', path: '/quick-messages/:quickMessage', action: 'quickMessage.deactivate', doc8: ['ADMIN'] },
+  { method: 'get', path: '/messages', action: 'message.list', doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'] },
+  {
+    method: 'post',
+    path: '/messages',
+    action: 'message.send',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN'],
+    body: { scope: 'ALL', text: 'Mañana no hay viaje' },
+    bodyFor: {
+      DRIVER: { scope: 'ROUTE', routeId: ':ownRoute', text: 'Hay mucho tránsito' },
+      GUARDIAN: { scope: 'COMPANY', passengerId: ':passenger', text: 'Hoy lo busco yo' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/messages/:message',
+    action: 'message.read',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
+  {
+    method: 'post',
+    path: '/messages/:message/reply',
+    action: 'message.reply',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { text: 'Gracias' },
+  },
+  {
+    method: 'post',
+    path: '/messages/:message/read',
+    action: 'message.markRead',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
   {
     method: 'put',
     path: '/fees/settings',
@@ -80,9 +130,22 @@ const ENDPOINTS: {
       repeatEveryDays: 3,
       reminderTime: '09:00',
       reminderText: 'Vence la cuota.',
-      driverPermission: 'NONE',
+      // Lo que necesitan los endpoints de pagos que vienen después.
+      driverPermission: 'VIEW_AND_RECORD',
     },
   },
+  { method: 'get', path: '/fees/families', action: 'fee.family.list', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'get', path: '/fees/families/export', action: 'fee.family.export', doc8: ['ADMIN'] },
+  { method: 'get', path: '/fees/families/:family', action: 'fee.family.read', doc8: ['ADMIN', 'DRIVER', 'GUARDIAN'] },
+  {
+    method: 'patch',
+    path: '/fees/families/:family',
+    action: 'fee.family.update',
+    doc8: ['ADMIN'],
+    body: { dueDay: 5 },
+  },
+  { method: 'post', path: '/fees/families/:family/payments', action: 'fee.payment.create', doc8: ['ADMIN', 'DRIVER'] },
+  { method: 'delete', path: '/fees/payments/:payment', action: 'fee.payment.undo', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'get', path: '/members', action: 'member.list', doc8: ['ADMIN'] },
   { method: 'get', path: '/members/:member', action: 'member.read', doc8: ['ADMIN'] },
   {
@@ -101,7 +164,33 @@ const ENDPOINTS: {
     doc8: ['ADMIN'],
     refusedFor: 'SYSTEM_ADMIN',
   },
+  { method: 'get', path: '/admin/companies', action: 'admin.company.list', doc8: ['SYSTEM_ADMIN'] },
+  { method: 'get', path: '/admin/companies/:company', action: 'admin.company.read', doc8: ['SYSTEM_ADMIN'] },
   { method: 'post', path: '/admin/companies/:company/enter', action: 'admin.company.enter', doc8: ['SYSTEM_ADMIN'] },
+  { method: 'get', path: '/admin/price-tiers', action: 'admin.priceTier.list', doc8: ['SYSTEM_ADMIN'] },
+  {
+    method: 'post',
+    path: '/admin/price-tiers',
+    action: 'admin.priceTier.create',
+    doc8: ['SYSTEM_ADMIN'],
+    body: { minPassengers: 500, maxPassengers: 999, priceUsd: '100', validFrom: '2027-01-01' },
+  },
+  {
+    method: 'post',
+    path: '/admin/price-tiers/:tier/close',
+    action: 'admin.priceTier.close',
+    doc8: ['SYSTEM_ADMIN'],
+    body: { validTo: '2027-12-31' },
+  },
+  { method: 'get', path: '/admin/terms', action: 'admin.terms.list', doc8: ['SYSTEM_ADMIN'] },
+  {
+    method: 'post',
+    path: '/admin/terms',
+    action: 'admin.terms.publish',
+    doc8: ['SYSTEM_ADMIN'],
+    body: { type: 'TERMS', version: '9.9', url: 'https://micros.test/terminos' },
+  },
+  { method: 'get', path: '/admin/terms/:terms/acceptances', action: 'admin.terms.acceptances', doc8: ['SYSTEM_ADMIN'] },
   // El responsable invita solo a otro responsable o a un autorizado de su hijo (RN-03): el pasajero es el suyo.
   {
     method: 'post',
@@ -344,6 +433,18 @@ const ENDPOINTS: {
   { method: 'delete', path: '/routes/:route', action: 'route.delete', doc8: ['ADMIN'] },
   { method: 'get', path: '/places?search=colegio', action: 'place.search', doc8: ['ADMIN', 'GUARDIAN'] },
   { method: 'get', path: '/change-log', action: 'changeLog.list', doc8: ['ADMIN'] },
+  {
+    method: 'get',
+    path: '/notifications',
+    action: 'notification.list',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
+  {
+    method: 'post',
+    path: '/notifications/read-all',
+    action: 'notification.markRead',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
 ];
 
 describe('matriz de permisos (A-11)', () => {
@@ -396,7 +497,11 @@ describe('matriz de permisos (A-11)', () => {
     const { memory } = world;
     /** Un pasajero nuevo de una familia con documento, domicilio y un cambio pendiente; `userId` es su familia. */
     const freshChild = async (role: Role) => {
-      const passenger = memory.addPassenger(world.company.id, { documentNumber: `D${++plates}` });
+      // Activo desde antes, para que su familia deba la cuota (C-04).
+      const passenger = memory.addPassenger(world.company.id, {
+        documentNumber: `D${++plates}`,
+        activatedAt: new Date('2026-11-01T12:00:00Z'),
+      });
       if (role === 'GUARDIAN' || role === 'AUTHORIZED') memory.addFamily(users[role], passenger.id, role);
       memory.addFamily(relative.userId, passenger.id, 'AUTHORIZED');
       const address = memory.addAddress(passenger.familyId);
@@ -405,7 +510,8 @@ describe('matriz de permisos (A-11)', () => {
       await memory.repositories.addresses.requestChange(scope, address.id, point, guardian.userId, new Date());
       const change = memory.addressChanges.at(-1)!;
       // El conductor ve las ausencias de los chicos de sus recorridos.
-      memory.assign(passenger.id, null, memory.addRoute(world.company.id, driverId, 'Ida').id);
+      const ownRoute = memory.addRoute(world.company.id, driverId, 'Ida');
+      memory.assign(passenger.id, null, ownRoute.id);
       const absence = { id: BigInt(9000 + plates), passengerId: passenger.id, direction: 'BOTH' as const };
       memory.absences.push({ ...absence, from: '2026-12-17', to: '2026-12-18' });
       const dateChange = BigInt(9500 + plates);
@@ -418,7 +524,17 @@ describe('matriz de permisos (A-11)', () => {
         direction: 'OUTBOUND',
         canceled: false,
       });
+      // Un pago que registró el conductor: lo puede deshacer (C-04).
+      const payment = await memory.repositories.fees.createPayment(scope, {
+        familyId: passenger.familyId,
+        month: '2026-11',
+        paidOn: '2026-11-05',
+        note: null,
+        recordedBy: driverId,
+        createdAt: new Date(),
+      });
       return {
+        ':payment': payment.id,
         ':kid': passenger.id,
         ':absence': absence.id,
         ':dateChange': dateChange,
@@ -426,10 +542,33 @@ describe('matriz de permisos (A-11)', () => {
         ':address': address.id,
         ':change': change.id,
         ':relative': relative.userId,
+        ':ownRoute': ownRoute.id,
       };
     };
 
+    /** Una franja abierta para cerrar (las cantidades de 500 a 999 quedan libres para crear otra). */
+    let tiers = 0;
+    const freshTier = async () => {
+      const min = 1000 * ++tiers;
+      const tier = await memory.repositories.priceTiers.create({
+        minPassengers: min,
+        maxPassengers: min + 9,
+        priceUsd: '10.00',
+        validFrom: '2027-01-01',
+      });
+      return { ':tier': (tier as { id: bigint }).id };
+    };
+
     const driverId = BigInt((await api().get('/api/v1/me').set(bearer(tokens.DRIVER))).body.id);
+    // Mensualidades prendidas, y el conductor ve y registra pagos (C-01, C-12).
+    await memory.repositories.fees.saveSettings(
+      { companyId: world.company.id },
+      {
+        enabled: true,
+        enabledOn: '2026-01-01',
+        settings: { ...DEFAULT_FEE_SETTINGS, driverPermission: 'VIEW_AND_RECORD' },
+      },
+    );
     /** Un recorrido y un borrador completos, con su conductor. */
     const freshRoute = () => {
       const rider = () => {
@@ -502,6 +641,43 @@ describe('matriz de permisos (A-11)', () => {
           ...(await freshChild(role)),
           ...((endpoint.path.startsWith('/routes') || endpoint.path.startsWith('/trips')) && freshRoute()),
           ...(endpoint.path.includes('/trips/:') && (await freshTrip())),
+          ...(endpoint.path.startsWith('/admin/price-tiers') && (await freshTier())),
+          ...(endpoint.path.includes(':terms') && {
+            ':terms': (
+              await memory.repositories.terms.create({
+                type: 'TERMS',
+                version: '1.0',
+                url: 'https://micros.test/terminos',
+                publishedAt: new Date(),
+                publishedBy: driverId,
+              })
+            ).id,
+          }),
+          ...(endpoint.path.includes(':quickMessage') && {
+            ':quickMessage': (await memory.repositories.quickMessages.create({ companyId: world.company.id }, 'Frase'))
+              .id,
+          }),
+          ...(endpoint.path.includes(':message') && {
+            // Uno que les llegó a todos los roles.
+            ':message': (
+              await memory.repositories.messages.create(
+                { companyId: world.company.id },
+                {
+                  authorId: target.userId,
+                  scope: 'ALL',
+                  routeId: null,
+                  destinationId: null,
+                  passengerId: null,
+                  replyToId: null,
+                  text: 'Mañana no hay viaje',
+                  recipientIds: await Promise.all(
+                    ROLES.map(async (one) => BigInt((await api().get('/api/v1/me').set(bearer(tokens[one]))).body.id)),
+                  ),
+                  createdAt: new Date(),
+                },
+              )
+            ).id,
+          }),
         });
         const fill = (text: string) => child.reduce((done, [key, id]) => done.replace(key, id.toString()), text);
         const path = fill(endpoint.path)
@@ -511,7 +687,7 @@ describe('matriz de permisos (A-11)', () => {
           .replace(':destination', destination.id.toString())
           .replace(':invitation', endpoint.path.includes(':invitation') ? await freshInvitation() : '');
         const body = JSON.parse(
-          fill(JSON.stringify(endpoint.body ?? {}))
+          fill(JSON.stringify(endpoint.bodyFor?.[role] ?? endpoint.body ?? {}))
             .replace(':passenger', passengerId)
             .replace(':destination', destination.id.toString())
             // Una matrícula nueva en cada alta.
@@ -548,6 +724,8 @@ describe('matriz de permisos (A-11)', () => {
         .replace(/:relative/, '{userId}')
         .replace(/:absence/, '{absenceId}')
         .replace(/:dateChange/, '{changeId}')
+        .replace(/:payment/, '{paymentId}')
+        .replace(/\/fees\/families\/:family/, '/fees/families/{familyId}')
         .replace(/:rider/, '{passengerId}')
         .replace(/:emptyStop/, '{stopId}')
         .replace(/:tripStop|:backStop/, '{tripStopId}')

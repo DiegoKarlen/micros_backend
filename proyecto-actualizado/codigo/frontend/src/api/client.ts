@@ -59,13 +59,9 @@ function refresh(expired: AuthTokens): Promise<AuthTokens> {
 
 /**
  * Un pedido a la API. Si el token de acceso venció, renueva la sesión y lo repite. Si la sesión ya
- * no sirve, borra los tokens y la web vuelve al ingreso. La respuesta se valida con `schema`.
+ * no sirve, borra los tokens y la web vuelve al ingreso.
  */
-export async function request<S extends z.ZodType>(
-  method: Method,
-  path: string,
-  options: Options<S> = {},
-): Promise<z.output<S>> {
+async function exchange(method: Method, path: string, options: Options<z.ZodType>): Promise<Response> {
   const sent = options.public ? null : getTokens();
   let response = await send(method, path, options.body, sent);
 
@@ -94,9 +90,22 @@ export async function request<S extends z.ZodType>(
   }
 
   if (!response.ok) throw await errorOf(response);
+  return response;
+}
+
+/** Un pedido con su sesión; la respuesta se valida con `schema`. */
+export async function request<S extends z.ZodType>(
+  method: Method,
+  path: string,
+  options: Options<S> = {},
+): Promise<z.output<S>> {
+  const response = await exchange(method, path, options);
   if (!options.schema) return undefined as z.output<S>;
   return options.schema.parse(await response.json());
 }
+
+/** Un archivo de la API, por ejemplo un Excel. */
+export const download = async (path: string): Promise<Blob> => (await exchange('GET', path, {})).blob();
 
 /** Arma la query sin los filtros vacíos. */
 export function query(params: Record<string, string | number | boolean | undefined>): string {

@@ -1,4 +1,5 @@
 import type { ChangePasswordRequest, DeleteAccountRequest, MeResponse, UpdateMeRequest } from '@micros/shared';
+import type { Realtime } from '../lib/realtime';
 import { AppError } from '../lib/errors';
 import type { Clock } from '../lib/clock';
 import { hashPassword, verifyPassword } from '../lib/password';
@@ -34,9 +35,10 @@ export function createUserService(deps: {
   users: UserRepository;
   companyAccess: CompanyAccessRepository;
   sessions: SessionRepository;
+  realtime: Pick<Realtime, 'disconnectUser'>;
   clock: Clock;
 }): UserService {
-  const { users, companyAccess, sessions, clock } = deps;
+  const { users, companyAccess, sessions, realtime, clock } = deps;
 
   async function activeUser(userId: bigint): Promise<UserRecord> {
     // La sesión es de un usuario de la base; si borró la cuenta, queda como DELETED y sin email (A-10).
@@ -86,6 +88,7 @@ export function createUserService(deps: {
       await checkPassword(user, input.currentPassword, 'currentPassword', userMessages.currentPasswordRequired);
       await users.setPasswordHash(user.id, await hashPassword(input.newPassword));
       await sessions.revokeAll(user.id, clock(), auth.sessionId);
+      realtime.disconnectUser(user.id);
     },
 
     async deleteAccount(auth, input) {
@@ -99,6 +102,7 @@ export function createUserService(deps: {
         throw new AppError(409, 'TRIP_IN_PROGRESS', userMessages.tripInProgress);
       }
       await users.softDelete(user.id, clock());
+      realtime.disconnectUser(user.id);
     },
   };
 }
