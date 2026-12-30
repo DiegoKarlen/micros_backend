@@ -8,6 +8,7 @@ import type {
   TripList,
   TripPending,
 } from '@micros/shared';
+import type { TripNotices } from './trip-notices';
 import { AppError, notFound } from '../lib/errors';
 import { addDays, dateInZone, weekdayOf } from '../lib/dates';
 import type { RouteRepository } from '../repositories/route.repository';
@@ -121,10 +122,11 @@ export function createTripService(deps: {
   transactions: Transactions;
   routeEditor: RouteEditor;
   dayPlans: DayPlanService;
+  tripNotices: TripNotices;
   live: LiveTripService;
   clock: () => Date;
 }): TripService {
-  const { routes, trips, locations, transactions, routeEditor, dayPlans, live, clock } = deps;
+  const { routes, trips, locations, transactions, routeEditor, dayPlans, tripNotices, live, clock } = deps;
 
   /** Quién va y quién no ese día, contando a cada uno una vez (en su casa). */
   const countsOf = (points: Awaited<ReturnType<DayPlanService['getDay']>>['points']) => {
@@ -247,8 +249,10 @@ export function createTripService(deps: {
         if (other) return repeated(other);
         throw new AppError(409, 'TRIP_IN_PROGRESS', tripMessages.inProgress);
       }
+      const trip = (await trips.findById(scope, created))!;
+      await tripNotices.started(scope, trip);
       await live.tripStarted(scope, created);
-      return { trip: toTripDto((await trips.findById(scope, created))!), created: true };
+      return { trip: toTripDto(trip), created: true };
     },
 
     get: async (access, id) => toTripDto(await findTrip(trips, access, id)),

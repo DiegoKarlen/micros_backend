@@ -1,7 +1,15 @@
+import { createPriceTierService, type PriceTierService } from './price-tier.service';
+import { createMessageService, type MessageService } from './message.service';
+import { createQuickMessageService, type QuickMessageService } from './quick-message.service';
 import type { Config } from '../config/env';
 import type { Clock } from '../lib/clock';
 import { createRealtime, type Realtime } from '../lib/realtime';
 import type { Logger } from '../lib/logger';
+import type { PushSender } from '../lib/push';
+import { createNotificationService, type NotificationService } from './notification.service';
+import { createPushService } from './push.service';
+import { createTripNotices } from './trip-notices';
+import { createArrivingNotices } from './arriving-notices';
 import type { Mailer } from '../lib/mailer';
 import type { PlaceFinder } from '../lib/places';
 import type { RouteDistances } from '../lib/route-distances';
@@ -41,9 +49,26 @@ import { createRouteStops } from './route-stops';
 import { createStopService, type StopService } from './stop.service';
 import { createVehicleService, type VehicleService } from './vehicle.service';
 import { createSessionService, type SessionService } from './session.service';
+import { createDeviceService, type DeviceService } from './device.service';
+import {
+  createNotificationPreferenceService,
+  type NotificationPreferenceService,
+} from './notification-preference.service';
 
 /** Todos los services. Reciben los repositories; nunca el cliente de Prisma. */
 export interface Services {
+  /** Franjas de precio (P-05). */
+  priceTiers: PriceTierService;
+  /** Mensajes (N-10 a N-20). */
+  messages: MessageService;
+  /** Frases del viaje (N-12). */
+  quickMessages: QuickMessageService;
+  /** Tokens de push (A-12). */
+  devices: DeviceService;
+  /** Qué avisos quiere cada persona (F-13). */
+  notificationPreferences: NotificationPreferenceService;
+  /** Bandeja y envío de avisos (F-12, N-09). */
+  notifications: NotificationService;
   health: HealthService;
   sessions: SessionService;
   users: UserService;
@@ -83,6 +108,8 @@ export interface ServiceDeps {
   places: PlaceFinder;
   /** Cuánto hay entre las paradas, por las calles (R-06). */
   distances: RouteDistances;
+  /** El servicio de push (N-09). Null mientras no se elija cuál: los avisos quedan solo en la bandeja. */
+  push: PushSender | null;
   logger: Logger;
   clock: Clock;
   /** Los eventos en vivo por Socket.IO (doc 8, «Tiempo real»). Sin él, no se mandan. */
@@ -175,11 +202,23 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     realtime: deps.realtime,
     clock: deps.clock,
   });
-  const trips = createTripService({ ...shared, routeEditor, dayPlans });
+  const notifications = createNotificationService({
+    ...repositories,
+    push: createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock }),
+    logger: deps.logger,
+    clock: deps.clock,
+  });
+  const tripNotices = createTripNotices({ ...repositories, notifier: notifications, clock: deps.clock });
+  const trips = createTripService({ ...shared, routeEditor, dayPlans, tripNotices });
   return {
     health: createHealthService(repositories.health),
     sessions,
     users: userService,
+    priceTiers: createPriceTierService(repositories),
+    quickMessages: createQuickMessageService({ ...repositories, changeLog }),
+    devices: createDeviceService({ devices: repositories.devices, clock: deps.clock }),
+    notificationPreferences: createNotificationPreferenceService(repositories),
+    notifications,
     auth,
     permissions,
     companies,
@@ -219,9 +258,18 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     dayPlans,
     trips,
     exports: createExportService({ trips, companies: repositories.companies, clock: deps.clock }),
-    marks: createMarkService(shared),
-    locations: createLocationService(shared),
-    absences: createAbsenceService({ ...shared, routeEditor }),
+    marks: createMarkService({ ...shared, tripNotices }),
+    locations: createLocationService({
+      ...shared,
+      arriving: createArrivingNotices({
+        ...shared,
+        parameters,
+        notifier: notifications,
+      }),
+      logger: deps.logger,
+    }),
+    absences: createAbsenceService({ ...shared, routeEditor, notifications }),
+    messages: createMessageService({ ...shared, routeEditor, notifications }),
     tracking: createTrackingService({ ...shared, routeEditor, distances: deps.distances }),
   };
 }

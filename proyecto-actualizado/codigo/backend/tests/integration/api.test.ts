@@ -24,6 +24,7 @@ function appFor(client: PrismaClient, url: string) {
       mailer: new MemoryMailer(),
       places: new MemoryPlaceFinder(),
       distances: new MemoryRouteDistances(),
+      push: null,
       logger,
       clock: () => new Date(),
     }),

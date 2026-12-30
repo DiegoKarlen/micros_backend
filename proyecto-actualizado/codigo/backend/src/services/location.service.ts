@@ -1,5 +1,7 @@
 import type { TripLocationsRequest, TripLocationsResult, TripPath } from '@micros/shared';
 import type { Clock } from '../lib/clock';
+import type { Logger } from '../lib/logger';
+import type { ArrivingNotices } from './arriving-notices';
 import { distanceMeters, round6 } from '../lib/places';
 import type { LocationRecord, LocationRepository } from '../repositories/location.repository';
 import type { TripRepository } from '../repositories/trip.repository';
@@ -27,10 +29,12 @@ const kilometers = (points: LocationRecord[]) => {
 export function createLocationService(deps: {
   trips: TripRepository;
   locations: LocationRepository;
+  arriving: ArrivingNotices;
   live: LiveTripService;
+  logger: Logger;
   clock: Clock;
 }): LocationService {
-  const { trips, locations, live, clock } = deps;
+  const { trips, locations, arriving, live, logger, clock } = deps;
 
   return {
     async save(access, tripId, input) {
@@ -50,8 +54,17 @@ export function createLocationService(deps: {
         }))
         .filter((point) => until === null || point.capturedAt <= until);
       const saved = await locations.save(trip.id, points, clock());
-      // En vivo a la flota y a las familias en su ventana (E-10, F-05).
-      if (saved > 0) await live.locationSaved(companyScopeOf(access), trip.id);
+      if (trip.status === 'IN_PROGRESS' && saved > 0) {
+        const scope = companyScopeOf(access);
+        // Con la última posición, que puede no ser de este lote si la cola mandó puntos viejos (V-13).
+        const latest = (await locations.latest(scope, [trip.id])).get(trip.id)!;
+        // «Está llegando» nunca hace fallar el envío del GPS (RN-53).
+        await arriving.check(scope, trip, latest).catch((error: unknown) => {
+          logger.error({ err: error }, 'arriving check failed');
+        });
+        // En vivo a la flota y a las familias en su ventana (E-10, F-05).
+        await live.locationSaved(scope, trip.id);
+      }
       return { saved };
     },
 

@@ -9,7 +9,11 @@ export const nextId = () => `c0ffee00-0000-4000-8000-${String(++uuid).padStart(1
  * Un viaje en curso del conductor. Ana y Leo van a la escuela; Sol, al club. En la ida, las casas
  * (A, B, C) y después la escuela y el club; en la vuelta, al revés.
  */
-export async function liveTrip(direction: 'OUTBOUND' | 'RETURN' = 'OUTBOUND') {
+export async function liveTrip(
+  direction: 'OUTBOUND' | 'RETURN' = 'OUTBOUND',
+  /** Lo que hay que preparar antes de iniciar el viaje (por ejemplo, las familias). */
+  beforeStart: (world: Awaited<ReturnType<typeof tripWorld>>) => Promise<void> = async () => {},
+) {
   const world = await tripWorld();
   const { client, school, club } = world;
   const outbound = await world.draft({ roundTrip: true, name: 'Escuela' }, [school, club]);
@@ -25,6 +29,7 @@ export async function liveTrip(direction: 'OUTBOUND' | 'RETURN' = 'OUTBOUND') {
   const confirmed = await client.post(`/routes/${outbound.id}/confirm`);
   if (confirmed.status !== 200) throw new Error(JSON.stringify(confirmed.body));
   const routeId = direction === 'OUTBOUND' ? outbound.id : outbound.pairedRouteId!;
+  await beforeStart(world);
   const started = await world.start(routeId);
   if (started.status !== 201) throw new Error(JSON.stringify(started.body));
   let trip: Trip = started.body;
