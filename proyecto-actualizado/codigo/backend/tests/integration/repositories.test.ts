@@ -2534,6 +2534,11 @@ describe('delayed trips storage (N-07, RN-52)', () => {
     expect(await notifications.sentForRoute(scope, 'DELAYED', 78n, '2026-12-16')).toBe(false);
     expect(await notifications.sentForRoute(scope, 'MESSAGE', 78n, '2026-12-16')).toBe(true);
     expect(await notifications.sentForRoute({ companyId: norte.id }, 'DELAYED', 77n, '2026-12-16')).toBe(false);
+    // Con cualquier dato (P-15): todos tienen que coincidir.
+    expect(await notifications.sentWith(scope, 'DELAYED', { routeId: '77', date: '2026-12-16' })).toBe(true);
+    expect(await notifications.sentWith(scope, 'DELAYED', { routeId: '77', date: '2026-12-17' })).toBe(false);
+    expect(await notifications.sentWith(scope, 'MESSAGE', { routeId: '77' })).toBe(false);
+    expect(await notifications.sentWith({ companyId: norte.id }, 'DELAYED', { routeId: '77' })).toBe(false);
   });
 });
 
@@ -2864,6 +2869,75 @@ describe('membership months storage (P-07, P-18)', () => {
     });
     expect(filtered.map((one) => one.id)).toEqual([december.id]);
     expect(await membership.months({ companyId: sur.id, status: 'UNPAID' })).toEqual([]);
+  });
+});
+
+describe('membership close and dues storage (P-06, P-15, P-16)', () => {
+  it('[P-06] [P-16] the billed companies, their latest month and oldest debt, closing the ended ones and when it came back', async () => {
+    const { membership, transactions } = repositories;
+    const [sur, fresh] = [await company(), await company()];
+    const scope = { companyId: sur.id };
+    const tier = await client.priceTier.create({
+      data: { minPassengers: 0, maxPassengers: 0, priceUsd: '30', validFrom: new Date('2203-01-01') },
+    });
+    const period = (startsOn: string, endsOn: string, status: 'IN_PROGRESS' | 'UNPAID' | 'PAID') =>
+      client.membershipPeriod.create({
+        data: {
+          companyId: sur.id,
+          startsOn: new Date(startsOn),
+          endsOn: new Date(endsOn),
+          dueOn: new Date(startsOn),
+          priceTierId: tier.id,
+          peakPassengers: 3,
+          amountUsd: '30.5',
+          status,
+        },
+      });
+    expect(await membership.billing(scope)).toBeNull();
+    await period('2026-10-16', '2026-11-15', 'PAID');
+    const november = await period('2026-11-16', '2026-12-15', 'IN_PROGRESS');
+    const december = await period('2026-12-16', '2027-01-15', 'IN_PROGRESS');
+    const billed = await membership.billedCompanies();
+    expect(billed).toContainEqual({ id: sur.id, timeZone: 'America/Montevideo', billingDay: expect.any(Number) });
+    expect(billed.map((one) => one.id)).not.toContain(fresh.id);
+    expect(await membership.billing(scope)).toEqual({
+      latest: {
+        id: december.id,
+        startsOn: '2026-12-16',
+        endsOn: '2027-01-15',
+        dueOn: '2026-12-16',
+        amountUsd: '30.50',
+        status: 'IN_PROGRESS',
+      },
+      oldestUnpaidDueOn: '2026-11-16',
+    });
+
+    // Termina el 15: el 15 sigue en curso; el 16, sin pagar.
+    expect(await transactions.run((tx) => membership.closeEnded(scope, '2026-12-15', tx))).toBe(0);
+    expect(await transactions.run((tx) => membership.closeEnded(scope, '2026-12-16', tx))).toBe(1);
+    expect((await client.membershipPeriod.findUnique({ where: { id: november.id } }))!.status).toBe('UNPAID');
+    expect((await client.membershipPeriod.findUnique({ where: { id: december.id } }))!.status).toBe('IN_PROGRESS');
+    expect(await transactions.run((tx) => membership.closeEnded({ companyId: fresh.id }, '2027-12-16', tx))).toBe(0);
+
+    // La última vez que pasó a activa, según el registro de cambios.
+    expect(await transactions.run((tx) => membership.activeSince(scope, tx))).toBeNull();
+    const entry = (at: string, status: string, entityId = sur.id) => ({
+      companyId: sur.id,
+      entity: 'company',
+      entityId,
+      action: 'UPDATE',
+      after: { status },
+      createdAt: new Date(at),
+    });
+    await client.changeLog.createMany({
+      data: [
+        entry('2026-12-01T10:00:00Z', 'ACTIVE'),
+        entry('2026-12-05T10:00:00Z', 'ACTIVE'),
+        entry('2026-12-06T10:00:00Z', 'SUSPENDED'),
+        entry('2026-12-07T10:00:00Z', 'ACTIVE', fresh.id),
+      ],
+    });
+    expect(await transactions.run((tx) => membership.activeSince(scope, tx))).toEqual(new Date('2026-12-05T10:00:00Z'));
   });
 });
 

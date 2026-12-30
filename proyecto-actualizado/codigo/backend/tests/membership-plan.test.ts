@@ -167,7 +167,7 @@ describe('«Tu plan» y subir de franja (P-17, RN-10)', () => {
         userId: world.admin.userId,
         title: 'Subiste de franja',
         body: 'Ahora tenés 3 pasajeros activos. Este mes pagás US$ 30.00.',
-        data: { membershipPeriodId: december.id.toString() },
+        data: { membershipPeriodId: december.id.toString(), priceTierId: world.large.id.toString() },
       },
     ]);
     expect(membershipMessages.upgradeBody(3, '30.00')).toBe(world.membershipNotices()[0]!.body);
@@ -191,13 +191,13 @@ describe('«Tu plan» y subir de franja (P-17, RN-10)', () => {
     await again.confirm();
     expect(counted).toMatchObject({ peakPassengers: 3, priceTierId: again.small.id });
 
-    // Pagado, queda como se pagó.
-    const paid = await planWorld();
-    paid.active(2);
-    const settled = await paid.period('2026-12-01', '2026-12-31', { status: 'PAID' });
-    await paid.confirm();
-    expect(settled).toMatchObject({ peakPassengers: 2, priceTierId: paid.small.id, amountUsd: '10.00' });
-    expect(paid.membershipNotices()).toEqual([]);
+    // Pagado y sin pasar el tope, queda como se pagó y no avisa.
+    const quiet = await planWorld();
+    quiet.active(1);
+    const kept = await quiet.period('2026-12-01', '2026-12-31', { status: 'PAID', peak: 1 });
+    await quiet.confirm();
+    expect(kept).toMatchObject({ peakPassengers: 1, priceTierId: quiet.small.id, amountUsd: '10.00' });
+    expect(quiet.membershipNotices()).toEqual([]);
 
     // En la prueba no hay período: no pasa nada (el de la próxima vez no es el de hoy).
     const trial = await planWorld();
@@ -206,6 +206,34 @@ describe('«Tu plan» y subir de franja (P-17, RN-10)', () => {
     await trial.confirm();
     expect(next.peakPassengers).toBe(2);
     expect(trial.membershipNotices()).toEqual([]);
+  });
+
+  it('[RN-10] [D-57] over the tier in a paid month: the month stays as paid and the new tier goes from the next one', async () => {
+    const world = await planWorld();
+    world.active(2);
+    const settled = await world.period('2026-12-01', '2026-12-31', { status: 'PAID' });
+    const logged = world.memory.changeLog.length;
+    await world.confirm();
+    expect(settled).toMatchObject({ peakPassengers: 2, priceTierId: world.small.id, amountUsd: '10.00' });
+    expect(world.memory.changeLog.length).toBe(logged + 1);
+    const notice = {
+      userId: world.admin.userId,
+      title: 'Subiste de franja',
+      body: 'Ahora tenés 3 pasajeros activos. Este mes ya está pagado; desde el próximo pagás US$ 30.00.',
+      data: { membershipPeriodId: settled.id.toString(), priceTierId: world.large.id.toString() },
+    };
+    expect(world.membershipNotices()).toEqual([notice]);
+    // Otro más en la misma franja no vuelve a avisar.
+    world.memory.addPassenger(world.company.id, { firstName: 'Ema', status: 'WAITING_FOR_FAMILY' });
+    const ema = world.memory.passengers.at(-1)!;
+    Object.assign(ema, { status: 'READY', activatedAt: new Date('2026-12-16T12:00:00Z') });
+    await world.memory.repositories.transactions.run(async (tx) =>
+      world.services.membership.announceUpgrade(
+        { companyId: world.company.id },
+        await world.services.membership.recount({ companyId: world.company.id }, tx),
+      ),
+    );
+    expect(world.membershipNotices()).toEqual([notice]);
   });
 
   it('[RN-10] a tier without a cap covers every passenger: only the passengers go up', async () => {

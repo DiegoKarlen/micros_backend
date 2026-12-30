@@ -67,6 +67,8 @@ export interface NotificationRepository {
   ): Promise<{ userId: bigint; passengerId: bigint | null }[]>;
   /** Si ya salió un aviso de ese tipo por ese recorrido y esa fecha (`data.routeId` y `data.date`, N-07). */
   sentForRoute(scope: CompanyScope, type: NotificationType, routeId: bigint, date: string): Promise<boolean>;
+  /** Si ya salió un aviso de ese tipo con esos valores en `data` (P-15, P-16: un recordatorio por vencimiento). */
+  sentWith(scope: CompanyScope, type: NotificationType, data: Record<string, string>): Promise<boolean>;
   /** De esas personas, a quiénes ya les llegó un aviso de ese tipo desde `since` (C-06). */
   sentSince(scope: CompanyScope, type: NotificationType, userIds: bigint[], since: Date): Promise<bigint[]>;
   /** Cada intento de push y lo que contestó el servicio (N-14). */
@@ -171,6 +173,17 @@ export function createNotificationRepository(prisma: PrismaClient): Notification
             { data: { path: '$.routeId', equals: routeId.toString() } },
             { data: { path: '$.date', equals: date } },
           ],
+        }),
+        select: { id: true },
+      });
+      return found !== null;
+    },
+
+    async sentWith(scope, type, data) {
+      const found = await prisma.notification.findFirst({
+        where: companyWhere(scope, {
+          type,
+          AND: Object.entries(data).map(([key, value]) => ({ data: { path: `$.${key}`, equals: value } })),
         }),
         select: { id: true },
       });

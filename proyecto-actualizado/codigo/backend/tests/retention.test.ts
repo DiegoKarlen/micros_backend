@@ -110,6 +110,8 @@ describe('retención (H-05, RN-70)', () => {
     expect(jobs.map((item) => item.name)).toEqual([
       'dataRetentionJob',
       'endTrialsJob',
+      'monthlyCloseJob',
+      'membershipDueJob',
       'closeStaleTripsJob',
       'delayedTripsJob',
       'feeRemindersJob',

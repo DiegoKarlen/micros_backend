@@ -7,7 +7,7 @@ export const RETENTION_TIME = '03:00';
 
 /**
  * Las tareas programadas del doc 8 que ya existen. Cada una llama a un service: la regla está ahí,
- * acá solo cuándo corre. Las demás (resto de la membresía…) se suman con su módulo.
+ * acá solo cuándo corre.
  */
 export function createJobs(services: Services, config: Pick<Config, 'JOBS_TIME_ZONE'>): Job[] {
   return [
@@ -21,6 +21,18 @@ export function createJobs(services: Services, config: Pick<Config, 'JOBS_TIME_Z
       name: 'endTrialsJob',
       nextRun: hourly(),
       run: () => services.membership.endTrials(),
+    },
+    {
+      // Cada hora: cada empresa cierra su mes en su día de vencimiento, en su zona horaria (P-06).
+      name: 'monthlyCloseJob',
+      nextRun: hourly(),
+      run: () => services.membership.closeMonths(),
+    },
+    {
+      // Cada hora, después del cierre: recordatorios desde las 09:00 de cada empresa y suspensión (P-15, P-16).
+      name: 'membershipDueJob',
+      nextRun: hourly(),
+      run: () => services.membership.checkDues(),
     },
     {
       // Cada hora: un viaje de ayer que quedó en curso se cierra al empezar el día de su empresa (RN-45).

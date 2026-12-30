@@ -1563,9 +1563,11 @@ Un período de membresía de una empresa, de un vencimiento al siguiente. Se pag
 | peak_passengers | INT |  |
 | amount_usd | DECIMAL(10,2) |  |
 | due_on | DATE | Vencimiento del pago: el primer día del período, porque se paga por adelantado (D-42, 16/12). Los días de gracia se cuentan desde acá (RN-13) |
-| status | ENUM | IN_PROGRESS, UNPAID, PAID |
+| status | ENUM | IN_PROGRESS, UNPAID, PAID. Al terminar sin pagar pasa a UNPAID (P-06) |
 
 **Índices:** Único (company_id, starts_on).
+
+Una empresa suspendida o de baja no suma períodos: al volver a activa, el siguiente arranca en su próximo vencimiento (D-57, decidido el 30/12). Un período pagado no cambia de franja: si sube, la nueva va desde el período siguiente (D-57).
 
 #### membership_payment
 
