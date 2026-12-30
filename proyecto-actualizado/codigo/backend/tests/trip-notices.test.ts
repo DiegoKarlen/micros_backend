@@ -107,6 +107,14 @@ describe('avisos del viaje a las familias (N-01, N-03 a N-06, N-15, N-16)', () =
       ['grandmother', 'CORRECTION', 'Corrección: Ana sí subió'],
     ]);
     expect(world.notices(true)).toHaveLength(6);
+    // Una marca nueva que no corrige deja la corrección donde está.
+    await world.mark([['Ana', 'NO_SHOW', 4]]);
+    expect(world.notices()).toEqual([
+      ['mother', 'CORRECTION', 'Corrección: Ana sí subió'],
+      ['grandmother', 'CORRECTION', 'Corrección: Ana sí subió'],
+      ['mother', 'NO_SHOW', 'Ana no estaba en la parada'],
+      ['grandmother', 'NO_SHOW', 'Ana no estaba en la parada'],
+    ]);
   });
 
   it('[N-16] a correction of a mark the family never heard of is a plain notice', async () => {

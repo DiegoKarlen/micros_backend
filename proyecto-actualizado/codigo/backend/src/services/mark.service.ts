@@ -65,8 +65,9 @@ export function createMarkService(deps: {
   clock: () => Date;
 }): MarkService {
   const { trips, transactions, tripNotices, clock } = deps;
+  // Lo que se puede corregir: después de Bajó (o de bajar en el destino) no vale otra marca.
   const marked = (status: TripPassengerRecord['status']): status is MarkStatus =>
-    status === 'BOARDED' || status === 'NO_SHOW' || status === 'DROPPED_OFF';
+    status === 'BOARDED' || status === 'NO_SHOW';
 
   /** Un destino del viaje, si el sentido es el que corresponde. */
   function destinationOf(trip: TripRecord, stopId: bigint, direction: TripRecord['direction'], wrong: string) {
