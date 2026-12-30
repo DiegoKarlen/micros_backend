@@ -2640,3 +2640,35 @@ describe('terms storage (P-19, F-02, RN-72)', () => {
     ).toEqual([true, true, false, false, false]);
   });
 });
+
+describe('parameters storage (P-09)', () => {
+  it('[P-09] saves a value with who and when, returns the one it had, and lists them', async () => {
+    const { parameters, transactions } = repositories;
+    const admin = await person({ firstName: 'Admin', lastName: 'Sistema' });
+    const row = (value: string, updatedAt: string) => ({
+      key: 'test_parameter',
+      value,
+      defaultValue: '5',
+      description: 'De prueba',
+      updatedBy: admin.id,
+      updatedAt: new Date(updatedAt),
+    });
+    expect(await parameters.save(row('6', '2026-12-16T12:00:00Z'))).toBeNull();
+    expect(await transactions.run((tx) => parameters.save(row('7', '2026-12-17T12:00:00Z'), tx))).toBe('6');
+    expect(await parameters.getValue('test_parameter')).toBe('7');
+    expect((await parameters.list()).find((one) => one.key === 'test_parameter')).toEqual({
+      key: 'test_parameter',
+      value: '7',
+      updatedAt: new Date('2026-12-17T12:00:00Z'),
+      updatedBy: { id: admin.id, firstName: 'Admin', lastName: 'Sistema' },
+    });
+    // Si la transacción se deshace, no queda nada.
+    await expect(
+      transactions.run(async (tx) => {
+        await parameters.save(row('8', '2026-12-18T12:00:00Z'), tx);
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+    expect(await parameters.getValue('test_parameter')).toBe('7');
+  });
+});

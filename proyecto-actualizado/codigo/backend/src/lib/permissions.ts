@@ -154,6 +154,8 @@ export const PERMISSIONS = {
   'admin.priceTier.list': platform('SYSTEM_ADMIN'),
   'admin.priceTier.create': platform('SYSTEM_ADMIN'),
   'admin.priceTier.close': platform('SYSTEM_ADMIN'),
+  'admin.parameter.list': platform('SYSTEM_ADMIN'),
+  'admin.parameter.update': platform('SYSTEM_ADMIN'),
   'admin.terms.list': platform('SYSTEM_ADMIN'),
   'admin.terms.publish': platform('SYSTEM_ADMIN'),
   'admin.terms.acceptances': platform('SYSTEM_ADMIN'),
