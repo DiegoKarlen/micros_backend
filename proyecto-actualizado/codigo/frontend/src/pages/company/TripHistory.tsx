@@ -92,12 +92,13 @@ function History({ companyId, timeZone }: { companyId: string; timeZone: string 
     setExporting(false);
   };
   const byPlace = routeId !== '' || destinationId !== '';
-  const emptyTitle =
+  // Qué decir si no hay nada: para qué sirve la pantalla y cómo seguir (UX-16).
+  const [emptyTitle, emptyHelp] =
     period === 'other' || byPlace
-      ? 'trips.emptyFiltered'
+      ? ['trips.emptyFiltered', 'trips.emptyFilteredHelp']
       : period === 'last7'
-        ? 'trips.emptyLast7'
-        : 'trips.emptyTitle';
+        ? ['trips.emptyLast7', 'trips.emptyLast7Help']
+        : ['trips.emptyTitle', 'trips.empty'];
 
   return (
     <>
@@ -183,7 +184,7 @@ function History({ companyId, timeZone }: { companyId: string; timeZone: string 
           onPage={setPage}
           empty={
             <EmptyState icon={<FiClock />} title={t(emptyTitle)}>
-              {emptyTitle === 'trips.emptyTitle' && <p>{t('trips.empty')}</p>}
+              <p>{t(emptyHelp)}</p>
             </EmptyState>
           }
           columns={[

@@ -566,7 +566,9 @@
     "emptyTitle": "Todavía no hay viajes",
     "empty": "Acá vas a ver cada viaje que hagan los conductores, con su horario y quiénes subieron.",
     "emptyLast7": "No hay viajes en los últimos 7 días",
+    "emptyLast7Help": "Acá vas a ver cada viaje que hagan los conductores, con su horario y quiénes subieron. Para ver los anteriores, elegí «Todas las fechas».",
     "emptyFiltered": "No hay viajes con estos filtros",
+    "emptyFilteredHelp": "Probá con otras fechas, o con todos los recorridos y todos los destinos.",
     "kept": "Los viajes viejos se borran solos después de un tiempo."
   },
   "companyData": {
