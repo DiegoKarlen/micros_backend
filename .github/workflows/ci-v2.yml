@@ -152,7 +152,13 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-v2
       - name: Mutation score of the changed files (80 % minimum)
-        run: node scripts/mutation-changed.mjs ${{ github.event.pull_request.base.sha }}
+        # Contra la rama base como está ahora, no contra base.sha: ese SHA queda viejo cuando main
+        # avanza, y como HEAD es el merge del PR con el main actual, se medían también los archivos
+        # que entraron a main después. El `...` del script toma el merge-base, así que una rama
+        # atrasada o un main que avanza mientras corre no cambian lo que se mide.
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: node scripts/mutation-changed.mjs "origin/$BASE_REF"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
