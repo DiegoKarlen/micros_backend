@@ -42,12 +42,16 @@ export function ChangeLog() {
     queryFn: () => passengersApi.get(passengerId!),
     enabled: passengerId !== undefined && filters.success,
   });
-  const filtered = passengerId !== undefined || from !== '' || to !== '';
-  const emptyTitle = !filtered
-    ? 'changeLog.emptyTitle'
-    : period === 'last30' && passengerId === undefined
-      ? 'changeLog.emptyLast30'
-      : 'changeLog.emptyFiltered';
+  // Qué decir si no hay nada: para qué sirve la pantalla y cómo seguir (UX-16).
+  const allDates = from === '' && to === '';
+  const [emptyTitle, emptyHelp] =
+    allDates && passengerId === undefined
+      ? ['changeLog.emptyTitle', 'changeLog.empty']
+      : allDates
+        ? ['changeLog.emptyPassenger', 'changeLog.emptyPassengerHelp']
+        : period === 'last30' && passengerId === undefined
+          ? ['changeLog.emptyLast30', 'changeLog.emptyLast30Help']
+          : ['changeLog.emptyFiltered', 'changeLog.emptyFilteredHelp'];
   const changePeriod = (next: Period) => {
     // Las otras fechas arrancan en las que se estaban viendo.
     if (next === 'other' && period !== 'other') setChosen({ from, to });
@@ -122,7 +126,7 @@ export function ChangeLog() {
           onPage={setPage}
           empty={
             <EmptyState icon={<FiClock />} title={t(emptyTitle)}>
-              {!filtered && <p>{t('changeLog.empty')}</p>}
+              <p>{t(emptyHelp)}</p>
             </EmptyState>
           }
           columns={[

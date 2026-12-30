@@ -2,7 +2,8 @@ import { countryOf, timeZoneLabel, type ChangeLogEntry } from '@micros/shared';
 import i18next from 'i18next';
 import { t } from '../i18n';
 import { enumerate } from './format';
-import { addDays, dayLabel, isoDate } from './routes';
+import { dayLabel } from './routes';
+import { daysBefore, todayIn } from './trips';
 
 const known = (key: string) => i18next.exists(key);
 
@@ -18,7 +19,7 @@ export function changeTitle({ entity, action }: ChangeLogEntry) {
 }
 
 /** Los campos que tienen un valor que se elige de una lista: se muestran con su nombre. */
-const CHOSEN = new Set(['status', 'role', 'type', 'direction']);
+const CHOSEN = new Set(['status', 'role', 'type', 'direction', 'source', 'driverPermission']);
 
 /** Un valor como lo lee una persona: «Sí», «Inactivo», «lunes y martes», «5/3/2027». */
 function valueOf(field: string, value: unknown, companyZone: string): string {
@@ -36,9 +37,14 @@ function valueOf(field: string, value: unknown, companyZone: string): string {
   }
   // Un día sin hora se muestra tal cual, sin pasar por la zona horaria; con hora, el día en la empresa.
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dayLabel(value);
+  if (field === 'month') return monthLabel(value);
   if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return dayLabel(dayIn(companyZone, new Date(value)));
   return value;
 }
+
+/** «2026-12» como «diciembre de 2026». */
+const monthLabel = (month: string) =>
+  new Date(`${month}-15T12:00:00Z`).toLocaleDateString('es-UY', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export type FieldChange = { field: string; label: string; before?: string; after: string };
 
@@ -67,5 +73,4 @@ export const changedAt = (iso: string, timeZone: string) =>
 const dayIn = (timeZone: string, date: Date) => date.toLocaleDateString('sv-SE', { timeZone });
 
 /** El primero de los últimos 30 días de la empresa, contando hoy (RNF-19). */
-export const last30DaysFrom = (timeZone: string) =>
-  isoDate(addDays(new Date(`${dayIn(timeZone, new Date())}T12:00:00`), -29));
+export const last30DaysFrom = (timeZone: string) => daysBefore(todayIn(timeZone), 29);

@@ -176,6 +176,84 @@ describe('change log', () => {
     ]);
   });
 
+  it('[E-09] [RN-71] names absences, dates with another address, fees and quick messages', async () => {
+    const ofCompany = { passengerId: null, passengerName: null };
+    open('/change-log', {
+      'GET /change-log': list([
+        entry('1', {
+          entity: 'absence',
+          action: 'CREATE',
+          after: { startDate: '2026-12-28', endDate: '2026-12-29', direction: 'BOTH', source: 'FAMILY' },
+        }),
+        entry('2', {
+          entity: 'address_by_date',
+          action: 'CREATE',
+          after: { date: '2026-12-28', direction: 'RETURN', addressId: '5' },
+        }),
+        entry('3', {
+          ...ofCompany,
+          entity: 'fee_payment',
+          action: 'CREATE',
+          after: { familyId: '3', month: '2026-12', paidOn: '2026-12-20', note: null },
+        }),
+        entry('4', { ...ofCompany, entity: 'family', before: { feeDueDay: null }, after: { feeDueDay: 15 } }),
+        entry('5', {
+          ...ofCompany,
+          entity: 'fee_settings',
+          before: { enabled: false, dueDay: 10, driverPermission: 'NONE' },
+          after: { enabled: true, dueDay: 10, driverPermission: 'VIEW_AND_RECORD' },
+        }),
+        entry('6', {
+          ...ofCompany,
+          entity: 'quick_message',
+          action: 'DEACTIVATE',
+          before: { text: 'Llego en 5 minutos', sortOrder: 2 },
+        }),
+      ]),
+    });
+    await screen.findByRole('table', { name: 'Registro de cambios' });
+    expect(rows().map(([change]) => change)).toEqual([
+      'Ausencia avisada · Tomás López' +
+        'Desde: 28/12/2026' +
+        'Hasta: 29/12/2026' +
+        'Sentido: Ida y vuelta' +
+        'Avisó: La familia',
+      'Domicilio elegido para una fecha · Tomás López' + 'Día: 28/12/2026' + 'Sentido: Vuelta',
+      'Pago registrado' + 'Mes: diciembre de 2026' + 'Pagada el: 20/12/2026' + 'Nota: —',
+      'Vencimiento de la cuota de una familia cambiado' + 'Día de vencimiento: — → 15',
+      'Mensualidades: cambio' + 'Prendidas: No → Sí' + 'Qué puede hacer el conductor: Nada → Ver y registrar pagos',
+      'Mensaje rápido quitado' + 'Texto: Llego en 5 minutos → —',
+    ]);
+  });
+
+  it('[E-09] [UX-16] an empty list says what it is for and what to do next', async () => {
+    const { user } = open('/change-log?passengerId=12', {
+      'GET /passengers/12': { body: passengerDetail(passenger('12', 'Tomás', 'López', { status: 'READY' })) },
+    });
+    expect(await screen.findByRole('heading', { name: 'No hay cambios con estos filtros' })).toBeInTheDocument();
+    expect(screen.getByText('Probá con otras fechas, o elegí «Todas las fechas».')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Todas las fechas' }));
+    expect(await screen.findByRole('heading', { name: 'Todavía no hay cambios de este pasajero' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Para ver los de toda la empresa, tocá «Ver todos los pasajeros».'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ver todos los pasajeros' }));
+    expect(await screen.findByRole('heading', { name: 'Todavía no hay cambios' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Acá vas a ver cada alta, baja y cambio de la empresa, con quién lo hizo y cuándo.'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Últimos 30 días' }));
+    expect(await screen.findByRole('heading', { name: 'No hay cambios en los últimos 30 días' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Acá vas a ver cada alta, baja y cambio de la empresa, con quién lo hizo y cuándo. Para ver los anteriores, elegí «Todas las fechas».',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('[E-09] filters by date, both days included, and says when the range is backwards', async () => {
     const { api, user } = open();
     expect(await screen.findByText('No hay cambios en los últimos 30 días')).toBeInTheDocument();

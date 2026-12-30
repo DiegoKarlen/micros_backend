@@ -548,7 +548,11 @@
     "emptyTitle": "Todavía no hay cambios",
     "empty": "Acá vas a ver cada alta, baja y cambio de la empresa, con quién lo hizo y cuándo.",
     "emptyLast30": "No hay cambios en los últimos 30 días",
+    "emptyLast30Help": "Acá vas a ver cada alta, baja y cambio de la empresa, con quién lo hizo y cuándo. Para ver los anteriores, elegí «Todas las fechas».",
     "emptyFiltered": "No hay cambios con estos filtros",
+    "emptyFilteredHelp": "Probá con otras fechas, o elegí «Todas las fechas».",
+    "emptyPassenger": "Todavía no hay cambios de este pasajero",
+    "emptyPassengerHelp": "Para ver los de toda la empresa, tocá «Ver todos los pasajeros».",
     "yes": "Sí",
     "no": "No",
     "emptyValue": "—",
@@ -573,7 +577,12 @@
       "route": "Recorrido",
       "route_assignment": "Asignación a un recorrido",
       "address": "Domicilio",
-      "fee_settings": "Mensualidades"
+      "fee_settings": "Mensualidades",
+      "fee_payment": "Pago de una cuota",
+      "family": "Vencimiento de la cuota de una familia",
+      "absence": "Ausencia",
+      "address_by_date": "Domicilio para una fecha",
+      "quick_message": "Mensaje rápido"
     },
     "titles": {
       "other": "{{entity}}: {{action}}",
@@ -630,6 +639,27 @@
         "CREATE": "Domicilio agregado",
         "UPDATE": "Domicilio cambiado",
         "DEACTIVATE": "Domicilio quitado"
+      },
+      "fee_payment": {
+        "CREATE": "Pago registrado",
+        "DEACTIVATE": "Pago quitado"
+      },
+      "family": {
+        "UPDATE": "Vencimiento de la cuota de una familia cambiado"
+      },
+      "absence": {
+        "CREATE": "Ausencia avisada",
+        "UPDATE": "Ausencia cambiada",
+        "DEACTIVATE": "Ausencia cancelada"
+      },
+      "address_by_date": {
+        "CREATE": "Domicilio elegido para una fecha",
+        "DEACTIVATE": "Domicilio para una fecha quitado"
+      },
+      "quick_message": {
+        "CREATE": "Mensaje rápido agregado",
+        "UPDATE": "Mensaje rápido cambiado",
+        "DEACTIVATE": "Mensaje rápido quitado"
       }
     },
     "fields": {
@@ -660,7 +690,22 @@
       "timeZone": "Zona horaria",
       "taxId": "Identificación fiscal",
       "billingDay": "Día de vencimiento",
-      "trialEndsOn": "Fin de la prueba"
+      "trialEndsOn": "Fin de la prueba",
+      "date": "Día",
+      "source": "Avisó",
+      "text": "Texto",
+      "month": "Mes",
+      "paidOn": "Pagada el",
+      "note": "Nota",
+      "enabled": "Prendidas",
+      "dueDay": "Día de vencimiento",
+      "feeDueDay": "Día de vencimiento",
+      "reminderDaysBefore": "Días antes del primer recordatorio",
+      "remindOnDueDay": "Recordar el día que vence",
+      "repeatEveryDays": "Días entre recordatorios si sigue vencida",
+      "reminderTime": "Hora de los recordatorios",
+      "reminderText": "Texto del recordatorio",
+      "driverPermission": "Qué puede hacer el conductor"
     },
     "values": {
       "ACTIVE": "Activo",
@@ -680,7 +725,13 @@
       "GUARDIAN": "Responsable",
       "AUTHORIZED": "Autorizado",
       "OUTBOUND": "Ida",
-      "RETURN": "Vuelta"
+      "RETURN": "Vuelta",
+      "BOTH": "Ida y vuelta",
+      "FAMILY": "La familia",
+      "COMPANY": "La empresa",
+      "NONE": "Nada",
+      "VIEW": "Ver",
+      "VIEW_AND_RECORD": "Ver y registrar pagos"
     }
   },
   "trips": {
