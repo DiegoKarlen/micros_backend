@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { at, liveTrip } from './helpers/live-trip';
+import { liveTrip } from './helpers/live-trip';
 import type { tripWorld } from './helpers/trips';
 
 type World = Awaited<ReturnType<typeof tripWorld>>;
@@ -8,7 +8,10 @@ type World = Awaited<ReturnType<typeof tripWorld>>;
  * El viaje de liveTrip con familias: la mamá de Ana (responsable), su abuela (autorizada) y el papá de
  * Leo. Sol no tiene a nadie. Leo puede faltar ese día.
  */
-async function noticeWorld(direction: 'OUTBOUND' | 'RETURN' = 'OUTBOUND', options: { leoAbsent?: boolean } = {}) {
+async function noticeWorld(
+  direction: 'OUTBOUND' | 'RETURN' = 'OUTBOUND',
+  options: { leoAbsent?: boolean; solFamily?: boolean } = {},
+) {
   const people: Record<string, bigint> = {};
   const prepare = async (world: World) => {
     const kid = (name: string) => world.memory.passengers.find((one) => one.firstName === name)!.id;
@@ -21,6 +24,7 @@ async function noticeWorld(direction: 'OUTBOUND' | 'RETURN' = 'OUTBOUND', option
     await family('mother', 'Ana', 'GUARDIAN');
     await family('grandmother', 'Ana', 'AUTHORIZED');
     await family('father', 'Leo', 'GUARDIAN');
+    if (options.solFamily) await family('aunt', 'Sol', 'GUARDIAN');
     if (options.leoAbsent) world.absent(kid('Leo'));
   };
   const world = await liveTrip(direction, prepare);
@@ -40,9 +44,10 @@ describe('avisos del viaje a las familias (N-01, N-03 a N-06, N-15, N-16)', () =
       ['mother', 'DEPARTED', 'Salió el micro'],
       ['grandmother', 'DEPARTED', 'Salió el micro'],
     ]);
-    const { id: _id, userId: _userId, ...row } = world.memory.notifications[0]!;
     const tripId = BigInt(world.trip().id);
-    expect(row).toEqual({
+    expect(world.memory.notifications[0]).toEqual({
+      id: expect.any(BigInt),
+      userId: world.people.mother,
       companyId: world.company.id,
       type: 'DEPARTED',
       title: 'Salió el micro',
@@ -122,6 +127,16 @@ describe('avisos del viaje a las familias (N-01, N-03 a N-06, N-15, N-16)', () =
     ]);
   });
 
+  it('[N-16] correcting someone who was set back to «No viaja» meanwhile is a plain notice', async () => {
+    const world = await noticeWorld();
+    await world.mark([['Leo', 'BOARDED', 1]]);
+    const leo = world.memory.fullTrips[0]!.passengers.find((one) => one.passenger.firstName === 'Leo')!;
+    leo.status = 'NOT_RIDING';
+    world.memory.notifications.length = 0;
+    await world.mark([['Leo', 'NO_SHOW', 2, world.memory.marks.at(-1)!.id.toString()]]);
+    expect(world.notices()).toEqual([['father', 'NO_SHOW', 'Leo no estaba en la parada']]);
+  });
+
   it('[N-06] [RN-43] «Llegué a» tells only the families of the ones going to that destination, once', async () => {
     const world = await noticeWorld();
     await world.mark([
@@ -135,12 +150,12 @@ describe('avisos del viaje a las familias (N-01, N-03 a N-06, N-15, N-16)', () =
       ['mother', 'ARRIVED_AT_DESTINATION', 'Ana llegó a Escuela'],
       ['grandmother', 'ARRIVED_AT_DESTINATION', 'Ana llegó a Escuela'],
     ]);
-    await world.action('arrive', 'Escuela');
+    expect((await world.action('arrive', 'Escuela')).status).toBe(200);
     expect(world.notices()).toHaveLength(2);
   });
 
   it('[N-15] [N-05] on the way back: «Salí de» with the ones who got on there, and Bajó at home', async () => {
-    const world = await noticeWorld('RETURN');
+    const world = await noticeWorld('RETURN', { solFamily: true });
     await world.mark([
       ['Ana', 'BOARDED', 1],
       ['Leo', 'NO_SHOW', 2],
@@ -152,7 +167,8 @@ describe('avisos del viaje a las familias (N-01, N-03 a N-06, N-15, N-16)', () =
       ['mother', 'LEFT_DESTINATION', 'Salió de Escuela con Ana'],
       ['grandmother', 'LEFT_DESTINATION', 'Salió de Escuela con Ana'],
     ]);
-    await world.action('depart', 'Escuela');
+    // Sol subió en el club: no sale con el micro de la escuela.
+    expect((await world.action('depart', 'Escuela')).status).toBe(200);
     expect(world.notices()).toHaveLength(2);
 
     world.memory.notifications.length = 0;
