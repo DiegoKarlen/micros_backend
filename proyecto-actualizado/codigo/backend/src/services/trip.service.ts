@@ -1,4 +1,6 @@
 import type {
+  AdminFleet,
+  AdminFleetQuery,
   CancelTripRequest,
   Fleet,
   ListTripsQuery,
@@ -11,6 +13,7 @@ import type {
 import type { TripNotices } from './trip-notices';
 import { AppError, notFound } from '../lib/errors';
 import { addDays, dateInZone, weekdayOf } from '../lib/dates';
+import type { CompanyScope } from '../repositories/company-scope';
 import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions } from '../repositories/transaction';
 import type { NewTrip, TripRecord, TripRepository, TripSummaryRecord } from '../repositories/trip.repository';
@@ -40,6 +43,8 @@ export interface TripService {
   list(access: Access, query: ListTripsQuery): Promise<TripList>;
   /** La flota en vivo: los viajes en curso de la empresa, con su progreso y su última posición (E-10). */
   fleet(access: Access): Promise<Fleet>;
+  /** Los viajes en curso de todas las empresas, o de una, por empresa (P-13). */
+  fleetForSystemAdmin(query: AdminFleetQuery): Promise<AdminFleet>;
   /** Lo que quedó sin marcar, para la confirmación de terminar (V-09, RN-44, RN-47). */
   pending(access: Access, id: bigint): Promise<TripPending>;
   /** Termina el viaje. Si ya estaba terminado, lo deja como está (V-09). */
@@ -134,6 +139,30 @@ export function createTripService(deps: {
     const notRiding = people.filter((one) => one.absent).length;
     return { passengers: people.length - notRiding, notRiding };
   };
+
+  /** Los viajes en curso de una empresa, del más nuevo al más viejo, con su última posición (E-10, P-13). */
+  async function fleetOf(scope: CompanyScope) {
+    const { rows } = await trips.list(scope, { status: 'IN_PROGRESS', page: 1, pageSize: FLEET_MAX });
+    const positions = await locations.latest(
+      scope,
+      rows.map((row) => row.id),
+    );
+    return rows.map((row) => {
+      const point = positions.get(row.id);
+      return {
+        ...toSummaryDto(row),
+        position: point
+          ? {
+              lat: point.lat,
+              lng: point.lng,
+              speed: point.speed,
+              heading: point.heading,
+              capturedAt: point.capturedAt.toISOString(),
+            }
+          : null,
+      };
+    });
+  }
 
   /** Termina o cancela. Repetirlo (la cola sin señal) no cambia nada; pasar de uno a otro, 409. */
   async function close(access: Access, id: bigint, status: 'FINISHED' | 'CANCELED', reason: string | null) {
@@ -269,30 +298,17 @@ export function createTripService(deps: {
       return { data: rows.map(toSummaryDto), total };
     },
 
-    async fleet(access) {
-      const scope = companyScopeOf(access);
-      const { rows } = await trips.list(scope, { status: 'IN_PROGRESS', page: 1, pageSize: FLEET_MAX });
-      const positions = await locations.latest(
-        scope,
-        rows.map((row) => row.id),
-      );
-      return {
-        data: rows.map((row) => {
-          const point = positions.get(row.id);
-          return {
-            ...toSummaryDto(row),
-            position: point
-              ? {
-                  lat: point.lat,
-                  lng: point.lng,
-                  speed: point.speed,
-                  heading: point.heading,
-                  capturedAt: point.capturedAt.toISOString(),
-                }
-              : null,
-          };
-        }),
-      };
+    fleet: async (access) => ({ data: await fleetOf(companyScopeOf(access)) }),
+
+    async fleetForSystemAdmin({ companyId }) {
+      const companies = await trips.companiesInProgress(companyId === undefined ? undefined : BigInt(companyId));
+      const data = [];
+      for (const company of companies) {
+        for (const trip of await fleetOf({ companyId: company.id })) {
+          data.push({ ...trip, company: { id: company.id.toString(), name: company.name } });
+        }
+      }
+      return { data };
     },
 
     pending: async (access, id) => pendingOf(await findTrip(trips, access, id, { driverOnly: true })),

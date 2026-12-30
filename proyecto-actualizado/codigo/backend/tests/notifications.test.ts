@@ -70,6 +70,26 @@ describe('mandar un aviso (N-09, N-14, RN-53)', () => {
       { ...row, userId: world.beto.userId },
     ]);
     const anaId = world.memory.notifications[0]!.id.toString();
+    // A cada una le llega en vivo su aviso, igual que en la bandeja (F-12).
+    const notice = {
+      type: 'BOARDED',
+      title: 'Tomás subió',
+      body: 'Subió al micro a las 7:32.',
+      passengerId: '7',
+      tripId: '8',
+      messageId: null,
+      data: { screen: 'trip' },
+      readAt: null,
+      withdrawnAt: null,
+      createdAt: '2026-12-16T12:01:00.000Z',
+    };
+    expect(world.realtime.sent.filter((one) => one.event === 'notification:new')).toEqual(
+      world.memory.notifications.map((one) => ({
+        rooms: [`user:${one.userId}`],
+        event: 'notification:new',
+        payload: { ...notice, id: one.id.toString() },
+      })),
+    );
     // Un solo envío con los dos celulares.
     expect(world.push.batches).toEqual([2]);
     expect(world.push.sent).toEqual(
@@ -129,6 +149,49 @@ describe('mandar un aviso (N-09, N-14, RN-53)', () => {
       ['FAILED', 'x'.repeat(255)],
     ]);
     expect(world.memory.devices.map((device) => device.pushToken)).toEqual(['vigente', 'caido']);
+  });
+
+  it('[N-14] the system admin reviews the deliveries, newest first, filtered by status and by page, without the token', async () => {
+    const world = await inboxWorld();
+    await world.phone(world.ana, 'vigente');
+    await world.phone(world.beto, 'roto');
+    await world.phone(world.beto, 'caido');
+    world.push.answers.set('roto', { status: 'FAILED', error: 'DeviceNotRegistered', invalidToken: true });
+    world.push.answers.set('caido', { status: 'FAILED', error: 'MessageRateExceeded', invalidToken: false });
+    world.clock.advance(60_000);
+    await world.notify({ userIds: [world.ana.userId, world.beto.userId] });
+    const system = await world.userWith([]);
+    world.memory.makeSystemAdmin(system.userId);
+    const list = (query = '') => world.as(system).get(`/admin/push-deliveries${query}`);
+    const beto = world.memory.users.find((one) => one.id === world.beto.userId)!;
+    const notice = world.memory.notifications.find((one) => one.userId === world.beto.userId)!;
+    const failed = await list('?status=FAILED');
+    expect(failed.status).toBe(200);
+    // El del celular que ya no existe se borró con él; queda el que falló por otra cosa.
+    expect(failed.body).toEqual({
+      data: [
+        {
+          id: expect.any(String),
+          status: 'FAILED',
+          error: 'MessageRateExceeded',
+          createdAt: '2026-12-16T12:01:00.000Z',
+          platform: 'ANDROID',
+          company: { id: world.company.id.toString(), name: 'Transportes Sur' },
+          user: { id: beto.id.toString(), firstName: beto.firstName, lastName: beto.lastName },
+          notification: { id: notice.id.toString(), type: 'BOARDED', title: 'Tomás subió' },
+        },
+      ],
+      total: 1,
+    });
+    const all = await list();
+    expect(all.body.total).toBe(2);
+    expect(all.body.data.map((one: { status: string }) => one.status)).toEqual(['FAILED', 'ACCEPTED']);
+    const second = await list('?pageSize=1&page=2');
+    expect(second.body).toMatchObject({ data: [{ status: 'ACCEPTED' }], total: 2 });
+    expect(JSON.stringify(all.body)).not.toContain('vigente');
+    const bad = await list('?status=LOST');
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.fields).toEqual({ status: 'Elegí mandado, aceptado o fallido.' });
   });
 
   it('[N-14] if the push service does not answer, the notice stays in the inbox and each try is FAILED', async () => {

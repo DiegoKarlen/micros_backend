@@ -8,8 +8,11 @@ import {
   type CompanySessionResponse,
   type RegisterCompanyRequest,
   type UpdateCompanyRequest,
+  type UpdateCompanyStatusRequest,
 } from '@micros/shared';
 import type { Clock } from '../lib/clock';
+import type { Realtime } from '../lib/realtime';
+import { OPEN_COMPANY_STATUSES } from '../repositories/company-access.repository';
 import { addDays, dateInZone } from '../lib/dates';
 import { AppError, messages, notFound } from '../lib/errors';
 import type {
@@ -17,6 +20,7 @@ import type {
   CompanyOverview,
   CompanyRecord,
   CompanyRepository,
+  CompanyStatusChange,
 } from '../repositories/company.repository';
 import type { MemberRepository } from '../repositories/member.repository';
 import type { Transactions } from '../repositories/transaction';
@@ -44,6 +48,16 @@ export interface CompanyService {
   listForSystemAdmin(query: AdminCompanyListQuery): Promise<AdminCompanyList>;
   /** Una empresa, con lo mismo que el listado (P-03). */
   getForSystemAdmin(companyId: bigint): Promise<AdminCompany>;
+  /**
+   * El administrador del sistema cambia el estado (P-02), con efecto inmediato: suspendida o de baja,
+   * nadie entra y se corta el tiempo real. Un viaje en curso se puede terminar (permission.service).
+   * Queda en el registro de cambios; si no cambia nada, no deja fila.
+   */
+  setStatusForSystemAdmin(
+    access: Access,
+    companyId: bigint,
+    status: UpdateCompanyStatusRequest['status'],
+  ): Promise<AdminCompany>;
 }
 
 /**
@@ -59,7 +73,27 @@ function adminCompanyDto(overview: CompanyOverview, now: Date): AdminCompany {
     activePassengers: overview.activePassengers,
     drivers: overview.drivers,
     membership: overdue ? { standing: 'OVERDUE', overdueSince: due! } : { standing: 'UP_TO_DATE', overdueSince: null },
+    suspensionReason: overview.suspensionReason,
   };
+}
+
+/**
+ * El estado que queda (P-02). Reactivar vuelve a prueba si la prueba no terminó en el día de la empresa.
+ * Suspender a mano una suspendida por falta de pago la deja suspendida a mano: ya no se reactiva sola
+ * al pagar (P-18, D-56).
+ */
+function nextStatus(
+  before: CompanyStatusChange & { trialEndsOn: string | null; timeZone: string },
+  target: UpdateCompanyStatusRequest['status'],
+  now: Date,
+): CompanyStatusChange {
+  if (target === 'SUSPENDED') {
+    return { status: 'SUSPENDED', suspendedAt: before.suspendedAt ?? now, suspensionReason: 'MANUAL' };
+  }
+  if (target === 'INACTIVE') return { status: 'INACTIVE', suspendedAt: null, suspensionReason: null };
+  if (OPEN_COMPANY_STATUSES.includes(before.status)) return before;
+  const inTrial = (before.trialEndsOn ?? '') > dateInZone(now, before.timeZone);
+  return { status: inTrial ? 'TRIAL' : 'ACTIVE', suspendedAt: null, suspensionReason: null };
 }
 
 export function toCompanyDto(company: CompanyRecord): Company {
@@ -76,8 +110,10 @@ export function createCompanyService(deps: {
   sessions: SessionService;
   userService: UserService;
   clock: Clock;
+  realtime: Pick<Realtime, 'disconnectUser'>;
 }): CompanyService {
-  const { companies, members, users, transactions, parameters, changeLog, sessions, userService, clock } = deps;
+  const { companies, members, users, transactions, parameters, changeLog, sessions, userService, clock, realtime } =
+    deps;
 
   /** Tokens nuevos con esa empresa activa, mis datos y la empresa. */
   async function withCompany(auth: AuthContext, company: CompanyRecord): Promise<CompanySessionResponse> {
@@ -138,6 +174,34 @@ export function createCompanyService(deps: {
       const [found] = await companies.overviews({ id: companyId });
       if (!found) throw notFound();
       return adminCompanyDto(found, clock());
+    },
+
+    async setStatusForSystemAdmin(access, companyId, target) {
+      const now = clock();
+      const closed = await transactions.run(async (tx) => {
+        const before = await companies.lockStatus(companyId, tx);
+        if (!before) throw notFound();
+        const after = nextStatus(before, target, now);
+        if (after.status === before.status && after.suspensionReason === before.suspensionReason) return false;
+        await companies.setStatus(companyId, after, tx);
+        await changeLog.record(
+          {
+            companyId,
+            userId: access.userId,
+            entity: 'company',
+            entityId: companyId,
+            action: 'UPDATE',
+            before: { status: before.status, suspensionReason: before.suspensionReason },
+            after: { status: after.status, suspensionReason: after.suspensionReason },
+          },
+          tx,
+        );
+        return !OPEN_COMPANY_STATUSES.includes(after.status);
+      });
+      // Nadie entra más: se corta el tiempo real de quienes estaban conectados (P-02).
+      if (closed) for (const userId of await companies.userIds(companyId)) realtime.disconnectUser(userId);
+      const [found] = await companies.overviews({ id: companyId });
+      return adminCompanyDto(found!, now);
     },
 
     async updateCurrent(access, input) {

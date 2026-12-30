@@ -71,7 +71,14 @@ export const invitationSchema = z
   .meta({ id: 'Invitation' });
 
 export const invitationListSchema = z
-  .object({ data: z.array(invitationSchema), total: z.number().int() })
+  .object({
+    data: z.array(invitationSchema),
+    total: z.number().int(),
+    validDays: z
+      .number()
+      .int()
+      .describe('Cuántos días vale una invitación nueva o reenviada: el parámetro invitation_valid_days (RN-02)'),
+  })
   .meta({ id: 'InvitationList' });
 
 /**

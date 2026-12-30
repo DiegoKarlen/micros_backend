@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { notificationSchema } from './notifications';
 import { tripStatusSchema } from './trips';
 
 /**
@@ -13,6 +14,9 @@ export const realtimeEvents = {
   /** A cada familiar (sala `user:{id}`), solo de sus hijos (RN-26, RN-50). */
   trackingLocation: 'tracking:location',
   trackingStatus: 'tracking:status',
+  /** A cada persona (sala `user:{id}`): un aviso nuevo en su bandeja, o uno que se retiró (F-12, N-16). */
+  notificationNew: 'notification:new',
+  notificationWithdrawn: 'notification:withdrawn',
 } as const;
 
 /** Por qué el servidor no acepta o corta la conexión: los mismos códigos que la API. */
@@ -49,6 +53,16 @@ export const trackingStatusEventSchema = z
   .object({ tripId: z.string(), passengerIds: z.array(z.string()) })
   .meta({ id: 'TrackingStatusEvent' });
 
+/** `notification:new`: el aviso, igual que en `GET /notifications` (F-12). */
+export const notificationNewEventSchema = notificationSchema.meta({ id: 'NotificationNewEvent' });
+
+/** `notification:withdrawn`: avisos que salen de la bandeja, por ejemplo cuando se corrige una marca (N-16). */
+export const notificationWithdrawnEventSchema = z
+  .object({ ids: z.array(z.string()) })
+  .meta({ id: 'NotificationWithdrawnEvent' });
+
+export type NotificationNewEvent = z.infer<typeof notificationNewEventSchema>;
+export type NotificationWithdrawnEvent = z.infer<typeof notificationWithdrawnEventSchema>;
 export type RealtimeError = z.infer<typeof realtimeErrorSchema>;
 export type TripChangeEvent = z.infer<typeof tripChangeEventSchema>;
 export type TripLocationEvent = z.infer<typeof tripLocationEventSchema>;

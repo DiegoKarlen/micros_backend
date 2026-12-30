@@ -161,7 +161,7 @@ Administradores y conductores de la empresa (tabla `company_member`). Un solo co
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
 | POST | `/invitations` | Crea una invitación: rol, nombre, celular y, para familias, el pasajero. Devuelve el link y el texto para WhatsApp. | AE, RE | A-01, E-06, F-15, RN-03 |
-| GET | `/invitations?status=PENDING` | Invitaciones de la empresa: pendientes, aceptadas, vencidas o canceladas (D-46, 16/12). | AE | E-08 |
+| GET | `/invitations?status=PENDING` | Invitaciones de la empresa: pendientes, aceptadas, vencidas o canceladas (D-46, 16/12), y `validDays`, cuántos días vale una invitación (parámetro `invitation_valid_days`, RN-02). | AE | E-08 |
 | POST | `/invitations/:id/resend` | Genera un link nuevo para una pendiente o vencida. | AE, RE | E-08, E-12 |
 | DELETE | `/invitations/:id` | Cancela una pendiente. | AE | E-08 |
 | GET | `/invitations/by-token/:token` | Datos para mostrar antes de aceptar (empresa, rol, pasajero). | Público | A-16 |
@@ -435,13 +435,17 @@ Lo que ve la empresa de su membresía con el sistema.
 | GET | `/membership/plan` | "Tu plan": pasajeros activos, franja, monto, días de prueba, vencimiento y estado. | AE | P-17, P-14 |
 | GET | `/membership/months` | Historial: cada mes pagado o no, con pasajeros, franja y monto. | AE | P-07 |
 
+«Tu plan» (P-17, RN-10, 30/12): `GET /membership/plan` trae el estado de la empresa, los pasajeros activos de hoy, la franja y el monto del período en curso (en la prueba, la franja que le tocaría hoy; si no llega a ninguna, la más baja), `trialEndsOn` y `trialDaysLeft` (solo en la prueba), `nextDueOn` (el vencimiento del mes más viejo sin pagar o, si está al día, el del período siguiente; en la prueba, el primero), `overdue` (un mes sin pagar con el vencimiento ya pasado) y `currentMonth`. Al activar un pasajero (confirmar los datos de la familia o reactivarlo) se cuentan los activos en la misma transacción: si pasan los del período en curso, se le suben; si además pasan el tope de su franja, toma la franja que los cubre y su monto, queda la fila en el registro de cambios (autor «Sistema») y los administradores reciben el aviso `MEMBERSHIP` «Subiste de franja» con el monto nuevo. Un período ya pagado no se toca. **Servicio:** `MembershipService`.
+
+Historial (P-07, 30/12): `GET /membership/months` trae los meses de la empresa activa con lo mismo que `GET /admin/memberships`.
+
 ### 18. Registro de cambios · `/change-log`
 
 **ChangeLogController** → ChangeLogService.
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/change-log` | Bajas y cambios de la empresa, con filtro por entidad, pasajero y fechas. Lo que hace el sistema solo figura con el autor «Sistema». | AE | E-09 |
+| GET | `/change-log` | Bajas y cambios de la empresa, con filtro por entidad, pasajero y fechas. Lo que hace el sistema solo figura con el autor «Sistema». Cada fila trae el nombre de su pasajero (`passengerName`), de su familia en el vencimiento y los pagos de la cuota (`familyName`) y del miembro del equipo en sus altas, cambios y bajas (`memberName`), aunque estén dados de baja. | AE | E-09 |
 
 ### 19. Administración del sistema · `/admin`
 
@@ -457,6 +461,10 @@ Solo para el administrador del sistema. Para ver o cambiar los datos de una empr
 | POST | `/admin/companies/:id/enter` | Devuelve un token con esa empresa activa, marcado como del administrador. | AS | P-12, P-10, P-11 |
 | GET | `/admin/trips-in-progress` | Todos los viajes en curso de todas las empresas. | AS | P-13 |
 
+Viajes en curso (P-13, 30/12): `GET /admin/trips-in-progress` trae los viajes en curso de todas las empresas, ordenados por nombre de empresa y, dentro de cada una, del más nuevo al más viejo, con lo mismo que `GET /trips/in-progress` (progreso y última posición, o null) más `company` (`id` y `name`). `companyId` filtra por una empresa. Incluye los de una empresa suspendida que el conductor todavía está terminando. **Servicio:** `TripService`.
+
+Estado (P-02, RN-05, D-56, 30/12): `PATCH /admin/companies/:id/status` recibe `{ status }`: `SUSPENDED`, `INACTIVE` (de baja) o `ACTIVE`, que reactiva una suspendida o de baja y la deja en prueba si su prueba todavía no terminó en su día. La prueba no se elige. Tiene efecto inmediato: con el mismo token, nadie entra (404 `COMPANY_UNAVAILABLE`) y se corta el tiempo real de quienes trabajan en ella o son familia de sus pasajeros. Quien tiene otra empresa activa sigue entrando a esa. Suspender guarda `suspended_at` y `suspension_reason` `MANUAL` (también si estaba suspendida por falta de pago: desde ahí ya no se reactiva sola al pagar). El conductor con un viaje en curso de esa empresa lo puede ver, marcar, avisar «Llegué a» y «Salí de», mandar su ubicación, terminarlo o cancelarlo, también renovando el token, pero no iniciar otro ni nada más. Cada cambio queda en el registro de cambios con el estado y el motivo de antes y de después; repetir el mismo estado no deja fila. La empresa vuelve con `suspensionReason` en su ficha.
+
 Listado de empresas (P-03, 30/12): cada empresa con sus datos, `activePassengers` (los que cuentan para la franja, RN-10), `drivers` (conductores activos con la cuenta activa) y `membership`: `OVERDUE` si tiene un período sin pagar cuyo vencimiento ya pasó en su zona horaria (el día del vencimiento todavía está a tiempo), con `overdueSince`, el vencimiento más viejo sin pagar; si no, `UP_TO_DATE`. Ordenadas por nombre, sin páginas. Filtros: `status` y `membership`. `GET /admin/companies/:id` trae lo mismo de una.
 
 **AdminMembershipController** → MembershipService, PriceTierService.
@@ -468,6 +476,8 @@ Listado de empresas (P-03, 30/12): cada empresa con sus datos, `activePassengers
 | POST | `/admin/price-tiers/:id/close` | Cierra la vigencia de una franja. | AS | RN-11 |
 | GET | `/admin/memberships?month=&status=` | Meses de membresía de todas las empresas. | AS | P-07 |
 | POST | `/admin/memberships/:id/payments` | Registra el pago de un mes (manual). Reactiva la empresa si estaba suspendida. | AS | P-18, P-16 |
+
+Meses y pagos (P-07, P-18, P-16, RN-12, D-56, 30/12): `GET /admin/memberships` trae los meses (períodos) de todas las empresas, del más nuevo al más viejo y, el mismo día, por nombre; `month` (AAAA-MM) filtra por el mes en que empieza y `status` por `IN_PROGRESS` (en curso, todavía sin pagar), `UNPAID` (terminó sin pagar) o `PAID`. Cada uno trae la empresa, sus fechas (`startsOn`, `endsOn`, `dueOn`), los pasajeros, la franja, el monto y el pago (`method`, `paidOn`, `reference` y quién lo registró), o null. No hay saldo. `POST /admin/memberships/:id/payments` recibe `paidOn` (hoy en la zona de la empresa si no viene; un día que no llegó responde 400) y `reference` (hasta 120 letras): marca el mes pagado, guarda el pago `MANUAL` y deja la fila en el registro de cambios. Un mes ya pagado responde 409 `MEMBERSHIP_ALREADY_PAID`, también con dos pedidos a la vez. Si la empresa estaba suspendida por falta de pago y ya no debe ningún mes vencido (sin pagar, con vencimiento hoy o antes), se reactiva en el momento, con su fila en el registro de cambios; suspendida a mano, sigue suspendida. **Servicio:** `MembershipService`.
 
 Franjas (P-05, RN-11, 30/12): una franja va de `minPassengers` a `maxPassengers` (null: sin tope), con `priceUsd` (hasta dos decimales, se devuelve como texto, «120.00») y `validFrom`. Se crea sin fin; no se puede cruzar con otra que cubra alguna de esas cantidades desde ese día (409 `PRICE_TIER_OVERLAP`). Para cambiar un precio se cierra la actual con `validTo` (el último día en que vale, no antes de `validFrom`; una cerrada responde 409 `PRICE_TIER_CLOSED`) y se crea otra desde el día siguiente. No se cambian ni se borran. La lista trae todas, por cantidad de pasajeros y, en cada una, la más nueva primero. **Servicio:** `PriceTierService`.
 
@@ -481,6 +491,10 @@ Franjas (P-05, RN-11, 30/12): una franja va de `minPassengers` a `maxPassengers`
 | POST | `/admin/terms` | Publica una versión nueva. | AS | P-19 |
 | GET | `/admin/terms/:id/acceptances` | Quién aceptó esa versión y cuándo. | AS | P-19 |
 | GET | `/admin/push-deliveries?status=FAILED` | Envíos de push fallidos. | AS | N-14 |
+
+Envíos de push (N-14, 30/12): `GET /admin/push-deliveries` trae los envíos de todas las empresas, del más nuevo al más viejo, con `status` (`SENT`, `ACCEPTED` o `FAILED`), `error` (lo que contestó el servicio; vacío si salió bien), `createdAt`, `platform`, la empresa, la persona y el aviso (`id`, `type`, `title`). Nunca trae el token del celular. `status=FAILED` deja solo los fallidos; `page` y `pageSize` (hasta 100, 50 por defecto) paginan y `total` cuenta todos los del filtro. Un envío a un token que el servicio marcó inválido se borra con el celular (en cascada): los fallidos que quedan son los que hay que revisar. **Servicio:** `PushService`.
+
+Parámetros (P-09, D-56, 30/12): solo existen los de la tabla del doc 5 (una clave que no está ahí responde 404), todos números enteros con su unidad (`seconds`, `minutes`, `meters` o `days`) y su rango: intervalo del GPS de 1 a 60 segundos, minutos de «llegando» de 1 a 30, distancia de «llegando» de 50 a 2000 m, «viaje demorado» de 1 a 59 minutos, radio de «Llegué a» de 10 a 500 m, retención de 1 a 365 días, prueba de 0 a 365 días, días hasta suspender de 0 a 60, vigencia de una invitación de 1 a 60 días y espera de una marca de 0 a 30 segundos. `GET /admin/parameters` los trae en ese orden con `value`, `defaultValue`, `min`, `max` y quién lo cambió por última vez (`updatedBy` y `updatedAt`, null si nunca se cambió); si no está cargado o lo guardado no es un número, `value` es el de por defecto. `PUT /admin/parameters/:key` recibe `{ value }`: fuera del rango responde 400 `VALIDATION_ERROR` («Tiene que ser un número entero entre 0 y 60.») y no cambia nada. Cada cambio queda en el registro de cambios (`parameter`, sin empresa, con la clave y el valor en `before` y `after`) y vale enseguida en ese servidor; en otro, en menos de un minuto. **Servicio:** `ParameterService`.
 
 Versiones (P-19, D-55, 30/12): `POST /admin/terms` publica `{ type, version, url }` y queda en el registro de cambios (`terms_version`, sin empresa). `GET /admin/terms` las lista de la más nueva a la más vieja, con quién la publicó y cuántos la aceptaron; `GET /admin/terms/:id/acceptances`, quién la aceptó y cuándo, del más nuevo al más viejo. **Servicio:** `TermsService`.
 
@@ -526,6 +540,8 @@ Tiempo real (30/12):
   - `trip:location` lleva el último punto del viaje (`tripId`, `lat`, `lng`, `speed`, `heading`, `capturedAt`). Los puntos atrasados de la cola no mueven el micro para atrás, y los de un viaje cerrado no salen.
   - `tracking:location` lleva lo mismo más `passengerIds`, los hijos de esa persona en el viaje. Le llega mientras alguno siga en su ventana.
   - `tracking:status` lleva `{ tripId, passengerIds }` cuando el viaje empieza, cuando hay una marca, «Llegué a» o «Salí de» que cambia algo, y cuando se cierra. La app vuelve a pedir `GET /tracking/passengers/:id`; no se calcula la vista para cada familia en cada marca porque «cuánto falta» usa el servicio de mapas.
+  - `notification:new` lleva el aviso nuevo de esa persona, igual que en `GET /notifications`: la app lo suma arriba de la bandeja y al contador sin volver a pedirla. Sale de cada aviso guardado, también de los que no van por push (F-12).
+  - `notification:withdrawn` lleva `{ ids }`: los avisos de esa persona que salieron de la bandeja, por ejemplo cuando el conductor corrige una marca (N-16).
   - Los esquemas están en `shared/src/realtime.ts`.
 - **Si falla el envío,** la acción del conductor sigue igual y el error queda en el log.
 - **Decisión técnica (30/12): un solo servidor por ahora.** Las salas viven en la memoria del servidor (el adapter de Socket.IO en memoria). Para correr más de uno hace falta el adapter de Redis, que se suma en `realtime/socket-server.ts` sin tocar nada más; elegir el Redis (y su costo) queda para cuando haga falta.

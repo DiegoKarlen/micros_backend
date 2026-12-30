@@ -23,6 +23,7 @@ import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions, Tx } from '../repositories/transaction';
 import { toAddressDto } from './address.service';
 import type { ChangeLogService } from './change-log.service';
+import type { MembershipService, TierUpgrade } from './membership.service';
 import { isAdmin, passengerInactive, type FamilyAccess } from './family-access';
 import { toInvitationDto, type InvitationService } from './invitation.service';
 import { companyScopeOf, type Access } from './permission.service';
@@ -109,6 +110,7 @@ export function createPassengerService(deps: {
   routeStops: RouteStops;
   invitationService: InvitationService;
   familyAccess: FamilyAccess;
+  membershipTiers: Pick<MembershipService, 'recount' | 'announceUpgrade'>;
   transactions: Transactions;
   changeLog: ChangeLogService;
   clock: Clock;
@@ -124,7 +126,7 @@ export function createPassengerService(deps: {
     routes,
     routeStops,
   } = deps;
-  const { invitationService, transactions, changeLog, clock } = deps;
+  const { invitationService, membershipTiers, transactions, changeLog, clock } = deps;
 
   /** El destino tiene que ser uno activo de la empresa (R-14, RN-08). */
   async function destinationOf(scope: CompanyScope, id: string, tx: Tx) {
@@ -144,7 +146,8 @@ export function createPassengerService(deps: {
   ): Promise<PassengerRecord> {
     const scope = companyScopeOf(access);
     await familyAccess.guarded(access, id);
-    return routeStops.keepingTimes(scope, async (tx) => {
+    let upgrade: TierUpgrade | null = null;
+    const changed = await routeStops.keepingTimes(scope, async (tx) => {
       // Recién se comprobó que existe, y un pasajero nunca se borra.
       const before = (await passengers.findById(scope, id, tx))!;
       const changes = await build(before, tx);
@@ -171,8 +174,12 @@ export function createPassengerService(deps: {
         },
         tx,
       );
+      // Volver a estar listo lo cuenta otra vez para la franja (RN-10).
+      if (changes.activatedAt) upgrade = await membershipTiers.recount(scope, tx);
       return { result: after, moved };
     });
+    await membershipTiers.announceUpgrade(scope, upgrade);
+    return changed;
   }
 
   /**

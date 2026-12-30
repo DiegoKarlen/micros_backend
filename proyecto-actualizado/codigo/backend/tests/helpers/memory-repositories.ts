@@ -96,6 +96,13 @@ interface StoredAssignment {
 }
 
 /** Una franja de precio (P-05). Fechas AAAA-MM-DD; null: sin tope o sin fin. */
+const pickTier = ({ id, minPassengers, maxPassengers, priceUsd }: StoredPriceTier) => ({
+  id,
+  minPassengers,
+  maxPassengers,
+  priceUsd,
+});
+
 interface StoredPriceTier {
   id: bigint;
   minPassengers: number;
@@ -197,6 +204,8 @@ export function memoryRepositories() {
   /** Bandeja de avisos e intentos de push (F-12, N-09, N-14). */
   const notifications: (NotificationRecord & { companyId: bigint })[] = [];
   const pushDeliveries: NewPushDelivery[] = [];
+  /** El id de cada envío, aparte para que los tests comparen lo que se guardó. */
+  const deliveryIds = new WeakMap<NewPushDelivery, bigint>();
   /** Cuándo salió el primer «Está llegando» de cada pasajero del viaje (N-02). */
   const arrivingNotified = new Map<bigint, Date>();
   /** Minutos de «llegando» y tipos de aviso apagados de cada persona (F-13). */
@@ -255,6 +264,7 @@ export function memoryRepositories() {
   };
   const changeLog: (ChangeLogEntry & { id: bigint; createdAt: Date })[] = [];
   const priceTiers: StoredPriceTier[] = [];
+  const suspensions = new Map<bigint, { suspendedAt: Date | null; suspensionReason: 'MANUAL' | 'NONPAYMENT' | null }>();
   const termsVersions: (TermsVersionRecord & { publishedBy: bigint })[] = [];
   const consents: { userId: bigint; termsVersionId: bigint; acceptedAt: Date }[] = [];
   /** Sin `status`, el período no está pagado. */
@@ -263,7 +273,9 @@ export function memoryRepositories() {
     companyId: bigint;
     status?: 'IN_PROGRESS' | 'UNPAID' | 'PAID';
   })[] = [];
+  const membershipPayments: { periodId: bigint; paidOn: string; reference: string | null; recordedBy: bigint }[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
+  const parameterUpdates = new Map<string, { userId: bigint; at: Date }>();
   /** Los mensajes, con a quién les llegó cada uno y cuándo lo leyó (N-19). */
   const messages: (Omit<NewMessage, 'recipientIds'> & {
     id: bigint;
@@ -852,10 +864,15 @@ export function memoryRepositories() {
         }
       },
       async withdraw(scope, { tripId, passengerId, types }, now) {
+        const withdrawn: { id: bigint; userId: bigint }[] = [];
         for (const one of notifications) {
           const about = one.companyId === scope.companyId && one.tripId === tripId && one.passengerId === passengerId;
-          if (about && types.includes(one.type) && !one.withdrawnAt) one.withdrawnAt = now;
+          if (about && types.includes(one.type) && !one.withdrawnAt) {
+            one.withdrawnAt = now;
+            withdrawn.push({ id: one.id, userId: one.userId });
+          }
         }
+        return withdrawn;
       },
       async sentTo(scope, tripId, type) {
         return notifications
@@ -882,7 +899,39 @@ export function memoryRepositories() {
         );
       },
       async recordDeliveries(rows) {
-        pushDeliveries.push(...rows);
+        for (const row of rows) {
+          const copy = { ...row };
+          deliveryIds.set(copy, id());
+          pushDeliveries.push(copy);
+        }
+      },
+      async deliveries({ status, page, pageSize }) {
+        // Como en MySQL: sin su celular o su aviso, el envío se borró con ellos (en cascada).
+        const found = pushDeliveries
+          .map((row) => ({
+            row: { ...row, id: deliveryIds.get(row) ?? 0n },
+            device: devices.find((one) => one.id === row.deviceId),
+            notification: notifications.find((one) => one.id === row.notificationId),
+          }))
+          .filter(
+            ({ row, device, notification }) =>
+              device && notification && (status === undefined || row.status === status),
+          )
+          .sort((a, b) => Number(b.row.id - a.row.id));
+        const rows = found.slice((page - 1) * pageSize, page * pageSize).map(({ row, device, notification }) => {
+          const user = users.find((one) => one.id === notification!.userId)!;
+          return {
+            id: row.id,
+            status: row.status,
+            error: row.error,
+            createdAt: row.createdAt,
+            platform: device!.platform,
+            company: { id: notification!.companyId, name: findCompany(notification!.companyId)!.name },
+            user: { id: user.id, firstName: user.firstName, lastName: user.lastName },
+            notification: { id: notification!.id, type: notification!.type, title: notification!.title },
+          };
+        });
+        return { rows, total: found.length };
       },
     },
 
@@ -1086,7 +1135,15 @@ export function memoryRepositories() {
         // Como Prisma: findUnique sin id falla.
         if (companyId === null || companyId === undefined) throw new Error('accessIn needs a company id');
         const company = findCompany(companyId);
-        return company ? { companyStatus: company.status, roles: rolesIn(userId, companyId) } : null;
+        if (!company) return null;
+        const roles = rolesIn(userId, companyId);
+        const drivingTrip =
+          company.status === 'SUSPENDED' &&
+          roles.includes('DRIVER') &&
+          fullTrips.some(
+            (one) => one.companyId === companyId && one.driver.id === userId && one.status === 'IN_PROGRESS',
+          );
+        return { companyStatus: company.status, roles, drivingTrip };
       },
     },
 
@@ -1212,6 +1269,29 @@ export function memoryRepositories() {
         Object.assign(company, changes);
         return { ...company };
       },
+      async lockStatus(companyId) {
+        const company = findCompany(companyId);
+        if (!company) return null;
+        const { suspendedAt = null, suspensionReason = null } = suspensions.get(companyId) ?? {};
+        const { status, trialEndsOn, timeZone } = company;
+        return { status, suspendedAt, suspensionReason, trialEndsOn, timeZone };
+      },
+      async setStatus(companyId, { status, ...suspension }) {
+        findCompany(companyId)!.status = status;
+        suspensions.set(companyId, suspension);
+      },
+      async userIds(companyId) {
+        const ids = [
+          ...members.filter((one) => one.companyId === companyId && one.status === 'ACTIVE'),
+          ...familyRoles.filter(
+            (one) =>
+              one.companyId === companyId &&
+              one.active &&
+              passengers.find((passenger) => passenger.id === one.passengerId)!.deactivatedAt === null,
+          ),
+        ].map((one) => one.userId);
+        return [...new Set(ids)].sort((a, b) => Number(a - b));
+      },
       async overviews({ id: companyId, status }) {
         return companies
           .filter(
@@ -1231,6 +1311,7 @@ export function memoryRepositories() {
                 one.status === 'ACTIVE' &&
                 users.find((user) => user.id === one.userId)!.status === 'ACTIVE',
             ).length,
+            suspensionReason: suspensions.get(company.id)?.suspensionReason ?? null,
             oldestUnpaidDueOn:
               periods
                 .filter((one) => one.companyId === company.id && one.status !== 'PAID')
@@ -1381,9 +1462,42 @@ export function memoryRepositories() {
           }),
         };
       },
+      async namesOf(scope, { familyIds, memberIds }) {
+        const inCompany = <T extends { id: bigint; companyId: bigint }>(rows: T[], ids: bigint[]) =>
+          rows.filter((row) => row.companyId === scope.companyId && ids.includes(row.id));
+        return {
+          families: new Map(inCompany(families, familyIds).map((family) => [family.id, family.name])),
+          members: new Map(
+            inCompany(members, memberIds).map((member) => {
+              const user = find(member.userId)!;
+              return [member.id, `${user.firstName} ${user.lastName}`];
+            }),
+          ),
+        };
+      },
     },
 
-    parameters: { getValue: async (key) => parameters.get(key) ?? null },
+    parameters: {
+      getValue: async (key) => parameters.get(key) ?? null,
+      async list() {
+        return [...parameters].map(([key, value]) => {
+          const by = parameterUpdates.get(key);
+          const user = by && users.find((one) => one.id === by.userId)!;
+          return {
+            key,
+            value,
+            updatedAt: by?.at ?? new Date('2026-12-01T12:00:00Z'),
+            updatedBy: user ? { id: user.id, firstName: user.firstName, lastName: user.lastName } : null,
+          };
+        });
+      },
+      async save({ key, value, updatedBy, updatedAt }) {
+        const before = parameters.get(key) ?? null;
+        parameters.set(key, value);
+        parameterUpdates.set(key, { userId: updatedBy, at: updatedAt });
+        return before;
+      },
+    },
 
     transactions: { run: (work) => transaction(work) },
 
@@ -1482,13 +1596,85 @@ export function memoryRepositories() {
             row.validFrom <= on &&
             (row.validTo === null || row.validTo >= on),
         );
-        return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
+        return tier ? pickTier(tier) : null;
       },
       async findLowestPriceTier(on) {
         const tier = priceTiers
           .filter((row) => row.validFrom <= on && (row.validTo === null || row.validTo >= on))
           .sort((a, b) => a.minPassengers - b.minPassengers || Number(a.id - b.id))[0];
-        return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
+        return tier ? pickTier(tier) : null;
+      },
+      async lockCurrentPeriod(scope, today) {
+        const found = periods.find(
+          (one) => one.companyId === scope.companyId && one.startsOn <= today && one.endsOn >= today,
+        );
+        if (!found) return null;
+        const tier = priceTiers.find((row) => row.id === found.priceTierId)!;
+        return {
+          id: found.id,
+          status: found.status ?? 'IN_PROGRESS',
+          peakPassengers: found.peakPassengers,
+          priceTierId: found.priceTierId,
+          maxPassengers: tier.maxPassengers,
+        };
+      },
+      async raisePeriod(periodId, change) {
+        Object.assign(
+          periods.find((one) => one.id === periodId)!,
+          change,
+        );
+      },
+      async months({ companyId, startsFrom, startsTo, status }) {
+        const nameOf = (one: { companyId: bigint }) => findCompany(one.companyId)!.name;
+        return periods
+          .filter(
+            (one) =>
+              (companyId === undefined || one.companyId === companyId) &&
+              (status === undefined || (one.status ?? 'IN_PROGRESS') === status) &&
+              (startsFrom === undefined || one.startsOn >= startsFrom) &&
+              (startsTo === undefined || one.startsOn <= startsTo),
+          )
+          .sort(
+            (a, b) => b.startsOn.localeCompare(a.startsOn) || nameOf(a).localeCompare(nameOf(b)) || Number(a.id - b.id),
+          )
+          .map((one) => {
+            const tier = priceTiers.find((row) => row.id === one.priceTierId)!;
+            const payment = membershipPayments.filter((row) => row.periodId === one.id).at(-1);
+            const by = payment && users.find((user) => user.id === payment.recordedBy)!;
+            return {
+              id: one.id,
+              company: { id: one.companyId, name: nameOf(one) },
+              startsOn: one.startsOn,
+              endsOn: one.endsOn,
+              dueOn: one.dueOn,
+              peakPassengers: one.peakPassengers,
+              priceTier: { id: tier.id, minPassengers: tier.minPassengers, maxPassengers: tier.maxPassengers },
+              amountUsd: one.amountUsd,
+              status: one.status ?? 'IN_PROGRESS',
+              payment:
+                payment && by
+                  ? {
+                      method: 'MANUAL' as const,
+                      paidOn: payment.paidOn,
+                      reference: payment.reference,
+                      recordedBy: { id: by.id, firstName: by.firstName, lastName: by.lastName },
+                    }
+                  : null,
+            };
+          });
+      },
+      async findMonth(monthId) {
+        return (await repositories.membership.months({})).find((one) => one.id === monthId) ?? null;
+      },
+      async recordPayment(monthId, payment) {
+        const found = periods.find((one) => one.id === monthId)!;
+        if (found.status === 'PAID') return false;
+        found.status = 'PAID';
+        membershipPayments.push({ periodId: monthId, ...payment });
+        return true;
+      },
+      async owes(companyId, today) {
+        return periods.some((one) => one.companyId === companyId && one.status !== 'PAID' && one.dueOn <= today);
       },
       async createPeriod(scope, period) {
         if (periods.some((row) => row.companyId === scope.companyId && row.startsOn === period.startsOn)) return;
@@ -1828,6 +2014,13 @@ export function memoryRepositories() {
             date: trip.date,
             timeZone: companies.find((company) => company.id === trip.companyId)!.timeZone,
           })),
+      async companiesInProgress(companyId) {
+        const ids = new Set(fullTrips.filter((trip) => trip.status === 'IN_PROGRESS').map((trip) => trip.companyId));
+        return companies
+          .filter((one) => ids.has(one.id) && (companyId === undefined || one.id === companyId))
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id))
+          .map(({ id, name }) => ({ id, name }));
+      },
       async autoClose(scope, tripId, finishedAt) {
         const trip = ownTrip(scope, tripId);
         if (trip.status !== 'IN_PROGRESS') return false;
@@ -2325,6 +2518,8 @@ export function memoryRepositories() {
     changeLog,
     parameters,
     priceTiers,
+    membershipPayments,
+    suspensions,
     termsVersions,
     consents,
     periods,

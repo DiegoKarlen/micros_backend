@@ -3,29 +3,13 @@
 import { pathToFileURL } from 'node:url';
 import { createPrismaClient } from '../src/db/client';
 import type { Prisma, PrismaClient } from '../src/generated/prisma/client';
+import { PARAMETERS } from '../src/lib/parameters';
 import { hashPassword } from '../src/lib/password';
 
 /** Parámetros configurables con su valor por defecto (doc 5, sección 3; P-09). */
-export const DEFAULT_PARAMETERS: ReadonlyArray<{ key: string; value: string; description: string }> = [
-  { key: 'gps_interval_seconds', value: '5', description: 'Intervalo del GPS (V-12)' },
-  { key: 'arriving_minutes_default', value: '5', description: 'Minutos de "llegando" por defecto (RN-51)' },
-  {
-    key: 'arriving_fallback_meters',
-    value: '200',
-    description: 'Distancia de "llegando" si no hay estimación (RN-51)',
-  },
-  { key: 'delayed_trip_minutes', value: '15', description: 'Minutos para "viaje demorado" (RN-52)' },
-  {
-    key: 'arrival_suggestion_radius_meters',
-    value: '50',
-    description: 'Radio para sugerir "Llegué a [destino]" (V-08)',
-  },
-  { key: 'data_retention_days', value: '90', description: 'Retención del histórico (RN-70, D-19)' },
-  { key: 'trial_days', value: '30', description: 'Días de prueba de una empresa nueva (RN-01)' },
-  { key: 'membership_grace_days', value: '5', description: 'Días de membresía vencida hasta suspender (RN-13)' },
-  { key: 'invitation_valid_days', value: '7', description: 'Vigencia de una invitación (RN-02)' },
-  { key: 'mark_confirm_seconds', value: '8', description: 'Espera antes de ejecutar una marca (RN-42, UX-07)' },
-];
+export const DEFAULT_PARAMETERS: ReadonlyArray<{ key: string; value: string; description: string }> = PARAMETERS.map(
+  ({ key, defaultValue, description }) => ({ key, value: String(defaultValue), description }),
+);
 
 /** Franjas de membresía de ejemplo (los precios reales los carga el administrador del sistema, P-05). */
 const PRICE_TIERS = [

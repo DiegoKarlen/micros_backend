@@ -10,6 +10,7 @@ import { companyDocs, createCompanyRouter } from './company.routes';
 import { createDocsRouter } from './docs.routes';
 import { createFamilyRouter, familyDocs } from './family.routes';
 import { createFeeRouter, feeDocs } from './fee.routes';
+import { createMembershipRouter, membershipDocs } from './membership.routes';
 import { createMessageRouter, messageDocs } from './message.routes';
 import { createQuickMessageRouter, quickMessageDocs } from './quick-message.routes';
 import { createNotificationRouter, notificationDocs } from './notification.routes';
@@ -42,6 +43,7 @@ export const routeDocs: RouteDoc[] = [
   ...tripDocs,
   ...trackingDocs,
   ...feeDocs,
+  ...membershipDocs,
   ...messageDocs,
   ...quickMessageDocs,
   ...notificationDocs,
@@ -69,6 +71,7 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   router.use('/trips', createTripRouter(services));
   router.use('/tracking', createTrackingRouter(services));
   router.use('/fees', createFeeRouter(services));
+  router.use('/membership', createMembershipRouter(services));
   router.use('/messages', createMessageRouter(services));
   router.use('/quick-messages', createQuickMessageRouter(services));
   router.use('/notifications', createNotificationRouter(services));

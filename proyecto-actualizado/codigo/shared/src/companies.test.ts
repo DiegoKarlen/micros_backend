@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { activeCompanyRequestSchema, registerCompanyRequestSchema, updateCompanyRequestSchema } from './companies';
+import {
+  activeCompanyRequestSchema,
+  registerCompanyRequestSchema,
+  updateCompanyRequestSchema,
+  updateCompanyStatusRequestSchema,
+} from './companies';
 import { listMembersQuerySchema, updateMemberRequestSchema } from './members';
 
 const company = {
@@ -61,5 +66,15 @@ describe('member schemas', () => {
   it('[E-02] a change carries the role or the status', () => {
     expect(updateMemberRequestSchema.parse({ status: 'INACTIVE' })).toEqual({ status: 'INACTIVE' });
     expect(updateMemberRequestSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('[P-02] the new status is active, suspended or inactive; the trial is not chosen', () => {
+    for (const status of ['ACTIVE', 'SUSPENDED', 'INACTIVE'] as const) {
+      expect(updateCompanyStatusRequestSchema.parse({ status })).toEqual({ status });
+    }
+    for (const status of ['TRIAL', 'active', undefined]) {
+      const result = updateCompanyStatusRequestSchema.safeParse({ status });
+      expect(result.error?.issues.map((issue) => issue.message)).toEqual(['Elegí activa, suspendida o de baja.']);
+    }
   });
 });

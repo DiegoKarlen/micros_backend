@@ -1,12 +1,14 @@
 import {
   createPassengerResponseSchema,
   invitationLinkResponseSchema,
+  invitationListSchema,
   passengerDetailSchema,
   passengerListSchema,
   passengerSchema,
   weeklyPlanSchema,
   type CreateInvitationRequest,
   type CreatePassengerRequest,
+  type InvitationStatus,
   type PassengerStatus,
   type SetDocumentRequest,
   type SetWeeklyPlanRequest,
@@ -47,6 +49,9 @@ export const passengersApi = {
 };
 
 export const invitationsApi = {
+  /** Las invitaciones de la empresa en un estado (E-08). */
+  list: (filters: { status: InvitationStatus; page: number }) =>
+    request('GET', `/invitations${query(filters)}`, { schema: invitationListSchema }),
   create: (body: CreateInvitationRequest) =>
     request('POST', '/invitations', { body, schema: invitationLinkResponseSchema }),
   /** Da un link nuevo: el anterior deja de servir (RN-02). */

@@ -1,7 +1,14 @@
-import type { Notification, NotificationList, NotificationListQuery, NotificationType } from '@micros/shared';
+import {
+  realtimeEvents,
+  type Notification,
+  type NotificationList,
+  type NotificationListQuery,
+  type NotificationType,
+} from '@micros/shared';
 import type { Clock } from '../lib/clock';
 import { notFound } from '../lib/errors';
 import type { Logger } from '../lib/logger';
+import type { Realtime } from '../lib/realtime';
 import type { CompanyScope } from '../repositories/company-scope';
 import type { NotificationPreferenceRepository } from '../repositories/notification-preference.repository';
 import type { NotificationRecord, NotificationRepository } from '../repositories/notification.repository';
@@ -30,8 +37,16 @@ export interface NotificationService {
   unreadCount(access: Access): Promise<number>;
   markRead(access: Access, id: bigint): Promise<void>;
   markAllRead(access: Access): Promise<void>;
-  /** Un aviso que falla queda en el log: nunca hace fallar la acción que lo mandó. */
+  /**
+   * Un aviso que falla queda en el log: nunca hace fallar la acción que lo mandó. Cada aviso guardado
+   * sale además en vivo a su persona (`notification:new`).
+   */
   notify(scope: CompanyScope, notice: NewNotice): Promise<void>;
+  /** Retira de la bandeja esos avisos del viaje y le avisa en vivo a cada persona (`notification:withdrawn`, N-16). */
+  withdraw(
+    scope: CompanyScope,
+    about: { tripId: bigint; passengerId: bigint; types: NotificationType[] },
+  ): Promise<void>;
 }
 
 export const toNotification = (row: NotificationRecord): Notification => ({
@@ -52,10 +67,11 @@ export function createNotificationService(deps: {
   notifications: NotificationRepository;
   notificationPreferences: NotificationPreferenceRepository;
   push: PushService;
+  realtime: Realtime;
   logger: Logger;
   clock: Clock;
 }): NotificationService {
-  const { notifications, notificationPreferences, push, logger, clock } = deps;
+  const { notifications, notificationPreferences, push, realtime, logger, clock } = deps;
 
   async function send(scope: CompanyScope, notice: NewNotice) {
     const userIds = [...new Set(notice.userIds)];
@@ -76,6 +92,7 @@ export function createNotificationService(deps: {
         createdAt: now,
       })),
     );
+    for (const row of created) realtime.toUsers([row.userId], realtimeEvents.notificationNew, toNotification(row));
     await push.deliver(created);
   }
 
@@ -99,6 +116,14 @@ export function createNotificationService(deps: {
     },
 
     markAllRead: (access) => notifications.markAllRead(companyScopeOf(access), access.userId, clock()),
+
+    async withdraw(scope, about) {
+      const withdrawn = await notifications.withdraw(scope, about, clock());
+      for (const userId of new Set(withdrawn.map((one) => one.userId))) {
+        const ids = withdrawn.filter((one) => one.userId === userId).map((one) => one.id.toString());
+        realtime.toUsers([userId], realtimeEvents.notificationWithdrawn, { ids });
+      }
+    },
 
     async notify(scope, notice) {
       await send(scope, notice).catch((error: unknown) => {

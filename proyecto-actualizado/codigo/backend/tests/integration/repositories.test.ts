@@ -344,11 +344,18 @@ describe('company and company access repositories (P-01, E-01, A-02, A-04, RN-05
     expect(await companyAccess.accessIn(someone.id, open.id)).toEqual({
       companyStatus: 'ACTIVE',
       roles: ['ADMIN', 'DRIVER'],
+      drivingTrip: false,
     });
-    expect(await companyAccess.accessIn(someone.id, trial.id)).toEqual({ companyStatus: 'TRIAL', roles: ['GUARDIAN'] });
+    expect(await companyAccess.accessIn(someone.id, trial.id)).toEqual({
+      companyStatus: 'TRIAL',
+      roles: ['GUARDIAN'],
+      drivingTrip: false,
+    });
+    // Conductor de una suspendida, pero sin un viaje en curso (P-02).
     expect(await companyAccess.accessIn(someone.id, suspended.id)).toEqual({
       companyStatus: 'SUSPENDED',
       roles: ['DRIVER'],
+      drivingTrip: false,
     });
     expect(await companyAccess.accessIn(someone.id, 999_999n)).toBeNull();
     const listed = await companyAccess.listCompanies(someone.id);
@@ -754,6 +761,27 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     expect(page.data.map((row) => row.entityId)).toEqual([1n]);
   });
 
+  it('[E-09] [RN-08] names the families and the team members of the active company, also deactivated', async () => {
+    const sur = await company();
+    const other = await company();
+    const juan = await person({ firstName: 'Juan', lastName: 'Gómez' });
+    const driver = await sur.member(juan.id, 'DRIVER', 'INACTIVE');
+    const outsider = await other.member(juan.id, 'DRIVER');
+    expect(
+      await repositories.changeLog.namesOf(sur.scope, {
+        familyIds: [sur.family.id, other.family.id],
+        memberIds: [driver.id, outsider.id],
+      }),
+    ).toEqual({
+      families: new Map([[sur.family.id, sur.family.name]]),
+      members: new Map([[driver.id, 'Juan Gómez']]),
+    });
+    expect(await repositories.changeLog.namesOf(sur.scope, { familyIds: [], memberIds: [] })).toEqual({
+      families: new Map(),
+      members: new Map(),
+    });
+  });
+
   it('[E-09] keeps the passenger of a change and filters by it', async () => {
     const sur = await company();
     const ana = await person();
@@ -1121,10 +1149,20 @@ describe('membership repository (P-14, D-42, RN-10, RN-11)', () => {
     const large = await tier(11, null, '80.00', '2090-01-01', null);
     const find = (passengers: number, on: string) => repositories.membership.findPriceTier(passengers, on);
 
-    expect(await find(1, '2090-06-30')).toEqual({ id: old.id, priceUsd: '30.00' });
-    expect(await find(10, '2090-07-01')).toEqual({ id: current.id, priceUsd: '35.50' });
-    expect(await find(11, '2090-01-01')).toEqual({ id: large.id, priceUsd: '80.00' });
-    expect(await find(5000, '2090-12-31')).toEqual({ id: large.id, priceUsd: '80.00' });
+    expect(await find(1, '2090-06-30')).toEqual({ id: old.id, minPassengers: 1, maxPassengers: 10, priceUsd: '30.00' });
+    expect(await find(10, '2090-07-01')).toEqual({
+      id: current.id,
+      minPassengers: 1,
+      maxPassengers: 10,
+      priceUsd: '35.50',
+    });
+    expect(await find(11, '2090-01-01')).toEqual({
+      id: large.id,
+      minPassengers: 11,
+      maxPassengers: null,
+      priceUsd: '80.00',
+    });
+    expect(await find(5000, '2090-12-31')).toMatchObject({ id: large.id, priceUsd: '80.00' });
     expect(await find(0, '2090-07-01')).toBeNull();
     expect(await find(11, '2089-12-31')).toBeNull();
   });
@@ -1144,9 +1182,16 @@ describe('membership repository (P-14, D-42, RN-10, RN-11)', () => {
     const old = await tier(0, '2092-01-01', '2092-06-30');
     const higher = await tier(5, '2092-01-01', null);
     const lowest = await tier(0, '2092-07-01', null);
-    expect(await repositories.membership.findLowestPriceTier('2092-06-30')).toEqual({ id: old.id, priceUsd: '1.00' });
+    expect(await repositories.membership.findLowestPriceTier('2092-06-30')).toEqual({
+      id: old.id,
+      minPassengers: 0,
+      maxPassengers: null,
+      priceUsd: '1.00',
+    });
     expect(await repositories.membership.findLowestPriceTier('2092-07-01')).toEqual({
       id: lowest.id,
+      minPassengers: 0,
+      maxPassengers: null,
       priceUsd: '1.00',
     });
     expect(higher.minPassengers).toBe(5);
@@ -1903,6 +1948,7 @@ describe('company overviews (P-03)', () => {
       activePassengers: 2,
       drivers: 1,
       oldestUnpaidDueOn: '2026-11-16',
+      suspensionReason: null,
     });
     expect(await companies.overviews({ id: norte.id })).toEqual([
       expect.objectContaining({ activePassengers: 0, drivers: 0, oldestUnpaidDueOn: null }),
@@ -2191,17 +2237,25 @@ describe('notification withdrawal (N-16)', () => {
     ]);
     const now = new Date('2026-12-16T12:05:00Z');
     const types = ['BOARDED' as const, 'CORRECTION' as const];
-    await notifications.withdraw(
-      { companyId: (await company()).id },
-      { tripId: trip.id, passengerId: tomas.id, types },
-      now,
-    );
-    await notifications.withdraw(scope, { tripId: trip.id, passengerId: tomas.id, types }, now);
-    await notifications.withdraw(
-      scope,
-      { tripId: trip.id, passengerId: tomas.id, types },
-      new Date('2026-12-16T12:09:00Z'),
-    );
+    expect(
+      await notifications.withdraw(
+        { companyId: (await company()).id },
+        { tripId: trip.id, passengerId: tomas.id, types },
+        now,
+      ),
+    ).toEqual([]);
+    // Devuelve los que retiró, para avisar en vivo a cada persona.
+    expect(await notifications.withdraw(scope, { tripId: trip.id, passengerId: tomas.id, types }, now)).toEqual([
+      { id: rows[0]!.id, userId: ana.id },
+      { id: rows[2]!.id, userId: ana.id },
+    ]);
+    expect(
+      await notifications.withdraw(
+        scope,
+        { tripId: trip.id, passengerId: tomas.id, types },
+        new Date('2026-12-16T12:09:00Z'),
+      ),
+    ).toEqual([]);
     const withdrawnAt = async () =>
       (
         await client.notification.findMany({
@@ -2638,5 +2692,362 @@ describe('terms storage (P-19, F-02, RN-72)', () => {
     expect(
       await Promise.all([guardian, authorized, gone, ofInactive, nobody].map((one) => terms.isFamily(one.id))),
     ).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe('parameters storage (P-09)', () => {
+  it('[P-09] saves a value with who and when, returns the one it had, and lists them', async () => {
+    const { parameters, transactions } = repositories;
+    const admin = await person({ firstName: 'Admin', lastName: 'Sistema' });
+    const row = (value: string, updatedAt: string) => ({
+      key: 'test_parameter',
+      value,
+      defaultValue: '5',
+      description: 'De prueba',
+      updatedBy: admin.id,
+      updatedAt: new Date(updatedAt),
+    });
+    expect(await parameters.save(row('6', '2026-12-16T12:00:00Z'))).toBeNull();
+    expect(await transactions.run((tx) => parameters.save(row('7', '2026-12-17T12:00:00Z'), tx))).toBe('6');
+    expect(await parameters.getValue('test_parameter')).toBe('7');
+    expect((await parameters.list()).find((one) => one.key === 'test_parameter')).toEqual({
+      key: 'test_parameter',
+      value: '7',
+      updatedAt: new Date('2026-12-17T12:00:00Z'),
+      updatedBy: { id: admin.id, firstName: 'Admin', lastName: 'Sistema' },
+    });
+    // Si la transacción se deshace, no queda nada.
+    await expect(
+      transactions.run(async (tx) => {
+        await parameters.save(row('8', '2026-12-18T12:00:00Z'), tx);
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+    expect(await parameters.getValue('test_parameter')).toBe('7');
+  });
+});
+
+describe('company status storage (P-02)', () => {
+  it('[P-02] locks and changes the status with its suspension, and the overview shows why', async () => {
+    const { companies, transactions } = repositories;
+    const sur = await company();
+    expect(await transactions.run((tx) => companies.lockStatus(sur.id, tx))).toEqual({
+      status: 'ACTIVE',
+      suspendedAt: null,
+      suspensionReason: null,
+      trialEndsOn: null,
+      timeZone: 'America/Montevideo',
+    });
+    expect(await transactions.run((tx) => companies.lockStatus(999_999_999n, tx))).toBeNull();
+    const suspendedAt = new Date('2026-12-16T12:00:00Z');
+    await transactions.run((tx) =>
+      companies.setStatus(sur.id, { status: 'SUSPENDED', suspendedAt, suspensionReason: 'NONPAYMENT' }, tx),
+    );
+    expect(await transactions.run((tx) => companies.lockStatus(sur.id, tx))).toMatchObject({
+      status: 'SUSPENDED',
+      suspendedAt,
+      suspensionReason: 'NONPAYMENT',
+    });
+    const [overview] = await companies.overviews({ id: sur.id });
+    expect([overview!.company.status, overview!.suspensionReason]).toEqual(['SUSPENDED', 'NONPAYMENT']);
+    await companies.setStatus(sur.id, { status: 'ACTIVE', suspendedAt: null, suspensionReason: null });
+    expect((await companies.overviews({ id: sur.id }))[0]!.suspensionReason).toBeNull();
+  });
+
+  it('[P-02] who works in it or is family of one of its passengers, once each', async () => {
+    const sur = await company();
+    const [admin, driver, gone, guardian, ofInactive] = [
+      await person(),
+      await person(),
+      await person(),
+      await person(),
+      await person(),
+    ];
+    await sur.member(admin.id, 'ADMIN');
+    await sur.member(driver.id, 'DRIVER');
+    await sur.member(gone.id, 'DRIVER', 'INACTIVE');
+    // La administradora también es mamá: aparece una vez.
+    const tomas = await sur.passenger();
+    const inactive = await sur.passenger({ status: 'INACTIVE' });
+    const link = (userId: bigint, passengerId: bigint) =>
+      client.familyMember.create({ data: { userId, passengerId, type: 'GUARDIAN', invitedBy: userId } });
+    await link(admin.id, tomas.id);
+    await link(guardian.id, tomas.id);
+    await link(ofInactive.id, inactive.id);
+    expect(await repositories.companies.userIds(sur.id)).toEqual([admin.id, driver.id, guardian.id]);
+  });
+
+  it('[P-02] in a suspended company, whether the driver has a trip of it in progress', async () => {
+    const n = ++sequence;
+    const sur = await company('SUSPENDED');
+    const [driving, idle] = [await person(), await person()];
+    await sur.member(driving.id, 'DRIVER');
+    await sur.member(idle.id, 'DRIVER');
+    const vehicle = await client.vehicle.create({ data: { companyId: sur.id, licensePlate: `SBS${n}`, seats: 20 } });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: `Ida ${n}`,
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const trip = (status: 'IN_PROGRESS' | 'FINISHED', driverId: bigint, m: number) =>
+      client.trip.create({
+        data: {
+          companyId: sur.id,
+          routeId: route.id,
+          date: new Date('2026-12-16'),
+          direction: 'OUTBOUND',
+          status,
+          driverId,
+          vehicleId: vehicle.id,
+          clientId: `30000000-0000-0000-${String(m).padStart(4, '0')}-${String(n).padStart(12, '0')}`,
+          startedAt: new Date('2026-12-16T12:00:00Z'),
+        },
+      });
+    await trip('IN_PROGRESS', driving.id, 1);
+    await trip('FINISHED', idle.id, 2);
+    const { companyAccess } = repositories;
+    expect(await companyAccess.accessIn(driving.id, sur.id)).toEqual({
+      companyStatus: 'SUSPENDED',
+      roles: ['DRIVER'],
+      drivingTrip: true,
+    });
+    expect((await companyAccess.accessIn(idle.id, sur.id))!.drivingTrip).toBe(false);
+    // Activa: no hace falta mirarlo.
+    await client.company.update({ where: { id: sur.id }, data: { status: 'ACTIVE' } });
+    expect((await companyAccess.accessIn(driving.id, sur.id))!.drivingTrip).toBe(false);
+  });
+});
+
+describe('membership months storage (P-07, P-18)', () => {
+  it('[P-07] [P-18] lists the months with company, tier and payment; pays once; and says if it owes', async () => {
+    const { membership, transactions } = repositories;
+    const sur = await company();
+    const admin = await person({ firstName: 'Admin', lastName: 'Sistema' });
+    const tier = await client.priceTier.create({
+      data: { minPassengers: 0, maxPassengers: 0, priceUsd: '30', validFrom: new Date('2201-01-01') },
+    });
+    const period = (startsOn: string, status: 'IN_PROGRESS' | 'UNPAID' | 'PAID') =>
+      client.membershipPeriod.create({
+        data: {
+          companyId: sur.id,
+          startsOn: new Date(startsOn),
+          endsOn: new Date(startsOn),
+          dueOn: new Date(startsOn),
+          priceTierId: tier.id,
+          peakPassengers: 3,
+          amountUsd: '30',
+          status,
+        },
+      });
+    const november = await period('2026-11-16', 'UNPAID');
+    const december = await period('2026-12-16', 'IN_PROGRESS');
+    expect(await membership.findMonth(december.id)).toMatchObject({
+      id: december.id,
+      company: { id: sur.id, name: sur.name },
+      status: 'IN_PROGRESS',
+      payment: null,
+    });
+    expect(await membership.findMonth(999_999_999n)).toBeNull();
+    expect(await membership.owes(sur.id, '2026-11-15')).toBe(false);
+    expect(await membership.owes(sur.id, '2026-11-16')).toBe(true);
+
+    const pay = { paidOn: '2026-11-20', reference: 'Transferencia', recordedBy: admin.id };
+    expect(await transactions.run((tx) => membership.recordPayment(november.id, pay, tx))).toBe(true);
+    expect(await membership.recordPayment(november.id, pay)).toBe(false);
+    expect(await client.membershipPayment.count({ where: { membershipPeriodId: november.id } })).toBe(1);
+    expect(await membership.owes(sur.id, '2026-12-15')).toBe(false);
+    expect(await membership.owes(sur.id, '2026-12-16')).toBe(true);
+
+    const months = await membership.months({ companyId: sur.id });
+    expect(months.map((one) => [one.startsOn, one.status])).toEqual([
+      ['2026-12-16', 'IN_PROGRESS'],
+      ['2026-11-16', 'PAID'],
+    ]);
+    expect(months[1]).toEqual({
+      id: november.id,
+      company: { id: sur.id, name: sur.name },
+      startsOn: '2026-11-16',
+      endsOn: '2026-11-16',
+      dueOn: '2026-11-16',
+      peakPassengers: 3,
+      priceTier: { id: tier.id, minPassengers: 0, maxPassengers: 0 },
+      amountUsd: '30.00',
+      status: 'PAID',
+      payment: {
+        method: 'MANUAL',
+        paidOn: '2026-11-20',
+        reference: 'Transferencia',
+        recordedBy: { id: admin.id, firstName: 'Admin', lastName: 'Sistema' },
+      },
+    });
+    expect(await membership.findMonth(november.id)).toEqual(months[1]);
+    const filtered = await membership.months({
+      companyId: sur.id,
+      startsFrom: '2026-12-01',
+      startsTo: '2026-12-31',
+      status: 'IN_PROGRESS',
+    });
+    expect(filtered.map((one) => one.id)).toEqual([december.id]);
+    expect(await membership.months({ companyId: sur.id, status: 'UNPAID' })).toEqual([]);
+  });
+});
+
+describe('membership tier storage (RN-10)', () => {
+  it('[RN-10] locks the period in progress with the cap of its tier and raises it', async () => {
+    const { membership, transactions } = repositories;
+    const sur = await company();
+    const small = await client.priceTier.create({
+      data: {
+        minPassengers: 0,
+        maxPassengers: 0,
+        priceUsd: '10',
+        validFrom: new Date('2202-01-01'),
+        validTo: new Date('2202-12-31'),
+      },
+    });
+    const open = await client.priceTier.create({
+      data: {
+        minPassengers: 0,
+        maxPassengers: null,
+        priceUsd: '30',
+        validFrom: new Date('2202-01-01'),
+        validTo: new Date('2202-12-31'),
+      },
+    });
+    expect(await membership.findLowestPriceTier('2202-01-01')).toMatchObject({ minPassengers: 0 });
+    expect(await membership.findPriceTier(0, '2202-01-01')).toEqual(
+      expect.objectContaining({ minPassengers: 0, priceUsd: expect.any(String) }),
+    );
+    const period = await client.membershipPeriod.create({
+      data: {
+        companyId: sur.id,
+        startsOn: new Date('2202-01-01'),
+        endsOn: new Date('2202-01-31'),
+        dueOn: new Date('2202-01-01'),
+        priceTierId: small.id,
+        peakPassengers: 1,
+        amountUsd: '10',
+      },
+    });
+    const scope = { companyId: sur.id };
+    await transactions.run(async (tx) => {
+      expect(await membership.lockCurrentPeriod(scope, '2201-12-31', tx)).toBeNull();
+      expect(await membership.lockCurrentPeriod(scope, '2202-02-01', tx)).toBeNull();
+      expect(await membership.lockCurrentPeriod(scope, '2202-01-31', tx)).toEqual({
+        id: period.id,
+        status: 'IN_PROGRESS',
+        peakPassengers: 1,
+        priceTierId: small.id,
+        maxPassengers: 0,
+      });
+      await membership.raisePeriod(period.id, { peakPassengers: 4, priceTierId: open.id, amountUsd: '30.00' }, tx);
+      expect(await membership.lockCurrentPeriod(scope, '2202-01-01', tx)).toMatchObject({
+        peakPassengers: 4,
+        priceTierId: open.id,
+        maxPassengers: null,
+      });
+    });
+    const saved = (await client.membershipPeriod.findUnique({ where: { id: period.id } }))!;
+    expect([saved.peakPassengers, saved.priceTierId, saved.amountUsd.toFixed(2)]).toEqual([4, open.id, '30.00']);
+  });
+});
+
+describe('fleet storage (P-13)', () => {
+  it('[P-13] lists the companies with a trip in progress, by name, or only one', async () => {
+    const { trips } = repositories;
+    const before = (await trips.companiesInProgress()).map((one) => one.id);
+    const zeta = await company();
+    await client.company.update({ where: { id: zeta.id }, data: { name: 'ZZZ Flota' } });
+    const alfa = await company();
+    await client.company.update({ where: { id: alfa.id }, data: { name: 'AAA Flota' } });
+    const idle = await company();
+    const trip = async (companyId: bigint, status: 'IN_PROGRESS' | 'FINISHED') => {
+      const driver = await person();
+      const vehicle = await client.vehicle.create({
+        data: { companyId, licensePlate: `FLT${companyId}${status.length}`, seats: 20 },
+      });
+      const route = await client.route.create({
+        data: {
+          companyId,
+          name: 'Ida flota',
+          direction: 'OUTBOUND',
+          weekdays: 31,
+          departureTime: new Date('1970-01-01T07:00:00Z'),
+        },
+      });
+      return client.trip.create({
+        data: {
+          companyId,
+          routeId: route.id,
+          date: new Date('2026-12-16'),
+          direction: 'OUTBOUND',
+          status,
+          driverId: driver.id,
+          vehicleId: vehicle.id,
+          clientId: crypto.randomUUID(),
+          startedAt: new Date('2026-12-16T11:00:00Z'),
+        },
+      });
+    };
+    await trip(zeta.id, 'IN_PROGRESS');
+    await trip(alfa.id, 'IN_PROGRESS');
+    await trip(idle.id, 'FINISHED');
+    const found = (await trips.companiesInProgress()).filter((one) => !before.includes(one.id));
+    expect(found).toEqual([
+      { id: alfa.id, name: 'AAA Flota' },
+      { id: zeta.id, name: 'ZZZ Flota' },
+    ]);
+    expect(await trips.companiesInProgress(zeta.id)).toEqual([{ id: zeta.id, name: 'ZZZ Flota' }]);
+    expect(await trips.companiesInProgress(idle.id)).toEqual([]);
+  });
+});
+
+describe('push deliveries storage (N-14)', () => {
+  it('[N-14] lists the deliveries of every company, newest first, by status and by page', async () => {
+    const { notifications, devices } = repositories;
+    const ana = await person({ firstName: 'Ana', lastName: 'Push' });
+    const sur = await company();
+    const now = new Date('2026-12-16T12:00:00.000Z');
+    await devices.register(ana.id, crypto.randomUUID(), { pushToken: crypto.randomUUID(), platform: 'IOS' }, now);
+    const [phone] = await devices.listForUsers([ana.id]);
+    const [sent] = await notifications.create({ companyId: sur.id }, [
+      {
+        userId: ana.id,
+        type: 'BOARDED',
+        title: 'Subió',
+        body: 'Subió al micro.',
+        passengerId: null,
+        tripId: null,
+        messageId: null,
+        data: null,
+        createdAt: now,
+      },
+    ]);
+    await notifications.recordDeliveries([
+      { notificationId: sent!.id, deviceId: phone!.id, status: 'FAILED', error: 'MessageTooBig', createdAt: now },
+      { notificationId: sent!.id, deviceId: phone!.id, status: 'ACCEPTED', error: '', createdAt: now },
+    ]);
+    const { rows, total } = await notifications.deliveries({ page: 1, pageSize: 2 });
+    expect(total).toBeGreaterThanOrEqual(2);
+    expect(rows.map((one) => one.status)).toEqual(['ACCEPTED', 'FAILED']);
+    expect(rows[1]).toEqual({
+      id: expect.any(BigInt),
+      status: 'FAILED',
+      error: 'MessageTooBig',
+      createdAt: now,
+      platform: 'IOS',
+      company: { id: sur.id, name: sur.name },
+      user: { id: ana.id, firstName: 'Ana', lastName: 'Push' },
+      notification: { id: sent!.id, type: 'BOARDED', title: 'Subió' },
+    });
+    const failed = await notifications.deliveries({ status: 'FAILED', page: 1, pageSize: 1 });
+    expect(failed.rows.map((one) => one.id)).toEqual([rows[1]!.id]);
+    expect(failed.total).toBeLessThan(total);
+    const next = await notifications.deliveries({ page: 2, pageSize: 1 });
+    expect(next.rows.map((one) => one.id)).toEqual([rows[1]!.id]);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  daysBetween,
   addMinutes,
   dateInZone,
   firstDueDateFrom,
@@ -85,5 +86,11 @@ describe('vencimientos de la membresía (D-42)', () => {
     expect(nextDueDate('2027-02-28', 31)).toBe('2027-03-31');
     expect(nextDueDate('2028-01-30', 30)).toBe('2028-02-29');
     expect(nextDueDate('2026-11-30', 31)).toBe('2026-12-31');
+  });
+
+  it('[P-17] counts the days between two dates, across months and years', () => {
+    expect(daysBetween('2026-12-16', '2026-12-16')).toBe(0);
+    expect(daysBetween('2026-12-16', '2027-01-15')).toBe(30);
+    expect(daysBetween('2027-03-01', '2027-02-27')).toBe(-2);
   });
 });

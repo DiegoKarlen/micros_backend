@@ -4,6 +4,7 @@ import {
   adminCompanySchema,
   closePriceTierRequestSchema,
   companySessionResponseSchema,
+  updateCompanyStatusRequestSchema,
   createPriceTierRequestSchema,
   priceTierListSchema,
   priceTierSchema,
@@ -11,6 +12,14 @@ import {
   termsAcceptanceListSchema,
   termsVersionSchema,
   adminTermsListSchema,
+  parameterListSchema,
+  parameterSchema,
+  updateParameterRequestSchema,
+  pushDeliveryListSchema,
+  adminFleetSchema,
+  membershipMonthListSchema,
+  membershipMonthSchema,
+  recordMembershipPaymentRequestSchema,
 } from '@micros/shared';
 import { createAdminMembershipController } from '../controllers/admin-membership.controller';
 import { createAdminCompanyController } from '../controllers/admin-company.controller';
@@ -22,13 +31,25 @@ import type { Services } from '../services';
 
 /** /admin (doc 8, módulo 19): lo del administrador del sistema entre todas las empresas. */
 export function createAdminRouter(services: Services): Router {
-  const companies = createAdminCompanyController(services.companies);
+  const companies = createAdminCompanyController(services.companies, services.trips);
   const router = Router();
   router.use(requireAuth(services.sessions));
   router.get('/companies', authorize(services.permissions, 'admin.company.list'), companies.list);
+  router.get('/trips-in-progress', authorize(services.permissions, 'admin.trip.fleet'), companies.fleet);
   router.get('/companies/:id', authorize(services.permissions, 'admin.company.read'), companies.get);
+  router.patch(
+    '/companies/:id/status',
+    authorize(services.permissions, 'admin.company.setStatus'),
+    companies.setStatus,
+  );
   router.post('/companies/:id/enter', authorize(services.permissions, 'admin.company.enter'), companies.enter);
-  const membership = createAdminMembershipController(services.priceTiers);
+  const membership = createAdminMembershipController(services.priceTiers, services.membership);
+  router.get('/memberships', authorize(services.permissions, 'admin.membership.list'), membership.listMonths);
+  router.post(
+    '/memberships/:id/payments',
+    authorize(services.permissions, 'admin.membership.pay'),
+    membership.recordPayment,
+  );
   router.get('/price-tiers', authorize(services.permissions, 'admin.priceTier.list'), membership.listPriceTiers);
   router.post('/price-tiers', authorize(services.permissions, 'admin.priceTier.create'), membership.createPriceTier);
   router.post(
@@ -36,7 +57,10 @@ export function createAdminRouter(services: Services): Router {
     authorize(services.permissions, 'admin.priceTier.close'),
     membership.closePriceTier,
   );
-  const system = createAdminSystemController(services.terms);
+  const system = createAdminSystemController(services.parameters, services.terms, services.push);
+  router.get('/push-deliveries', authorize(services.permissions, 'admin.push.list'), system.pushDeliveries);
+  router.get('/parameters', authorize(services.permissions, 'admin.parameter.list'), system.listParameters);
+  router.put('/parameters/:key', authorize(services.permissions, 'admin.parameter.update'), system.updateParameter);
   router.get('/terms', authorize(services.permissions, 'admin.terms.list'), system.listTerms);
   router.post('/terms', authorize(services.permissions, 'admin.terms.publish'), system.publishTerms);
   router.get(
@@ -66,6 +90,19 @@ export const adminDocs: RouteDoc[] = [
     summary: 'Una empresa, con lo mismo que el listado (P-03).',
     auth: true,
     responses: { 200: { description: 'La empresa', schema: adminCompanySchema }, 404: { description: 'No existe' } },
+  },
+  {
+    method: 'patch',
+    path: '/admin/companies/{id}/status',
+    tag: TAG,
+    summary:
+      'Cambia el estado de una empresa: `SUSPENDED`, `INACTIVE` (de baja) o `ACTIVE` (reactiva una suspendida o de baja; vuelve a prueba si la prueba no terminó). Tiene efecto inmediato: nadie entra y se corta el tiempo real; el conductor con un viaje en curso lo puede terminar, pero no iniciar otro. Queda en el registro de cambios (P-02, RN-05, D-56).',
+    auth: true,
+    body: updateCompanyStatusRequestSchema,
+    responses: {
+      200: { description: 'La empresa, con su estado nuevo', schema: adminCompanySchema },
+      404: { description: 'No existe' },
+    },
   },
   {
     method: 'post',
@@ -112,6 +149,70 @@ export const adminDocs: RouteDoc[] = [
     responses: {
       200: { description: 'Cerrada', schema: priceTierSchema },
       409: { description: 'Ya estaba cerrada (PRICE_TIER_CLOSED)' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/admin/trips-in-progress',
+    tag: TAG,
+    summary:
+      'Los viajes en curso de todas las empresas, por nombre de empresa y del más nuevo al más viejo, cada uno con su empresa, su progreso y su última posición. `companyId` filtra por una empresa (P-13).',
+    auth: true,
+    responses: { 200: { description: 'Viajes en curso', schema: adminFleetSchema } },
+  },
+  {
+    method: 'get',
+    path: '/admin/memberships',
+    tag: TAG,
+    summary:
+      'Los meses de membresía de todas las empresas, del más nuevo al más viejo y por nombre. Filtros: `month` (AAAA-MM, el mes en que empieza) y `status` (`IN_PROGRESS`, `UNPAID` o `PAID`) (P-07).',
+    auth: true,
+    responses: { 200: { description: 'Meses', schema: membershipMonthListSchema } },
+  },
+  {
+    method: 'post',
+    path: '/admin/memberships/{id}/payments',
+    tag: TAG,
+    summary:
+      'Registra a mano el pago de un mes: `paidOn` (hoy si no viene, nunca un día que no llegó) y `reference`. Si la empresa estaba suspendida por falta de pago y ya no debe nada, se reactiva en el momento; suspendida a mano, no (P-18, P-16, RN-12, D-56).',
+    auth: true,
+    body: recordMembershipPaymentRequestSchema,
+    responses: {
+      200: { description: 'El mes, pagado', schema: membershipMonthSchema },
+      404: { description: 'No existe' },
+      409: { description: 'Ya estaba pagado (MEMBERSHIP_ALREADY_PAID)' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/admin/push-deliveries',
+    tag: TAG,
+    summary:
+      'Los envíos de push de todas las empresas, del más nuevo al más viejo, con lo que contestó el servicio, la empresa, la persona, el tipo de celular y el aviso (sin el token). `status` filtra (`FAILED` para los fallidos); `page` y `pageSize` (hasta 100) (N-14).',
+    auth: true,
+    responses: { 200: { description: 'Envíos', schema: pushDeliveryListSchema } },
+  },
+  {
+    method: 'get',
+    path: '/admin/parameters',
+    tag: TAG,
+    summary:
+      'Los parámetros de la tabla del doc 5, en su orden, con el valor actual, el de por defecto, la unidad, el rango y quién lo cambió por última vez (P-09).',
+    auth: true,
+    responses: { 200: { description: 'Parámetros', schema: parameterListSchema } },
+  },
+  {
+    method: 'put',
+    path: '/admin/parameters/{key}',
+    tag: TAG,
+    summary:
+      'Cambia un parámetro: un número entero dentro de su rango. El cambio queda en el registro de cambios y vale desde el próximo minuto (P-09, D-56).',
+    auth: true,
+    body: updateParameterRequestSchema,
+    responses: {
+      200: { description: 'Cambiado', schema: parameterSchema },
+      400: { description: 'Fuera de su rango (VALIDATION_ERROR)' },
+      404: { description: 'No es un parámetro de la tabla' },
     },
   },
   {
