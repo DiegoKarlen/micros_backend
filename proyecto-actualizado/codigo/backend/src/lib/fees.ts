@@ -48,3 +48,41 @@ export function feeStateOf(input: {
   const status = addDays(dueDate, -daysBefore) <= today ? 'DUE_SOON' : 'UP_TO_DATE';
   return { status, owedSince: null, next };
 }
+
+/** Cuántos días hay de `from` a `to` (AAAA-MM-DD). */
+const daysFrom = (from: string, to: string): number =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * Si hoy le toca un recordatorio a la familia (C-06, D-54): el primero `reminderDaysBefore` días antes
+ * del vencimiento (0: ninguno antes), el día del vencimiento si `remindOnDueDay`, y mientras siga
+ * vencida, cada `repeatEveryDays` días desde el vencimiento más viejo que debe (0: no se repite). Uno
+ * por día aunque deba varios meses. Si ya pagó por adelantado, el vencimiento es el del mes siguiente.
+ */
+export function remindsToday(
+  state: FeeState,
+  settings: { reminderDaysBefore: number; remindOnDueDay: boolean; repeatEveryDays: number },
+  today: string,
+): boolean {
+  const { dueDate } = state.next;
+  if (state.status === 'OVERDUE') {
+    // Con 0 la cuenta da NaN, que nunca es 0: no se repite.
+    return daysFrom(dueDate, today) % settings.repeatEveryDays === 0;
+  }
+  if (today === dueDate) return settings.remindOnDueDay;
+  // Con 0 sería el día del vencimiento, que ya se resolvió arriba: ninguno antes.
+  return today === addDays(dueDate, -settings.reminderDaysBefore);
+}
+
+/** «10/01» de «2027-01-10». */
+const dayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+
+export const feeNoticeTexts = {
+  /** El título del recordatorio; el texto es el que redacta la empresa (C-07). */
+  reminder: (state: FeeState) =>
+    state.status === 'OVERDUE'
+      ? `Cuota del micro · vencida desde el ${dayMonth(state.next.dueDate)}`
+      : `Cuota del micro · vence el ${dayMonth(state.next.dueDate)}`,
+  upToDate: 'Quedaste al día con la cuota',
+  upToDateBody: 'La empresa registró tu pago. ¡Gracias!',
+};

@@ -248,7 +248,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
       clock: deps.clock,
     }),
     destinations: createDestinationService(shared),
-    fees: createFeeService(shared),
+    fees: createFeeService({ ...shared, notifier: notifications }),
     places: createPlaceService({ companies: repositories.companies, places: deps.places }),
     passengers: createPassengerService({ ...shared, invitationService: invitations }),
     weeklyPlans: createWeeklyPlanService({ ...shared, routeEditor }),

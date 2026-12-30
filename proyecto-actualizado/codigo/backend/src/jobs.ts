@@ -1,5 +1,5 @@
 import type { Config } from './config/env';
-import { dailyAt, everyMinute, hourly, type Job } from './lib/scheduler';
+import { dailyAt, everyMinute, everyMinutes, hourly, type Job } from './lib/scheduler';
 import type { Services } from './services';
 
 /** Hora local (JOBS_TIME_ZONE) de la retención: de noche, sin viajes. */
@@ -33,6 +33,12 @@ export function createJobs(services: Services, config: Pick<Config, 'JOBS_TIME_Z
       name: 'delayedTripsJob',
       nextRun: everyMinute(),
       run: () => services.delayedTrips.check(),
+    },
+    {
+      // Cada 15 minutos: los recordatorios salen a la hora que eligió cada empresa, en su zona (C-06).
+      name: 'feeRemindersJob',
+      nextRun: everyMinutes(15),
+      run: () => services.fees.sendReminders(),
     },
   ];
 }

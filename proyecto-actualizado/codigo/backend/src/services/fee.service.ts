@@ -11,11 +11,20 @@ import type {
 } from '@micros/shared';
 import type { Clock } from '../lib/clock';
 import { spreadsheet, XLSX_TYPE, type SheetColumn } from '../lib/spreadsheet';
-import { dateInZone } from '../lib/dates';
+import { dateInZone, timeInZone, zonedDateTime } from '../lib/dates';
 import { AppError, notFound } from '../lib/errors';
-import { dueDateOf, feeStateOf, firstFeeMonth, nextMonth } from '../lib/fees';
+import {
+  dueDateOf,
+  feeNoticeTexts,
+  feeStateOf,
+  firstFeeMonth,
+  nextMonth,
+  remindsToday,
+  type FeeState,
+} from '../lib/fees';
 import type { CompanyRepository } from '../repositories/company.repository';
 import type { CompanyScope } from '../repositories/company-scope';
+import type { FamilyMemberRepository } from '../repositories/family-member.repository';
 import type {
   FamilyFeeRecord,
   FeePaymentRecord,
@@ -23,11 +32,13 @@ import type {
   FeeSettingsRecord,
   StoredFeeSettings,
 } from '../repositories/fee.repository';
+import type { NotificationRepository } from '../repositories/notification.repository';
 import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions, Tx } from '../repositories/transaction';
 import type { ChangeLogService } from './change-log.service';
 import { isAdmin, type FamilyAccess } from './family-access';
 import type { ExportFile } from './export.service';
+import type { NotificationService } from './notification.service';
 import { companyScopeOf, permissionMessages, type Access } from './permission.service';
 
 /**
@@ -68,6 +79,8 @@ export interface FeeService {
   families(access: Access, query: FeeFamiliesQuery): Promise<FeeFamiliesResponse>;
   /** El listado con los mismos filtros, en Excel (C-05). */
   exportFamilies(access: Access, query: FeeFamiliesQuery): Promise<ExportFile>;
+  /** Los recordatorios de hoy de todas las empresas con el módulo prendido (C-06): los corre `feeRemindersJob`. */
+  sendReminders(): Promise<{ sent: number }>;
 }
 
 const paymentLog = ({ familyId, month, paidOn, note }: FeePaymentRecord) => ({
@@ -104,11 +117,15 @@ export function createFeeService(deps: {
   companies: CompanyRepository;
   routes: RouteRepository;
   familyAccess: FamilyAccess;
+  familyMembers: FamilyMemberRepository;
+  notifications: NotificationRepository;
+  notifier: NotificationService;
   transactions: Transactions;
   changeLog: ChangeLogService;
   clock: Clock;
 }): FeeService {
-  const { fees, companies, routes, familyAccess, transactions, changeLog, clock } = deps;
+  const { fees, companies, routes, familyAccess, familyMembers, notifications, notifier } = deps;
+  const { transactions, changeLog, clock } = deps;
 
   const settingsDto = ({ enabled, settings }: StoredFeeSettings): FeeSettings => ({
     enabled,
@@ -184,26 +201,57 @@ export function createFeeService(deps: {
     return [firstFeeMonth(first!), sinceEnabled].sort()[1]!;
   }
 
+  const activeOf = (family: FamilyFeeRecord) =>
+    family.passengers.filter((one) => one.activatedAt !== null && one.deactivatedAt === null);
+
+  /** El estado de la cuota hoy; sin chicos activos no debe nada (RN-62). */
+  function stateOf(family: FamilyFeeRecord, enabled: EnabledFees, day: { date: string; timeZone: string }) {
+    const { settings } = enabled;
+    const dueDay = family.feeDueDay ?? settings.dueDay;
+    const paidMonths = new Set(family.payments.filter((one) => one.undoneAt === null).map((one) => one.month));
+    if (activeOf(family).length === 0) return null;
+    return feeStateOf({
+      firstMonth: firstMonthOf(family, enabled, dueDay, day.timeZone),
+      paidMonths,
+      dueDay,
+      daysBefore: settings.reminderDaysBefore,
+      today: day.date,
+    });
+  }
+
+  /** Los responsables de los chicos activos de la familia: los autorizados no reciben nada de cuotas (RN-63). */
+  async function guardiansOf(scope: CompanyScope, family: FamilyFeeRecord): Promise<bigint[]> {
+    const links = await familyMembers.listActive(
+      scope,
+      activeOf(family).map((one) => one.id),
+    );
+    return [...new Set(links.filter((one) => one.type === 'GUARDIAN').map((one) => one.userId))];
+  }
+
+  async function remind(scope: CompanyScope, family: FamilyFeeRecord, state: FeeState, text: string, since: Date) {
+    const guardians = await guardiansOf(scope, family);
+    // Uno por día: el de hoy ya salió si tiene un aviso de cuota desde la medianoche (D-54).
+    const already = new Set(await notifications.sentSince(scope, 'FEE', guardians, since));
+    const userIds = guardians.filter((one) => !already.has(one));
+    if (userIds.length === 0) return false;
+    await notifier.notify(scope, {
+      type: 'FEE',
+      userIds,
+      title: feeNoticeTexts.reminder(state),
+      body: text,
+      data: { familyId: family.id.toString() },
+    });
+    return true;
+  }
+
   function itemOf(
     family: FamilyFeeRecord,
     enabled: EnabledFees,
     day: { date: string; timeZone: string },
   ): FamilyFeeItem {
-    const { settings } = enabled;
-    const dueDay = family.feeDueDay ?? settings.dueDay;
-    const active = family.passengers.filter((one) => one.activatedAt !== null && one.deactivatedAt === null);
-    const paidMonths = new Set(family.payments.filter((one) => one.undoneAt === null).map((one) => one.month));
-    // Sin chicos activos no debe nada (RN-62).
-    const state =
-      active.length > 0
-        ? feeStateOf({
-            firstMonth: firstMonthOf(family, enabled, dueDay, day.timeZone),
-            paidMonths,
-            dueDay,
-            daysBefore: settings.reminderDaysBefore,
-            today: day.date,
-          })
-        : null;
+    const dueDay = family.feeDueDay ?? enabled.settings.dueDay;
+    const active = activeOf(family);
+    const state = stateOf(family, enabled, day);
     return {
       family: { id: family.id.toString(), name: family.name },
       passengers: active.map(({ id, firstName, lastName }) => ({ id: id.toString(), firstName, lastName })),
@@ -265,6 +313,26 @@ export function createFeeService(deps: {
   }
 
   return {
+    async sendReminders() {
+      const now = clock();
+      let sent = 0;
+      for (const { companyId, timeZone } of await fees.enabledCompanies()) {
+        const scope = { companyId };
+        const enabled = await enabledSettings(scope);
+        const { settings } = enabled;
+        // A la hora elegida; si el servidor estaba apagado, apenas vuelve, hasta la medianoche (D-54).
+        if (timeInZone(now, timeZone) < settings.reminderTime) continue;
+        const day = { date: dateInZone(now, timeZone), timeZone };
+        const since = zonedDateTime(day.date, '00:00', timeZone);
+        for (const family of await fees.familyFees(scope, {})) {
+          const state = stateOf(family, enabled, day);
+          if (!state || !remindsToday(state, settings, day.date)) continue;
+          if (await remind(scope, family, state, settings.reminderText, since)) sent += 1;
+        }
+      }
+      return { sent };
+    },
+
     async settings(access) {
       return settingsDto(await fees.settings(companyScopeOf(access)));
     },
@@ -345,12 +413,12 @@ export function createFeeService(deps: {
     async recordPayment(access, familyId, { note }) {
       const scope = companyScopeOf(access);
       const day = await today(scope);
-      return transactions.run(async (tx) => {
+      const done = await transactions.run(async (tx) => {
         const stored = await enabledSettings(scope, tx);
         // Dos pagos a la vez no marcan el mismo mes.
         await fees.lockFamily(scope, familyId, tx);
         const family = await reach(access, stored, await fees.familyFee(scope, familyId, tx), true);
-        const { next } = familyDto(family, stored, day);
+        const { next, status } = familyDto(family, stored, day);
         if (!next) throw new AppError(409, 'FEE_NOT_STARTED', feeMessages.notStarted);
         const payment = await fees.createPayment(
           scope,
@@ -375,8 +443,19 @@ export function createFeeService(deps: {
           },
           tx,
         );
-        return reload(scope, family.id, stored, tx);
+        return { fee: await reload(scope, family.id, stored, tx), family, wasOverdue: status === 'OVERDUE' };
       });
+      // Una familia vencida que quedó sin deber nada: se cortan los recordatorios y se le avisa (C-08, D-54).
+      if (done.wasOverdue && done.fee.owedSince === null) {
+        await notifier.notify(scope, {
+          type: 'FEE',
+          userIds: await guardiansOf(scope, done.family),
+          title: feeNoticeTexts.upToDate,
+          body: feeNoticeTexts.upToDateBody,
+          data: { familyId: familyId.toString() },
+        });
+      }
+      return done.fee;
     },
 
     async undoPayment(access, paymentId) {
