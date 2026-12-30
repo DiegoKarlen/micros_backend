@@ -642,7 +642,7 @@
       },
       "fee_payment": {
         "CREATE": "Pago registrado",
-        "DEACTIVATE": "Pago quitado"
+        "DEACTIVATE": "Pago deshecho"
       },
       "family": {
         "UPDATE": "Vencimiento de la cuota de una familia cambiado"
@@ -697,7 +697,7 @@
       "month": "Mes",
       "paidOn": "Pagada el",
       "note": "Nota",
-      "enabled": "Prendidas",
+      "enabled": "Llevar las cuotas en la app",
       "dueDay": "Día de vencimiento",
       "feeDueDay": "Día de vencimiento",
       "reminderDaysBefore": "Días antes del primer recordatorio",
@@ -705,7 +705,7 @@
       "repeatEveryDays": "Días entre recordatorios si sigue vencida",
       "reminderTime": "Hora de los recordatorios",
       "reminderText": "Texto del recordatorio",
-      "driverPermission": "Qué puede hacer el conductor"
+      "driverPermission": "Los conductores"
     },
     "values": {
       "ACTIVE": "Activo",
@@ -729,9 +729,9 @@
       "BOTH": "Ida y vuelta",
       "FAMILY": "La familia",
       "COMPANY": "La empresa",
-      "NONE": "Nada",
-      "VIEW": "Ver",
-      "VIEW_AND_RECORD": "Ver y registrar pagos"
+      "NONE": "No ven nada",
+      "VIEW": "Ven el estado",
+      "VIEW_AND_RECORD": "Registran pagos"
     }
   },
   "trips": {

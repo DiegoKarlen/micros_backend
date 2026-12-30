@@ -196,6 +196,12 @@ describe('change log', () => {
           action: 'CREATE',
           after: { familyId: '3', month: '2026-12', paidOn: '2026-12-20', note: null },
         }),
+        entry('7', {
+          ...ofCompany,
+          entity: 'fee_payment',
+          action: 'DEACTIVATE',
+          before: { familyId: '3', month: '2026-11', paidOn: '2026-11-03', note: 'En efectivo' },
+        }),
         entry('4', { ...ofCompany, entity: 'family', before: { feeDueDay: null }, after: { feeDueDay: 15 } }),
         entry('5', {
           ...ofCompany,
@@ -220,8 +226,11 @@ describe('change log', () => {
         'Avisó: La familia',
       'Domicilio elegido para una fecha · Tomás López' + 'Día: 28/12/2026' + 'Sentido: Vuelta',
       'Pago registrado' + 'Mes: diciembre de 2026' + 'Pagada el: 20/12/2026' + 'Nota: —',
+      'Pago deshecho' + 'Mes: noviembre de 2026 → —' + 'Pagada el: 3/11/2026 → —' + 'Nota: En efectivo → —',
       'Vencimiento de la cuota de una familia cambiado' + 'Día de vencimiento: — → 15',
-      'Mensualidades: cambio' + 'Prendidas: No → Sí' + 'Qué puede hacer el conductor: Nada → Ver y registrar pagos',
+      'Mensualidades: cambio' +
+        'Llevar las cuotas en la app: No → Sí' +
+        'Los conductores: No ven nada → Registran pagos',
       'Mensaje rápido quitado' + 'Texto: Llego en 5 minutos → —',
     ]);
   });
@@ -235,9 +244,7 @@ describe('change log', () => {
 
     await user.click(screen.getByRole('button', { name: 'Todas las fechas' }));
     expect(await screen.findByRole('heading', { name: 'Todavía no hay cambios de este pasajero' })).toBeInTheDocument();
-    expect(
-      screen.getByText('Para ver los de toda la empresa, tocá «Ver todos los pasajeros».'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Para ver los de toda la empresa, tocá «Ver todos los pasajeros».')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Ver todos los pasajeros' }));
     expect(await screen.findByRole('heading', { name: 'Todavía no hay cambios' })).toBeInTheDocument();
