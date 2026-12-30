@@ -78,6 +78,11 @@ export interface FeeRepository {
    * `driverId`, solo las que tienen un chico en ese recorrido o en uno de ese conductor.
    */
   familyFees(scope: CompanyScope, filter: { routeId?: bigint; driverId?: bigint }): Promise<FamilyFeeRecord[]>;
+  /**
+   * Las empresas en prueba o activas con el módulo prendido, de toda la base, con su zona horaria. Lo usa
+   * solo `feeRemindersJob` (C-06).
+   */
+  enabledCompanies(): Promise<{ companyId: bigint; timeZone: string }[]>;
   /** Bloquea la familia hasta que termine la transacción, para que dos pagos a la vez no marquen el mismo mes. */
   lockFamily(scope: CompanyScope, familyId: bigint, tx: Tx): Promise<void>;
   /** El día de vencimiento propio de la familia; null vuelve al de la empresa (C-02). */
@@ -175,6 +180,15 @@ export function createFeeRepository(prisma: PrismaClient): FeeRepository {
       if (!row) return null;
       const { feePayments, ...family } = row;
       return { ...family, payments: feePayments.map(toPayment) };
+    },
+
+    async enabledCompanies() {
+      const rows = await prisma.company.findMany({
+        where: { feesEnabled: true, status: { in: ['TRIAL', 'ACTIVE'] } },
+        select: { id: true, timeZone: true },
+        orderBy: { id: 'asc' },
+      });
+      return rows.map((row) => ({ companyId: row.id, timeZone: row.timeZone }));
     },
 
     async familyFees(scope, { routeId, driverId }) {

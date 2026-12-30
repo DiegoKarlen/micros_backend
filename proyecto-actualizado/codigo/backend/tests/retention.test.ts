@@ -112,6 +112,7 @@ describe('retención (H-05, RN-70)', () => {
       'endTrialsJob',
       'closeStaleTripsJob',
       'delayedTripsJob',
+      'feeRemindersJob',
     ]);
     const job = jobs[0];
     expect(job!.nextRun(new Date('2026-12-16T12:00:00Z'))).toEqual(new Date('2026-12-17T06:00:00Z'));

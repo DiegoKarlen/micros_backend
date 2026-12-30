@@ -2511,3 +2511,52 @@ describe('delayed trips storage (N-07, RN-52)', () => {
     expect(await notifications.sentForRoute({ companyId: norte.id }, 'DELAYED', 77n, '2026-12-16')).toBe(false);
   });
 });
+
+describe('fee reminders storage (C-06, C-08)', () => {
+  it('[C-06] the companies in trial or active with the module on, with their time zone', async () => {
+    const [on, trial, off, suspended] = [
+      await company(),
+      await company('TRIAL'),
+      await company(),
+      await company('SUSPENDED'),
+    ];
+    for (const one of [on, trial, suspended]) {
+      await client.company.update({ where: { id: one.id }, data: { feesEnabled: true } });
+    }
+    await client.company.update({ where: { id: trial.id }, data: { timeZone: 'America/Mexico_City' } });
+    const ours = [on.id, trial.id, off.id, suspended.id];
+    expect((await repositories.fees.enabledCompanies()).filter((one) => ours.includes(one.companyId))).toEqual([
+      { companyId: on.id, timeZone: 'America/Montevideo' },
+      { companyId: trial.id, timeZone: 'America/Mexico_City' },
+    ]);
+  });
+
+  it('[C-06] who already got a notice of that type since a moment, once each', async () => {
+    const { notifications } = repositories;
+    const [sur, norte] = [await company(), await company()];
+    const [ana, beto, caro] = [await person(), await person(), await person()];
+    const scope = { companyId: sur.id };
+    const notice = (userId: bigint, type: 'FEE' | 'MESSAGE', createdAt: string) => ({
+      userId,
+      type,
+      title: '-',
+      body: '-',
+      passengerId: null,
+      tripId: null,
+      messageId: null,
+      data: null,
+      createdAt: new Date(createdAt),
+    });
+    await notifications.create(scope, [
+      notice(ana.id, 'FEE', '2026-12-16T03:00:00Z'),
+      notice(ana.id, 'FEE', '2026-12-16T12:00:00Z'),
+      notice(beto.id, 'FEE', '2026-12-16T02:59:59Z'),
+      notice(caro.id, 'MESSAGE', '2026-12-16T12:00:00Z'),
+    ]);
+    const since = new Date('2026-12-16T03:00:00Z');
+    expect(await notifications.sentSince(scope, 'FEE', [ana.id, beto.id, caro.id], since)).toEqual([ana.id]);
+    expect(await notifications.sentSince(scope, 'MESSAGE', [ana.id, caro.id], since)).toEqual([caro.id]);
+    expect(await notifications.sentSince(scope, 'FEE', [beto.id], since)).toEqual([]);
+    expect(await notifications.sentSince({ companyId: norte.id }, 'FEE', [ana.id], since)).toEqual([]);
+  });
+});

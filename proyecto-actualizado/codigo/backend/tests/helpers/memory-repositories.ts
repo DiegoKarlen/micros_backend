@@ -788,6 +788,16 @@ export function memoryRepositories() {
           .filter((one) => one.companyId === scope.companyId && one.tripId === tripId && one.type === type)
           .map(({ userId, passengerId }) => ({ userId, passengerId }));
       },
+      async sentSince(scope, type, userIds, since) {
+        const got = notifications.filter(
+          (one) =>
+            one.companyId === scope.companyId &&
+            one.type === type &&
+            userIds.includes(one.userId) &&
+            one.createdAt >= since,
+        );
+        return [...new Set(got.map((one) => one.userId))];
+      },
       async sentForRoute(scope, type, routeId, date) {
         return notifications.some(
           (one) =>
@@ -828,6 +838,11 @@ export function memoryRepositories() {
     },
 
     fees: {
+      async enabledCompanies() {
+        return companies
+          .filter((one) => feeSettings.get(one.id)?.enabled === true && ['TRIAL', 'ACTIVE'].includes(one.status))
+          .map((one) => ({ companyId: one.id, timeZone: one.timeZone }));
+      },
       async settings(scope) {
         const saved = feeSettings.get(scope.companyId);
         return {
