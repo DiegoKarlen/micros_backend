@@ -627,6 +627,7 @@ export function memoryRepositories() {
             name: company.name,
             status: company.status,
             roles: rolesIn(userId, company.id),
+            timeZone: company.timeZone,
           }))
           .filter((company) => company.roles.length > 0)
           .sort((a, b) => a.name.localeCompare(b.name));
@@ -798,6 +799,22 @@ export function memoryRepositories() {
           .map(({ id: routeId, name, direction, status }) => ({ id: routeId, name, direction, status }))
           .sort((a, b) => a.name.localeCompare(b.name));
       },
+      async routesOfDrivers(scope, userIds) {
+        const byDriver = new Map<
+          bigint,
+          { id: bigint; name: string; direction: 'OUTBOUND' | 'RETURN'; status: 'DRAFT' | 'ACTIVE' | 'INACTIVE' }[]
+        >();
+        routes
+          .filter(
+            (route) =>
+              route.companyId === scope.companyId && route.driverId !== null && userIds.includes(route.driverId),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id))
+          .forEach(({ id: routeId, name, direction, status, driverId }) =>
+            byDriver.set(driverId!, [...(byDriver.get(driverId!) ?? []), { id: routeId, name, direction, status }]),
+          );
+        return byDriver;
+      },
       hasTripInProgress: async (scope, userId) =>
         trips.some((trip) => trip.companyId === scope.companyId && trip.driverId === userId) ||
         fullTrips.some(
@@ -865,6 +882,12 @@ export function memoryRepositories() {
                 JSON.stringify(value, (_key, item: unknown) => (typeof item === 'bigint' ? item.toString() : item)),
               ) as Record<string, unknown>)
             : null;
+        // Como el FK de la base: el pasajero de la fila existe, aunque esté dado de baja.
+        const passengerNameOf = (passengerId: bigint | null | undefined) => {
+          if (passengerId === null || passengerId === undefined) return null;
+          const passenger = passengers.find((item) => item.id === passengerId)!;
+          return { firstName: passenger.firstName, lastName: passenger.lastName };
+        };
         const rows = changeLog
           .filter(
             (row) =>
@@ -889,6 +912,7 @@ export function memoryRepositories() {
               entity: row.entity,
               entityId: row.entityId,
               passengerId: row.passengerId ?? null,
+              passenger: passengerNameOf(row.passengerId),
               action: row.action,
               before: json(row.before),
               after: json(row.after),

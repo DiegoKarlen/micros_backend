@@ -124,6 +124,19 @@ describe('member repository (E-02, RN-07, RN-08, RN-09)', () => {
     expect(await members.findById(sur.scope, member.id)).toMatchObject({ id: member.id, role: 'DRIVER' });
     expect(await members.findById(sur.scope, theirs.id)).toBeNull();
     expect((await members.routesOf(sur.scope, driver.id)).map((r) => r.name)).toEqual(['Ida', 'Vuelta']);
+    // De varios conductores en una sola consulta, solo los de la empresa activa (E-02, RN-08).
+    const idle = await person();
+    const byDriver = await members.routesOfDrivers(sur.scope, [driver.id, idle.id]);
+    expect([...byDriver.keys()]).toEqual([driver.id]);
+    expect(byDriver.get(driver.id)!.map((r) => [r.name, r.direction, r.status])).toEqual([
+      ['Ida', 'OUTBOUND', 'DRAFT'],
+      ['Vuelta', 'OUTBOUND', 'DRAFT'],
+    ]);
+    expect(byDriver.get(driver.id)![0]!.id).toBe(ida.id);
+    expect((await members.routesOfDrivers(other.scope, [driver.id])).get(driver.id)!.map((r) => r.name)).toEqual([
+      'Otra',
+    ]);
+    expect((await members.routesOfDrivers(sur.scope, [])).size).toBe(0);
 
     expect(await members.hasTripInProgress(sur.scope, driver.id)).toBe(false);
     const vehicle = await client.vehicle.create({
@@ -346,6 +359,17 @@ describe('company and company access repositories (P-01, E-01, A-02, A-04, RN-05
         [suspended.id, 'SUSPENDED', ['DRIVER']],
       ]),
     );
+    // La zona horaria de cada empresa sale en la misma consulta (E-09, RNF-19).
+    await client.company.update({ where: { id: trial.id }, data: { timeZone: 'America/Santiago' } });
+    const zones = (await companyAccess.listCompanies(someone.id)).map((c) => [c.id, c.timeZone]);
+    expect(zones).toEqual(
+      expect.arrayContaining([
+        [open.id, 'America/Montevideo'],
+        [trial.id, 'America/Santiago'],
+        [suspended.id, 'America/Montevideo'],
+      ]),
+    );
+    expect(zones).toHaveLength(3);
   });
 
   it('[RN-07] [D-44] the companies where a person is the only active administrator, whatever their status', async () => {
@@ -714,6 +738,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       entity: 'invitation',
       entityId: 1n,
       passengerId: null,
+      passenger: null,
       action: 'UPDATE',
       before: { n: 1 },
       after: { n: '2' },
@@ -734,6 +759,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     const ana = await person();
     const tomas = await sur.passenger();
     const sofia = await sur.passenger({ firstName: 'Sofía' });
+    const tomasName = { firstName: tomas.firstName, lastName: tomas.lastName };
     const record = (entity: string, entityId: bigint, passengerId: bigint | null, minute: number) =>
       repositories.changeLog.record(
         { companyId: sur.id, userId: ana.id, entity, entityId, passengerId, action: 'UPDATE' },
@@ -753,6 +779,11 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       ['passenger', tomas.id],
     ]);
     expect(await of(sofia.id)).toEqual([['passenger', sofia.id]]);
+    // El nombre sale con la misma consulta, aunque el pasajero esté dado de baja (E-09).
+    await client.passenger.update({ where: { id: sofia.id }, data: { status: 'INACTIVE', deactivatedAt: now } });
+    expect(
+      (await repositories.changeLog.list(sur.scope, { page: 1, pageSize: 50 })).data.map((row) => row.passenger),
+    ).toEqual([null, { firstName: 'Sofía', lastName: tomas.lastName }, tomasName, tomasName]);
     expect(
       await client.changeLog.findMany({
         where: { companyId: sur.id, entity: 'company' },
