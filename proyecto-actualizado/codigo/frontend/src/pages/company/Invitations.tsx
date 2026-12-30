@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiSend } from 'react-icons/fi';
+import { Link } from 'react-router';
 import { toast } from 'react-toastify';
 import { invitationsApi } from '../../api/passengers';
 import { EmptyState } from '../../components/Feedback';
@@ -58,7 +59,16 @@ export function Invitations() {
         query={invitations}
         page={page}
         onPage={setPage}
-        empty={<EmptyState icon={<FiSend />} title={t(`invitations.empty.${status}`)} />}
+        empty={
+          <EmptyState icon={<FiSend />} title={t(`invitations.emptyTitle.${status}`)}>
+            <p>{t(`invitations.empty.${status}`)}</p>
+            {status === 'PENDING' && (
+              <Link to="/passengers" className="btn btn-primary">
+                {t('invitations.goToPassengers')}
+              </Link>
+            )}
+          </EmptyState>
+        }
         columns={[
           {
             title: t('invitations.who'),
@@ -133,11 +143,10 @@ export function Invitations() {
   );
 }
 
-/** «Conductor», o «Responsable de Tomás López» en las de la familia. */
+/** «Conductor», o «Familia de Tomás» si la invitación es para un pasajero. */
 function Role({ invitation: { role, passenger } }: { invitation: Invitation }) {
   const { t } = useTranslation();
-  const label = t(`company.roles.${role}`);
-  return passenger ? t('invitations.roleOf', { role: label, name: fullName(passenger) }) : label;
+  return passenger ? t('invitations.familyOf', { name: passenger.firstName }) : t(`company.roles.${role}`);
 }
 
 /** Cuándo se mandó y en qué quedó: cuándo vence, cuándo la aceptaron, venció o se canceló. */

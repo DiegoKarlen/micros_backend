@@ -40,7 +40,7 @@ describe('invitations', () => {
     expect(rows()).toEqual([
       [
         'Laura Gómez+598 99 123 456',
-        'Responsable de Tomás López',
+        'Familia de Tomás',
         'Mandada el 18/12/2026Vence el 25/12/2026',
         'Laura Gómez',
         'ReenviarCancelar',
@@ -56,7 +56,9 @@ describe('invitations', () => {
     expect(tab('Pendientes')).toHaveAttribute('aria-pressed', 'true');
     expect(api.to('GET /invitations').map((call) => call.query)).toEqual([{ status: 'PENDING', page: '1' }]);
     expect(
-      screen.getByText('Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez.'),
+      screen.getByText(
+        'Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez y vale 7 días.',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Invitaciones' })).toHaveAttribute('aria-current', 'page');
   });
@@ -150,11 +152,48 @@ describe('invitations', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Esa invitación ya se aceptó.');
   });
 
+  it('[E-08] [UX-16] an empty list says what it is for and what to do next', async () => {
+    const { user } = open({ 'GET /invitations': list([]), 'GET /passengers': list([]) });
+    expect(await screen.findByRole('heading', { name: 'No hay invitaciones pendientes' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Acá ves a quién invitaste y todavía no aceptó, para reenviarle el link o cancelarlo. Para invitar a una familia, sumá un pasajero o entrá a su ficha.',
+      ),
+    ).toBeInTheDocument();
+
+    for (const [name, title, help] of [
+      [
+        'Aceptadas',
+        'Todavía no aceptaron ninguna invitación',
+        'Cuando alguien acepte la invitación que le mandaste, lo vas a ver acá. Si alguien demora, reenviale el link desde «Pendientes».',
+      ],
+      [
+        'Vencidas',
+        'No hay invitaciones vencidas',
+        'Si alguien no usa su link a tiempo, lo vas a ver acá para mandarle uno nuevo.',
+      ],
+      [
+        'Canceladas',
+        'No hay invitaciones canceladas',
+        'Si cancelás una invitación, queda acá. Para cancelar una, andá a «Pendientes».',
+      ],
+    ] as const) {
+      await user.click(tab(name));
+      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+      expect(screen.getByText(help)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Ir a Pasajeros' })).not.toBeInTheDocument();
+    }
+
+    await user.click(tab('Pendientes'));
+    await user.click(await screen.findByRole('link', { name: 'Ir a Pasajeros' }));
+    expect(await screen.findByRole('heading', { name: 'Pasajeros' })).toBeInTheDocument();
+  });
+
   it('[UX-09] a list that does not load can be asked again', async () => {
     const { api, user } = open({ 'GET /invitations': apiError(500, 'INTERNAL', 'Algo falló. Probá de nuevo.') });
     expect(await screen.findByRole('alert')).toHaveTextContent('Algo falló. Probá de nuevo.');
     api.handlers['GET /invitations'] = list([laura]);
     await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
-    expect(await screen.findByText('Responsable de Tomás López')).toBeInTheDocument();
+    expect(await screen.findByText('Familia de Tomás')).toBeInTheDocument();
   });
 });
