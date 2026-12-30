@@ -56,9 +56,7 @@ describe('invitations', () => {
     expect(tab('Pendientes')).toHaveAttribute('aria-pressed', 'true');
     expect(api.to('GET /invitations').map((call) => call.query)).toEqual([{ status: 'PENDING', page: '1' }]);
     expect(
-      screen.getByText(
-        'Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez y vale 7 días.',
-      ),
+      screen.getByText('Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Invitaciones' })).toHaveAttribute('aria-current', 'page');
   });
