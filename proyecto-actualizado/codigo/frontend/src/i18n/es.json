@@ -24,6 +24,7 @@
     "team": "Equipo",
     "invitations": "Invitaciones",
     "companyData": "Datos de la empresa",
+    "changeLog": "Registro de cambios",
     "trips": "Historial"
   },
   "brand": {
@@ -632,6 +633,227 @@
     "pending": "Las invitaciones que todavía no aceptaron están en",
     "pendingLink": "Invitaciones",
     "deactivateNote": "Si das de baja a un conductor, sus recorridos quedan sin conductor y te avisamos para que elijas otro. No se puede con un viaje en curso."
+  },
+  "changeLog": {
+    "title": "Registro de cambios",
+    "open": "Ver cambios",
+    "passengerHelp": "Para ver solo los cambios de un pasajero, entrá a su ficha y tocá «Ver cambios».",
+    "passenger": "Pasajero: {{name}}",
+    "onePassenger": "Un pasajero",
+    "allPassengers": "Ver todos los pasajeros",
+    "dates": "Fechas",
+    "period": {
+      "last30": "Últimos 30 días",
+      "all": "Todas las fechas",
+      "other": "Otras fechas"
+    },
+    "from": "Desde",
+    "to": "Hasta",
+    "change": "Cambio",
+    "author": "Quién",
+    "when": "Cuándo",
+    "systemAdmin": "Administrador del sistema",
+    "emptyTitle": "Todavía no hay cambios",
+    "empty": "Acá vas a ver cada alta, baja y cambio de la empresa, con quién lo hizo y cuándo.",
+    "emptyLast30": "No hay cambios en los últimos 30 días",
+    "emptyLast30Help": "Acá vas a ver cada alta, baja y cambio de la empresa, con quién lo hizo y cuándo. Para ver los anteriores, elegí «Todas las fechas».",
+    "emptyFiltered": "No hay cambios con estos filtros",
+    "emptyFilteredHelp": "Probá con otras fechas, o elegí «Todas las fechas».",
+    "emptyPassenger": "Todavía no hay cambios de este pasajero",
+    "emptyPassengerHelp": "Para ver los de toda la empresa, tocá «Ver todos los pasajeros».",
+    "yes": "Sí",
+    "no": "No",
+    "emptyValue": "—",
+    "actions": {
+      "CREATE": "alta",
+      "UPDATE": "cambio",
+      "DEACTIVATE": "baja",
+      "CORRECTION": "corrección",
+      "PAYMENT": "pago",
+      "UNDO": "cambio deshecho",
+      "ENTER": "entrada"
+    },
+    "entities": {
+      "company": "Empresa",
+      "company_member": "Miembro del equipo",
+      "passenger": "Pasajero",
+      "family_member": "Familiar",
+      "invitation": "Invitación",
+      "vehicle": "Camioneta",
+      "destination": "Destino",
+      "weekly_plan": "Plan semanal",
+      "route": "Recorrido",
+      "route_assignment": "Asignación a un recorrido",
+      "address": "Domicilio",
+      "fee_settings": "Mensualidades",
+      "fee_payment": "Pago de una cuota",
+      "family": "Vencimiento de la cuota de una familia",
+      "absence": "Ausencia",
+      "address_by_date": "Domicilio para una fecha",
+      "quick_message": "Mensaje rápido",
+      "membership_period": "Mes de tu plan"
+    },
+    "titles": {
+      "other": "{{entity}}: {{action}}",
+      "company": {
+        "CREATE": "Empresa creada",
+        "UPDATE": "Datos de la empresa cambiados",
+        "ENTER": "El administrador del sistema entró a la empresa"
+      },
+      "company_member": {
+        "CREATE": "Miembro del equipo agregado",
+        "UPDATE": "Miembro del equipo cambiado",
+        "DEACTIVATE": "Miembro del equipo dado de baja"
+      },
+      "passenger": {
+        "CREATE": "Pasajero agregado",
+        "UPDATE": "Pasajero cambiado",
+        "DEACTIVATE": "Pasajero dado de baja"
+      },
+      "family_member": {
+        "CREATE": "Familiar agregado",
+        "UPDATE": "Familiar cambiado",
+        "DEACTIVATE": "Familiar quitado"
+      },
+      "invitation": {
+        "CREATE": "Invitación enviada",
+        "UPDATE": "Invitación cambiada",
+        "DEACTIVATE": "Invitación cancelada"
+      },
+      "vehicle": {
+        "CREATE": "Camioneta agregada",
+        "UPDATE": "Camioneta cambiada",
+        "DEACTIVATE": "Camioneta desactivada"
+      },
+      "destination": {
+        "CREATE": "Destino agregado",
+        "UPDATE": "Destino cambiado",
+        "DEACTIVATE": "Destino desactivado"
+      },
+      "weekly_plan": {
+        "CREATE": "Plan semanal cargado",
+        "UPDATE": "Plan semanal cambiado"
+      },
+      "route": {
+        "CREATE": "Recorrido creado",
+        "UPDATE": "Recorrido cambiado",
+        "DEACTIVATE": "Recorrido desactivado"
+      },
+      "route_assignment": {
+        "CREATE": "Pasajero sumado a un recorrido",
+        "UPDATE": "Fechas en un recorrido cambiadas",
+        "DEACTIVATE": "Pasajero sacado de un recorrido"
+      },
+      "address": {
+        "CREATE": "Domicilio agregado",
+        "UPDATE": "Domicilio cambiado",
+        "DEACTIVATE": "Domicilio quitado"
+      },
+      "fee_payment": {
+        "CREATE": "Pago registrado",
+        "DEACTIVATE": "Pago deshecho"
+      },
+      "family": {
+        "UPDATE": "Vencimiento de la cuota de una familia cambiado"
+      },
+      "absence": {
+        "CREATE": "Ausencia avisada",
+        "UPDATE": "Ausencia cambiada",
+        "DEACTIVATE": "Ausencia cancelada"
+      },
+      "address_by_date": {
+        "CREATE": "Domicilio elegido para una fecha",
+        "DEACTIVATE": "Domicilio para una fecha quitado"
+      },
+      "quick_message": {
+        "CREATE": "Mensaje rápido agregado",
+        "UPDATE": "Mensaje rápido cambiado",
+        "DEACTIVATE": "Mensaje rápido quitado"
+      },
+      "membership_period": {
+        "UPDATE": "Mes de tu plan cambiado"
+      }
+    },
+    "fields": {
+      "name": "Nombre",
+      "firstName": "Nombre",
+      "lastName": "Apellido",
+      "documentNumber": "Documento",
+      "shortName": "Nombre del domicilio",
+      "addressLine": "Dirección",
+      "status": "Estado",
+      "role": "Rol",
+      "type": "Tipo",
+      "active": "En uso",
+      "ridesOutbound": "Viaja a la ida",
+      "ridesReturn": "Viaja a la vuelta",
+      "weekdays": "Días",
+      "departureTime": "Hora de salida",
+      "direction": "Sentido",
+      "startDate": "Desde",
+      "endDate": "Hasta",
+      "expiresAt": "Vence",
+      "licensePlate": "Matrícula",
+      "seats": "Lugares",
+      "contactName": "Contacto",
+      "contactPhone": "Teléfono",
+      "contactEmail": "Email",
+      "country": "País",
+      "timeZone": "Zona horaria",
+      "taxId": "Identificación fiscal",
+      "billingDay": "Día de vencimiento",
+      "trialEndsOn": "Fin de la prueba",
+      "date": "Día",
+      "source": "Avisó",
+      "text": "Texto",
+      "month": "Mes",
+      "paidOn": "Fecha de pago",
+      "note": "Nota",
+      "enabled": "Llevar las cuotas en la app",
+      "dueDay": "Día de vencimiento",
+      "feeDueDay": "Día de vencimiento",
+      "reminderDaysBefore": "Días antes del primer recordatorio",
+      "remindOnDueDay": "Recordar el día que vence",
+      "repeatEveryDays": "Días entre recordatorios si sigue vencida",
+      "reminderTime": "Hora de los recordatorios",
+      "reminderText": "Texto del recordatorio",
+      "driverPermission": "Los conductores",
+      "reference": "Referencia del pago",
+      "peakPassengers": "Pasajeros",
+      "amountUsd": "Monto en USD",
+      "suspensionReason": "Motivo de la suspensión"
+    },
+    "values": {
+      "ACTIVE": "Activo",
+      "INACTIVE": "Inactivo",
+      "TRIAL": "En prueba",
+      "SUSPENDED": "Suspendida",
+      "WAITING_FOR_FAMILY": "Esperando a la familia",
+      "READY": "Listo para asignar",
+      "PENDING": "Pendiente",
+      "ACCEPTED": "Aceptado",
+      "REJECTED": "Rechazado",
+      "CANCELED": "Cancelada",
+      "EXPIRED": "Vencida",
+      "DRAFT": "Borrador",
+      "ADMIN": "Administrador",
+      "DRIVER": "Conductor",
+      "GUARDIAN": "Responsable",
+      "AUTHORIZED": "Autorizado",
+      "OUTBOUND": "Ida",
+      "RETURN": "Vuelta",
+      "BOTH": "Ida y vuelta",
+      "FAMILY": "La familia",
+      "COMPANY": "La empresa",
+      "NONE": "No ven nada",
+      "VIEW": "Ven el estado",
+      "VIEW_AND_RECORD": "Registran pagos",
+      "IN_PROGRESS": "En curso",
+      "UNPAID": "Sin pagar",
+      "PAID": "Pagado",
+      "NONPAYMENT": "Falta de pago",
+      "MANUAL": "La suspendió el administrador del sistema"
+    }
   },
   "trips": {
     "title": "Historial de viajes",

@@ -75,6 +75,13 @@ Decidido por Diego (18/12/2026):
 - **«Yo manejo»** se ve prendido si la empresa activa de `GET /me` tiene el rol `DRIVER`. Prenderlo es `POST /members/drive-myself`; apagarlo da de baja tu fila de conductor, con las mismas reglas que cualquier baja. Después se vuelve a pedir `/me`. El administrador del sistema no lo ve. Es un interruptor (`.switch`, un checkbox con `role="switch"`), con «Sí» o «No» al lado como en el boceto.
 - **No van acá** las camionetas, que tienen su pantalla (E-03), ni las invitaciones pendientes, que están en «Invitaciones» (E-08). Tampoco se cambia el rol: para sumar uno están «Yo manejo» y las invitaciones.
 
+## Registro de cambios
+
+- **`ChangeLog.tsx`** (E-09) lista `GET /change-log` del más nuevo al más viejo, con quién lo hizo (lo del administrador del sistema va marcado, D-45) y cuándo.
+- **El título y los campos** salen de `lib/change-log.ts`: cada tipo de dato y acción tiene su título en `changeLog.titles` de `es.json`. Si no tiene uno, se arma con el tipo y la acción. Del antes y el después se muestran solo los campos que cambiaron y tienen nombre en `changeLog.fields`, así no aparecen ids ni coordenadas. Un dato nuevo del registro se suma ahí.
+- **Por pasajero** se entra desde su ficha («Ver cambios», `/change-log?passengerId=…`): no se arma una lista de todos los pasajeros para elegir.
+- **Las fechas:** arranca en «Últimos 30 días», contando hoy; también se pueden ver todas o elegir desde y hasta. Qué día es hoy, la hora de cada cambio y los días que salen de una hora van en la zona de la empresa (`timeZone` de `GET /me`, RNF-19), no en la de la compu.
+
 ## Datos de la empresa
 
 - **`CompanyData.tsx`** (E-01) manda solo los campos que cambiaron, así el registro de cambios no se llena de datos iguales, y después vuelve a pedir `GET /me`: el nombre está también en el menú.
