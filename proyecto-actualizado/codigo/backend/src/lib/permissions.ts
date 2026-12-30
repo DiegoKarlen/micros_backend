@@ -30,6 +30,8 @@ export const PERMISSIONS = {
   'company.update': company('ADMIN'),
   'fee.settings.read': company('ADMIN'),
   'fee.settings.update': company('ADMIN'),
+  'fee.family.list': company('ADMIN', 'DRIVER'),
+  'fee.family.export': company('ADMIN'),
   'fee.family.read': company('ADMIN', 'DRIVER', 'GUARDIAN'),
   'fee.family.update': company('ADMIN'),
   'fee.payment.create': company('ADMIN', 'DRIVER'),

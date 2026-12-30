@@ -1,11 +1,16 @@
 import type {
   FamilyFee,
+  FamilyFeeItem,
+  FeeFamiliesQuery,
+  FeeFamiliesResponse,
+  FeeStatus,
   FeeSettings,
   RecordFeePaymentRequest,
   UpdateFamilyFeeRequest,
   UpdateFeeSettingsRequest,
 } from '@micros/shared';
 import type { Clock } from '../lib/clock';
+import { spreadsheet, XLSX_TYPE, type SheetColumn } from '../lib/spreadsheet';
 import { dateInZone } from '../lib/dates';
 import { AppError, notFound } from '../lib/errors';
 import { dueDateOf, feeStateOf, firstFeeMonth, nextMonth } from '../lib/fees';
@@ -22,6 +27,7 @@ import type { RouteRepository } from '../repositories/route.repository';
 import type { Transactions, Tx } from '../repositories/transaction';
 import type { ChangeLogService } from './change-log.service';
 import { isAdmin, type FamilyAccess } from './family-access';
+import type { ExportFile } from './export.service';
 import { companyScopeOf, permissionMessages, type Access } from './permission.service';
 
 /**
@@ -58,6 +64,10 @@ export interface FeeService {
   recordPayment(access: Access, familyId: bigint, input: RecordFeePaymentRequest): Promise<FamilyFee>;
   /** Deshace un pago (C-04). Repetirlo no cambia nada. */
   undoPayment(access: Access, paymentId: bigint): Promise<FamilyFee>;
+  /** Las familias con su estado y el resumen del mes (C-05, C-11). El conductor, las de sus recorridos (C-12). */
+  families(access: Access, query: FeeFamiliesQuery): Promise<FeeFamiliesResponse>;
+  /** El listado con los mismos filtros, en Excel (C-05). */
+  exportFamilies(access: Access, query: FeeFamiliesQuery): Promise<ExportFile>;
 }
 
 const paymentLog = ({ familyId, month, paidOn, note }: FeePaymentRecord) => ({
@@ -72,6 +82,22 @@ interface EnabledFees {
   enabledOn: string;
   settings: FeeSettingsRecord;
 }
+
+const STATUSES: Record<FeeStatus, string> = { UP_TO_DATE: 'Al día', DUE_SOON: 'Por vencer', OVERDUE: 'Vencida' };
+
+/** Las columnas del Excel de cuotas (C-05). */
+export const feeColumns: SheetColumn<FamilyFeeItem>[] = [
+  { header: 'Familia', width: 24, value: (fee) => fee.family.name },
+  {
+    header: 'Chicos',
+    width: 36,
+    value: (fee) => fee.passengers.map((one) => `${one.firstName} ${one.lastName}`).join(', '),
+  },
+  { header: 'Estado', width: 12, value: (fee) => STATUSES[fee.status!] },
+  { header: 'Debe desde', width: 12, value: (fee) => fee.owedSince ?? '' },
+  { header: 'Próximo vencimiento', width: 20, value: (fee) => fee.next!.dueDate },
+  { header: 'Día de vencimiento', width: 19, value: (fee) => fee.dueDay },
+];
 
 export function createFeeService(deps: {
   fees: FeeRepository;
@@ -158,11 +184,11 @@ export function createFeeService(deps: {
     return [firstFeeMonth(first!), sinceEnabled].sort()[1]!;
   }
 
-  function familyDto(
+  function itemOf(
     family: FamilyFeeRecord,
     enabled: EnabledFees,
     day: { date: string; timeZone: string },
-  ): FamilyFee {
+  ): FamilyFeeItem {
     const { settings } = enabled;
     const dueDay = family.feeDueDay ?? settings.dueDay;
     const active = family.passengers.filter((one) => one.activatedAt !== null && one.deactivatedAt === null);
@@ -186,6 +212,16 @@ export function createFeeService(deps: {
       status: state?.status ?? null,
       owedSince: state?.owedSince ?? null,
       next: state?.next ?? null,
+    };
+  }
+
+  function familyDto(
+    family: FamilyFeeRecord,
+    enabled: EnabledFees,
+    day: { date: string; timeZone: string },
+  ): FamilyFee {
+    return {
+      ...itemOf(family, enabled, day),
       payments: family.payments.map((one) => ({
         id: one.id.toString(),
         month: one.month,
@@ -205,6 +241,27 @@ export function createFeeService(deps: {
   /** La cuota después de un cambio. Solo cambian la empresa y el conductor, que ven a todos los chicos. */
   async function reload(scope: CompanyScope, familyId: bigint, enabled: EnabledFees, tx: Tx) {
     return familyDto((await fees.familyFee(scope, familyId, tx))!, enabled, await today(scope));
+  }
+
+  /** El listado de cuotas con su resumen (C-05, C-11). */
+  async function listFamilies(access: Access, { status, routeId }: FeeFamiliesQuery): Promise<FeeFamiliesResponse> {
+    const scope = companyScopeOf(access);
+    const enabled = await enabledSettings(scope);
+    const driverId = isAdmin(access) ? undefined : access.userId;
+    // El conductor sin permiso no ve nada de cuotas (C-12).
+    if (driverId !== undefined && enabled.settings.driverPermission === 'NONE') {
+      throw new AppError(403, 'FORBIDDEN', permissionMessages.forbidden);
+    }
+    const day = await today(scope);
+    const all = (
+      await fees.familyFees(scope, { routeId: routeId === undefined ? undefined : BigInt(routeId), driverId })
+    ).map((family) => itemOf(family, enabled, day));
+    const count = (one: FeeStatus) => all.filter((fee) => fee.status === one).length;
+    return {
+      month: day.date.slice(0, 7),
+      summary: { upToDate: count('UP_TO_DATE'), dueSoon: count('DUE_SOON'), overdue: count('OVERDUE') },
+      families: status === undefined ? all : all.filter((fee) => fee.status === status),
+    };
   }
 
   return {
@@ -237,6 +294,18 @@ export function createFeeService(deps: {
         );
         return after;
       });
+    },
+
+    families: listFamilies,
+
+    async exportFamilies(access, query) {
+      const { families } = await listFamilies(access, query);
+      const { date } = await today(companyScopeOf(access));
+      return {
+        filename: `cuotas-${date}.xlsx`,
+        contentType: XLSX_TYPE,
+        content: await spreadsheet('Cuotas', feeColumns, families),
+      };
     },
 
     async family(access, familyId) {
