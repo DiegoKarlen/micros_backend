@@ -1,4 +1,6 @@
+import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
+import { EXPORT_PAGE_SIZE } from '../src/services/export.service';
 import { tripWorld } from './helpers/trips';
 
 /**
@@ -62,7 +64,35 @@ async function history() {
     const response = await as.get(`/trips${query}`);
     return { ...response.body, ids: response.body.data?.map((one: { id: string }) => one.id) };
   };
-  return { ...world, route, trips, otherDriver, otherRoute, list };
+  /** Baja el Excel y lo lee: el nombre del archivo y cada fila como texto. */
+  const exported = async (query = '', user: { token: string } = world.admin) => {
+    const response = await world
+      .api()
+      .get(`/api/v1/trips/export${query}`)
+      .set(world.bearer(user.token))
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+    if (response.status !== 200) return { status: response.status, body: JSON.parse(response.body.toString()) };
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(response.body);
+    const sheet = workbook.worksheets[0]!;
+    const rows: (string | number)[][] = [];
+    sheet.eachRow((row) => rows.push((row.values as (string | number)[]).slice(1)));
+    return {
+      status: response.status,
+      type: response.headers['content-type'],
+      disposition: response.headers['content-disposition'],
+      sheet: sheet.name,
+      frozen: { state: sheet.views[0]?.state, ySplit: (sheet.views[0] as { ySplit?: number }).ySplit },
+      bold: sheet.getRow(1).font?.bold,
+      rows,
+    };
+  };
+  return { ...world, route, trips, otherDriver, otherRoute, list, exported };
 }
 
 describe('historial de viajes (V-16, H-07)', () => {
@@ -139,5 +169,111 @@ describe('historial de viajes (V-16, H-07)', () => {
     });
     expect((await error('?routeId=abc')).fields).toEqual({ routeId: 'El id no es válido.' });
     expect((await world.list('?from=2026-12-16&to=2026-12-16')).ids).toEqual([world.trips.today]);
+  });
+
+  describe('Excel (H-07)', () => {
+    const header = [
+      'Fecha',
+      'Recorrido',
+      'Sentido',
+      'Estado',
+      'Salió',
+      'Terminó',
+      'Conductor',
+      'Vehículo',
+      'Subieron',
+      'No estaban',
+      'No viajaban',
+      'Sin marcar',
+    ];
+
+    it('[H-07] downloads what the filters leave, every page, one row per trip, times in the company zone', async () => {
+      const world = await history();
+      const plate = world.memory.fullTrips[0]!.vehicle.licensePlate;
+      const driver = `${world.memory.fullTrips[0]!.driver.firstName} ${world.memory.fullTrips[0]!.driver.lastName}`;
+      const file = await world.exported('?from=2026-12-15&to=2026-12-16');
+      expect(file).toEqual({
+        status: 200,
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        disposition: 'attachment; filename=viajes-2026-12-15-a-2026-12-16.xlsx',
+        sheet: 'Viajes',
+        frozen: { state: 'frozen', ySplit: 1 },
+        bold: true,
+        rows: [
+          header,
+          // 12:00 UTC es 9:00 en Montevideo.
+          ['2026-12-16', 'Ida escuela', 'Ida', 'En curso', '09:00', '', driver, plate, 1, 1, 1, 0],
+          ['2026-12-15', 'Ida escuela', 'Ida', 'Terminado', '16:00', '', driver, plate, 1, 1, 1, 0],
+          ['2026-12-15', 'Ida escuela', 'Ida', 'Terminado', '09:00', '', driver, plate, 1, 0, 1, 1],
+        ],
+      });
+    });
+
+    it('[H-07] the other filters, the file name without dates, and the status and direction words', async () => {
+      const world = await history();
+      world.memory.fullTrips.find((one) => one.id === BigInt(world.trips.byOther))!.direction = 'RETURN';
+      const byOther = world.memory.fullTrips.find((one) => one.id === BigInt(world.trips.byOther))!;
+      byOther.status = 'CANCELED';
+      byOther.finishedAt = new Date('2026-12-10T12:45:00Z');
+      const file = await world.exported(`?routeId=${world.otherRoute.id}`);
+      expect(file.disposition).toBe('attachment; filename=viajes-2026-12-16.xlsx');
+      expect(file.rows!.slice(1)).toEqual([
+        [
+          '2026-12-10',
+          'Vuelta club',
+          'Vuelta',
+          'Cancelado',
+          '09:00',
+          '09:45',
+          'Otro Chofer',
+          byOther.vehicle.licensePlate,
+          1,
+          1,
+          1,
+          0,
+        ],
+      ]);
+      byOther.status = 'AUTO_CLOSED';
+      expect((await world.exported(`?destinationId=${world.club.id}`)).rows![1]![3]).toBe('Cerrado solo');
+      expect((await world.exported(`?driverId=${world.otherDriver.userId}`)).rows).toHaveLength(2);
+      expect((await world.exported('?from=2026-12-15')).disposition).toBe(
+        'attachment; filename=viajes-2026-12-15.xlsx',
+      );
+      expect((await world.exported('?to=2026-12-01')).rows).toEqual([header]);
+    });
+
+    it('[H-07] more trips than one page still come all, in history order', async () => {
+      const world = await history();
+      const original = world.memory.fullTrips.at(-1)!;
+      for (let index = 0; index < EXPORT_PAGE_SIZE; index++) {
+        world.memory.fullTrips.push({
+          ...original,
+          id: 800_000n + BigInt(index),
+          clientId: `bulk-${index}`,
+          date: '2026-12-01',
+          startedAt: new Date('2026-12-01T12:00:00Z'),
+        });
+      }
+      const rows = (await world.exported()).rows!;
+      expect(rows).toHaveLength(1 + 4 + EXPORT_PAGE_SIZE);
+      expect(rows.slice(1, 5).map((row) => row[0])).toEqual(['2026-12-16', '2026-12-15', '2026-12-15', '2026-12-10']);
+      expect(rows.at(-1)![0]).toBe('2026-12-01');
+    });
+
+    it('[H-07] [UX-09] only the company downloads it, and says what is wrong with the filters', async () => {
+      const world = await history();
+      expect((await world.exported('', world.driver)).status).toBe(403);
+      const bad = await world.exported('?from=2026-12-16&to=2026-12-15');
+      expect(bad).toEqual({
+        status: 400,
+        body: {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: expect.any(String),
+            fields: { to: 'La fecha hasta tiene que ser igual o posterior a la fecha desde.' },
+          },
+        },
+      });
+    });
   });
 });

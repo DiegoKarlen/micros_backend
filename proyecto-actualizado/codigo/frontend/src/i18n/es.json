@@ -21,7 +21,8 @@
     "passengers": "Pasajeros",
     "vehicles": "Camionetas",
     "destinations": "Destinos",
-    "team": "Equipo"
+    "team": "Equipo",
+    "companyData": "Datos de la empresa"
   },
   "brand": {
     "live": "Seguí cada viaje en el mapa",
@@ -32,6 +33,7 @@
     "save": "Guardar",
     "saving": "Guardando…",
     "cancel": "Cancelar",
+    "goBack": "Volver",
     "close": "Cerrar",
     "edit": "Editar",
     "activate": "Activar",
@@ -583,5 +585,17 @@
     "pending": "Las invitaciones que todavía no aceptaron están en",
     "pendingLink": "Invitaciones",
     "deactivateNote": "Si das de baja a un conductor, sus recorridos quedan sin conductor y te avisamos para que elijas otro. No se puede con un viaje en curso."
+  },
+  "companyData": {
+    "title": "Tu empresa",
+    "name": "Nombre",
+    "contactName": "Contacto",
+    "contactPhone": "Teléfono",
+    "contactEmail": "Email",
+    "country": "País",
+    "timeZone": "Zona horaria",
+    "chooseTimeZone": "Elegí la zona horaria",
+    "timeZoneHelp": "Cambiar la zona horaria cambia desde ese momento qué es “hoy” y los horarios.",
+    "saved": "Guardaste los datos de la empresa"
   }
 }

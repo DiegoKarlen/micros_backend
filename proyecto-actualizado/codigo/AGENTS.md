@@ -27,6 +27,8 @@ Los documentos de `../documentacion/` mandan. Si el código y un documento no co
 | **7 · Modelo de datos**        | Tablas, campos y relaciones                       | Antes de tocar la base                |
 | **8 · Diseño de la API**       | Módulos, endpoints y reglas de organización       | Antes de tocar el backend             |
 
+**Doc 8 en `.md` y en Word:** cada PR cambia solo `8 · Diseño de la API.md`, que es el que manda. El Word se regenera desde el `.md` en un PR aparte, con `node scripts/word-from-markdown.mjs` (usa pandoc en Docker y el Word actual como plantilla de estilos). Hasta entonces el Word puede quedar atrasado.
+
 Decisión D-43: todo lo técnico va en inglés. Los documentos 7 y 8 ya usan los nombres en inglés, y el glosario español → inglés está en el documento 7, sección «Nombres técnicos (D-43)». Para un nombre nuevo, se usa ese glosario.
 
 ## Estructura
@@ -79,6 +81,8 @@ Cada PR corre `.github/workflows/ci-v2.yml`. El check que tiene que estar en ver
 | `traceability`      | Que el PR cite requerimientos, y el reporte de qué tests cubren cada uno                                       | `pnpm traceability`                                                                                                           |
 
 Si el PR no toca `proyecto-actualizado/codigo/`, los jobs de código se saltean y `ci-v2` pasa igual. `secrets` y `traceability` corren siempre.
+
+**Dónde corre:** en los runners de GitHub (`ubuntu-latest`), gratis porque el repo es público. Nunca en un runner propio: un PR de un fork ejecutaría su código en esa máquina. Un push nuevo al mismo PR cancela la corrida anterior. El CI de la versión 1 (`ci.yml`) corre solo si cambia el código de la raíz. Además, cada lunes corren el mutation testing completo (`mutation-weekly.yml`) y gitleaks sobre todo el historial (`secrets-weekly.yml`).
 
 **Regla de trazabilidad:** el título o el cuerpo del PR tiene que citar al menos un código de requerimiento (`V-02`, `RN-08`, `RNF-19`…). La única excepción: si el título empieza con `chore`, `ci`, `docs`, `build` o `refactor` y no implementa ningún requerimiento, el cuerpo lleva la línea `Requerimientos: ninguno`. Los comentarios de la plantilla no cuentan.
 

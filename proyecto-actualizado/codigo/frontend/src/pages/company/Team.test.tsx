@@ -158,7 +158,7 @@ describe('team', () => {
     expect(
       screen.getByRole('dialog', { name: '¿Dar de baja a Carlos Rodríguez como administrador?' }),
     ).toHaveTextContent('Deja de administrar esta empresa. Su cuenta no se borra.');
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
 
     await user.click(screen.getByRole('button', { name: 'Dar de baja a Laura Gómez' }));
     const dialog = screen.getByRole('dialog', { name: '¿Dar de baja a Laura Gómez como administrador?' });

@@ -1,9 +1,31 @@
+# CI de la versión 1 (el código de la raíz). Corre solo si cambia ese código: MICROS 2.0 tiene su propio CI (ci-v2.yml).
 name: CI
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "proyecto-actualizado/**"
+      - ".github/workflows/ci-v2.yml"
+      - ".github/workflows/mutation-weekly.yml"
+      - ".github/actions/setup-v2/**"
+      - ".github/dependabot.yml"
+      - "**/*.md"
   pull_request:
+    paths-ignore:
+      - "proyecto-actualizado/**"
+      - ".github/workflows/ci-v2.yml"
+      - ".github/workflows/mutation-weekly.yml"
+      - ".github/actions/setup-v2/**"
+      - ".github/dependabot.yml"
+      - "**/*.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-v1-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verificar:

@@ -8,6 +8,13 @@ export function dateInZone(instant: Date, timeZone: string): string {
   );
 }
 
+/** La hora `HH:MM` de `instant` en una zona horaria. */
+export function timeInZone(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
+    instant,
+  );
+}
+
 /** Suma días a una fecha `AAAA-MM-DD`. */
 export function addDays(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`);

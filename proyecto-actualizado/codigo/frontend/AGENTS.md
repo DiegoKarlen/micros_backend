@@ -73,6 +73,12 @@ Decidido por Diego (18/12/2026):
 - **«Yo manejo»** se ve prendido si la empresa activa de `GET /me` tiene el rol `DRIVER`. Prenderlo es `POST /members/drive-myself`; apagarlo da de baja tu fila de conductor, con las mismas reglas que cualquier baja. Después se vuelve a pedir `/me`. El administrador del sistema no lo ve. Es un interruptor (`.switch`, un checkbox con `role="switch"`), con «Sí» o «No» al lado como en el boceto.
 - **No van acá** las camionetas, que tienen su pantalla (E-03), ni las invitaciones pendientes, que están en «Invitaciones» (E-08). Tampoco se cambia el rol: para sumar uno están «Yo manejo» y las invitaciones.
 
+## Datos de la empresa
+
+- **`CompanyData.tsx`** (E-01) manda solo los campos que cambiaron, así el registro de cambios no se llena de datos iguales, y después vuelve a pedir `GET /me`: el nombre está también en el menú.
+- **Países y zonas horarias** salen de `@micros/shared` (`countries`, `timeZonesOf`), nunca de una lista de la web. `lib/countries.ts` suma la zona que la empresa ya tiene, con el nombre con el que se guardó.
+- **Al cambiar el país** (D-49): si tiene una sola zona, se completa sola; si tiene varias, la persona elige; si vuelve al país guardado, vuelve su zona. Si cambió el país, se manda también la zona, porque la API la revisa contra el país.
+
 ## Cómo sumar una pantalla
 
 1. Su archivo en `api/`, con los esquemas de `@micros/shared`.
