@@ -69,6 +69,7 @@ export const company = (id: string, name: string, extra: Partial<MyCompany> = {}
   name,
   status: 'ACTIVE',
   roles: ['ADMIN'],
+  timeZone: 'America/Montevideo',
   ...extra,
 });
 
@@ -198,6 +199,7 @@ export const driver = (userId: string, firstName: string, lastName: string) => (
   status: 'ACTIVE',
   deactivatedAt: null,
   createdAt: '2026-12-01T12:00:00.000Z',
+  routes: [],
 });
 
 /** Una ida activa de lunes a viernes a las 7:00, con SBA 1234 (12 lugares) y Juan Pérez. */
