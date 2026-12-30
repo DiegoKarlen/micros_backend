@@ -1847,6 +1847,73 @@ describe('address repository (E-05, E-14, RN-23)', () => {
   });
 });
 
+describe('company overviews (P-03)', () => {
+  it('[P-03] each company with its active passengers, active drivers and oldest unpaid due day', async () => {
+    const { companies } = repositories;
+    const [sur, norte] = [await company(), await company('SUSPENDED')];
+    await sur.passenger();
+    await sur.passenger({ firstName: 'Ana' });
+    await sur.passenger({ status: 'INACTIVE' });
+    await sur.passenger({ status: 'WAITING_FOR_FAMILY' });
+    await client.passenger.updateMany({
+      where: { companyId: sur.id, status: { not: 'WAITING_FOR_FAMILY' } },
+      data: { activatedAt: new Date() },
+    });
+    const [driver, gone, off, admin] = [
+      await person(),
+      await person({ status: 'DELETED' }),
+      await person(),
+      await person(),
+    ];
+    await sur.member(driver.id, 'DRIVER');
+    await sur.member(gone.id, 'DRIVER');
+    await sur.member(off.id, 'DRIVER', 'INACTIVE');
+    await sur.member(admin.id, 'ADMIN');
+    // Una franja solo para estos períodos, fuera de las fechas de los otros tests.
+    const tier = await client.priceTier.create({
+      data: {
+        minPassengers: 0,
+        maxPassengers: 0,
+        priceUsd: '1.00',
+        validFrom: new Date('2150-01-01'),
+        validTo: new Date('2150-01-01'),
+      },
+    });
+    const period = (companyId: bigint, dueOn: string, status: 'IN_PROGRESS' | 'UNPAID' | 'PAID') =>
+      client.membershipPeriod.create({
+        data: {
+          companyId,
+          startsOn: new Date(dueOn),
+          endsOn: new Date(dueOn),
+          dueOn: new Date(dueOn),
+          priceTierId: tier.id,
+          peakPassengers: 1,
+          amountUsd: '1.00',
+          status,
+        },
+      });
+    await period(sur.id, '2026-10-16', 'PAID');
+    await period(sur.id, '2026-12-16', 'IN_PROGRESS');
+    await period(sur.id, '2026-11-16', 'UNPAID');
+    await period(norte.id, '2026-12-16', 'PAID');
+
+    const [found] = await companies.overviews({ id: sur.id });
+    expect(found).toEqual({
+      company: expect.objectContaining({ id: sur.id, name: sur.name, status: 'ACTIVE' }),
+      activePassengers: 2,
+      drivers: 1,
+      oldestUnpaidDueOn: '2026-11-16',
+    });
+    expect(await companies.overviews({ id: norte.id })).toEqual([
+      expect.objectContaining({ activePassengers: 0, drivers: 0, oldestUnpaidDueOn: null }),
+    ]);
+    const suspended = await companies.overviews({ status: 'SUSPENDED' });
+    expect(suspended.map((one) => one.company.status)).toEqual(suspended.map(() => 'SUSPENDED'));
+    expect(suspended.map((one) => one.company.id)).toContain(norte.id);
+    expect(await companies.overviews({ id: 999_999_999n })).toEqual([]);
+  });
+});
+
 describe('price tier repository (P-05, RN-11)', () => {
   // Las franjas son de toda la plataforma: estas usan 0 pasajeros desde el año 2200.
   it('[RN-11] creates only tiers that cross no other, and closes each one once', async () => {

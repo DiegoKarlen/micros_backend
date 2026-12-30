@@ -131,3 +131,35 @@ export type UpdateCompanyRequest = z.infer<typeof updateCompanyRequestSchema>;
 export type Company = z.infer<typeof companySchema>;
 export type ActiveCompanyRequest = z.infer<typeof activeCompanyRequestSchema>;
 export type CompanySessionResponse = z.infer<typeof companySessionResponseSchema>;
+
+/** Si la empresa le debe meses de membresía al sistema (P-03): vencida, con un mes sin pagar ya vencido. */
+export const membershipStandingSchema = z.enum(['UP_TO_DATE', 'OVERDUE']);
+
+/** GET /admin/companies: filtros del listado (P-03). */
+export const adminCompanyListQuerySchema = z
+  .object({
+    status: z.enum(companyStatusSchema.options, { error: 'Elegí un estado de empresa.' }).optional(),
+    membership: z.enum(membershipStandingSchema.options, { error: 'Elegí al día o vencida.' }).optional(),
+  })
+  .meta({ id: 'AdminCompanyListQuery' });
+
+/** Una empresa vista por el administrador del sistema (P-03). */
+export const adminCompanySchema = companySchema
+  .extend({
+    /** Los que cuentan para la franja (RN-10). */
+    activePassengers: z.number().int(),
+    drivers: z.number().int(),
+    membership: z.object({
+      standing: membershipStandingSchema,
+      /** El vencimiento del mes sin pagar más viejo, si está vencida. */
+      overdueSince: dateSchema.nullable(),
+    }),
+  })
+  .meta({ id: 'AdminCompany' });
+
+export const adminCompanyListSchema = z.object({ data: z.array(adminCompanySchema) }).meta({ id: 'AdminCompanyList' });
+
+export type MembershipStanding = z.infer<typeof membershipStandingSchema>;
+export type AdminCompanyListQuery = z.infer<typeof adminCompanyListQuerySchema>;
+export type AdminCompany = z.infer<typeof adminCompanySchema>;
+export type AdminCompanyList = z.infer<typeof adminCompanyListSchema>;

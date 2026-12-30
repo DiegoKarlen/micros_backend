@@ -148,6 +148,8 @@ export const PERMISSIONS = {
   // 18. Registro de cambios (E-09)
   'changeLog.list': company('ADMIN'),
   // 19. Administración del sistema (P-12)
+  'admin.company.list': platform('SYSTEM_ADMIN'),
+  'admin.company.read': platform('SYSTEM_ADMIN'),
   'admin.company.enter': platform('SYSTEM_ADMIN'),
   'admin.priceTier.list': platform('SYSTEM_ADMIN'),
   'admin.priceTier.create': platform('SYSTEM_ADMIN'),
