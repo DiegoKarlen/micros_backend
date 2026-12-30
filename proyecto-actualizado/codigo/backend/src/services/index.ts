@@ -225,6 +225,9 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     transactions: repositories.transactions,
     changeLog,
     notifications,
+    parameters,
+    realtime: deps.realtime,
+    notices: repositories.notifications,
     clock: deps.clock,
     logger: deps.logger,
   });

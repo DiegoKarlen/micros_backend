@@ -76,6 +76,21 @@ export interface PeriodRaise {
   amountUsd?: string;
 }
 
+/** Una empresa que ya tiene algún período, para cerrar el mes y cobrar (P-06, P-15, P-16). */
+export interface BilledCompany {
+  id: bigint;
+  timeZone: string;
+  billingDay: number;
+}
+
+/** Cómo viene la membresía de una empresa (P-06, P-15, P-16). Fechas AAAA-MM-DD. */
+export interface BillingState {
+  /** El último período. */
+  latest: { id: bigint; startsOn: string; endsOn: string; dueOn: string; amountUsd: string; status: MembershipStatus };
+  /** El vencimiento sin pagar más viejo, o null si no debe nada. */
+  oldestUnpaidDueOn: string | null;
+}
+
 export interface MembershipRepository {
   /**
    * Los meses de todas las empresas, o de una, del más nuevo al más viejo (y por empresa). `startsFrom` y
@@ -96,6 +111,17 @@ export interface MembershipRepository {
   recordPayment(id: bigint, payment: NewMembershipPayment, tx?: Tx): Promise<boolean>;
   /** Si la empresa debe algún mes: sin pagar y con el vencimiento `today` o antes. */
   owes(companyId: bigint, today: string, tx?: Tx): Promise<boolean>;
+  /** Las empresas con algún período, de todas las empresas (P-06, P-15, P-16). */
+  billedCompanies(): Promise<BilledCompany[]>;
+  /** El último período de la empresa y su deuda más vieja; null si no tiene ninguno. */
+  billing(scope: CompanyScope, tx?: Tx): Promise<BillingState | null>;
+  /** Pasa a sin pagar (`UNPAID`) los períodos en curso que terminaron antes de `today` (P-06). Cuántos. */
+  closeEnded(scope: CompanyScope, today: string, tx: Tx): Promise<number>;
+  /**
+   * La última vez que la empresa pasó a activa, según el registro de cambios (al salir de la prueba, al
+   * pagar o a mano), o null (D-57).
+   */
+  activeSince(scope: CompanyScope, tx: Tx): Promise<Date | null>;
   /** Las empresas en prueba cuya prueba termina `lastDay` o antes, de todas las empresas (P-14). */
   findTrialsEndingBy(lastDay: string): Promise<TrialCompany[]>;
   /** Pasa a activa la empresa si sigue en prueba. Falso si ya no lo estaba (otro servidor la pasó). */
@@ -210,6 +236,61 @@ export function createMembershipRepository(prisma: PrismaClient): MembershipRepo
         where: { companyId, status: { not: 'PAID' }, dueOn: { lte: toDbDate(today) } },
       });
       return owed > 0;
+    },
+
+    billedCompanies: () =>
+      prisma.company.findMany({
+        where: { membershipPeriods: { some: {} } },
+        select: { id: true, timeZone: true, billingDay: true },
+        orderBy: { id: 'asc' },
+      }),
+
+    async billing(scope, tx) {
+      const db = dbOf(prisma, tx);
+      const latest = await db.membershipPeriod.findFirst({
+        where: companyWhere(scope),
+        select: { id: true, startsOn: true, endsOn: true, dueOn: true, amountUsd: true, status: true },
+        orderBy: { startsOn: 'desc' },
+      });
+      if (!latest) return null;
+      const unpaid = await db.membershipPeriod.findFirst({
+        where: companyWhere(scope, { status: { not: 'PAID' as const } }),
+        select: { dueOn: true },
+        orderBy: { startsOn: 'asc' },
+      });
+      return {
+        latest: {
+          id: latest.id,
+          startsOn: fromDbDate(latest.startsOn),
+          endsOn: fromDbDate(latest.endsOn),
+          dueOn: fromDbDate(latest.dueOn),
+          amountUsd: latest.amountUsd.toFixed(2),
+          status: latest.status,
+        },
+        oldestUnpaidDueOn: unpaid && fromDbDate(unpaid.dueOn),
+      };
+    },
+
+    async closeEnded(scope, today, tx) {
+      const { count } = await dbOf(prisma, tx).membershipPeriod.updateMany({
+        where: companyWhere(scope, { status: 'IN_PROGRESS' as const, endsOn: { lt: toDbDate(today) } }),
+        data: { status: 'UNPAID' },
+      });
+      return count;
+    },
+
+    async activeSince(scope, tx) {
+      const row = await dbOf(prisma, tx).changeLog.findFirst({
+        where: {
+          companyId: scope.companyId,
+          entity: 'company',
+          entityId: scope.companyId,
+          after: { path: '$.status', equals: 'ACTIVE' },
+        },
+        select: { createdAt: true },
+        orderBy: { id: 'desc' },
+      });
+      return row?.createdAt ?? null;
     },
 
     async findTrialsEndingBy(lastDay) {

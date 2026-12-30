@@ -898,6 +898,14 @@ export function memoryRepositories() {
             one.data?.date === date,
         );
       },
+      async sentWith(scope, type, data) {
+        return notifications.some(
+          (one) =>
+            one.companyId === scope.companyId &&
+            one.type === type &&
+            Object.entries(data).every(([key, value]) => one.data?.[key] === value),
+        );
+      },
       async recordDeliveries(rows) {
         for (const row of rows) {
           const copy = { ...row };
@@ -1570,6 +1578,49 @@ export function memoryRepositories() {
       },
     },
     membership: {
+      billedCompanies: async () =>
+        companies
+          .filter((company) => periods.some((one) => one.companyId === company.id))
+          .map((company) => ({ id: company.id, timeZone: company.timeZone, billingDay: company.billingDay })),
+      async billing(scope) {
+        const own = periods
+          .filter((one) => one.companyId === scope.companyId)
+          .sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+        const latest = own.at(-1);
+        if (!latest) return null;
+        const unpaid = own.find((one) => one.status !== 'PAID');
+        return {
+          latest: {
+            id: latest.id,
+            startsOn: latest.startsOn,
+            endsOn: latest.endsOn,
+            dueOn: latest.dueOn,
+            amountUsd: latest.amountUsd,
+            status: latest.status ?? 'IN_PROGRESS',
+          },
+          oldestUnpaidDueOn: unpaid?.dueOn ?? null,
+        };
+      },
+      async closeEnded(scope, today) {
+        const ended = periods.filter(
+          (one) =>
+            one.companyId === scope.companyId && (one.status ?? 'IN_PROGRESS') === 'IN_PROGRESS' && one.endsOn < today,
+        );
+        for (const one of ended) one.status = 'UNPAID';
+        return ended.length;
+      },
+      async activeSince(scope) {
+        const row = changeLog
+          .filter(
+            (one) =>
+              one.companyId === scope.companyId &&
+              one.entity === 'company' &&
+              one.entityId === scope.companyId &&
+              (one.after as { status?: string } | null)?.status === 'ACTIVE',
+          )
+          .at(-1);
+        return row?.createdAt ?? null;
+      },
       findTrialsEndingBy: async (lastDay) =>
         companies
           .filter(
