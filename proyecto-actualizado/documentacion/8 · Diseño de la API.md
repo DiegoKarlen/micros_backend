@@ -461,6 +461,8 @@ Solo para el administrador del sistema. Para ver o cambiar los datos de una empr
 | GET | `/admin/memberships?month=&status=` | Meses de membresía de todas las empresas. | AS | P-07 |
 | POST | `/admin/memberships/:id/payments` | Registra el pago de un mes (manual). Reactiva la empresa si estaba suspendida. | AS | P-18, P-16 |
 
+Franjas (P-05, RN-11, 30/12): una franja va de `minPassengers` a `maxPassengers` (null: sin tope), con `priceUsd` (hasta dos decimales, se devuelve como texto, «120.00») y `validFrom`. Se crea sin fin; no se puede cruzar con otra que cubra alguna de esas cantidades desde ese día (409 `PRICE_TIER_OVERLAP`). Para cambiar un precio se cierra la actual con `validTo` (el último día en que vale, no antes de `validFrom`; una cerrada responde 409 `PRICE_TIER_CLOSED`) y se crea otra desde el día siguiente. No se cambian ni se borran. La lista trae todas, por cantidad de pasajeros y, en cada una, la más nueva primero. **Servicio:** `PriceTierService`.
+
 **AdminSystemController** → ParameterService, TermsService, PushService.
 
 | Método | Ruta | Qué hace | Quién | Ref. |

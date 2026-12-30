@@ -1,3 +1,4 @@
+import { createPriceTierService, type PriceTierService } from './price-tier.service';
 import { createMessageService, type MessageService } from './message.service';
 import { createQuickMessageService, type QuickMessageService } from './quick-message.service';
 import type { Config } from '../config/env';
@@ -54,6 +55,8 @@ import {
 
 /** Todos los services. Reciben los repositories; nunca el cliente de Prisma. */
 export interface Services {
+  /** Franjas de precio (P-05). */
+  priceTiers: PriceTierService;
   /** Mensajes (N-10 a N-20). */
   messages: MessageService;
   /** Frases del viaje (N-12). */
@@ -192,6 +195,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     health: createHealthService(repositories.health),
     sessions,
     users: userService,
+    priceTiers: createPriceTierService(repositories),
     quickMessages: createQuickMessageService({ ...repositories, changeLog }),
     devices: createDeviceService({ devices: repositories.devices, clock: deps.clock }),
     notificationPreferences: createNotificationPreferenceService(repositories),

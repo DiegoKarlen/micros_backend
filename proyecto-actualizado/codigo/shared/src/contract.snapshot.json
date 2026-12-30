@@ -1349,6 +1349,25 @@
       }
     }
   },
+  "closePriceTierRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/ClosePriceTierRequest",
+    "$defs": {
+      "ClosePriceTierRequest": {
+        "type": "object",
+        "properties": {
+          "validTo": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "validTo"
+        ]
+      }
+    }
+  },
   "companyRoleSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string",
@@ -2333,6 +2352,49 @@
           "usedAt",
           "canceledAt",
           "createdAt"
+        ]
+      }
+    }
+  },
+  "createPriceTierRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreatePriceTierRequest",
+    "$defs": {
+      "CreatePriceTierRequest": {
+        "type": "object",
+        "properties": {
+          "minPassengers": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "maxPassengers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceUsd": {
+            "type": "string",
+            "pattern": "^\\d{1,8}(\\.\\d{1,2})?$"
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "minPassengers",
+          "maxPassengers",
+          "priceUsd",
+          "validFrom"
         ]
       }
     }
@@ -7097,6 +7159,122 @@
           "addressLine",
           "lat",
           "lng"
+        ]
+      }
+    }
+  },
+  "priceTierListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PriceTierList",
+    "$defs": {
+      "PriceTierList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/PriceTier"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PriceTier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "minPassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "maxPassengers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceUsd": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string"
+          },
+          "validTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "minPassengers",
+          "maxPassengers",
+          "priceUsd",
+          "validFrom",
+          "validTo"
+        ]
+      }
+    }
+  },
+  "priceTierSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PriceTier",
+    "$defs": {
+      "PriceTier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "minPassengers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "maxPassengers": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priceUsd": {
+            "type": "string"
+          },
+          "validFrom": {
+            "type": "string"
+          },
+          "validTo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "minPassengers",
+          "maxPassengers",
+          "priceUsd",
+          "validFrom",
+          "validTo"
         ]
       }
     }

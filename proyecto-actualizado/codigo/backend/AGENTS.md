@@ -178,6 +178,10 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **La posición sale solo dentro de la ventana**, contando a todos los hijos de quien pide que van en ese viaje (`familyMembers.activeLinks`): fuera de ella, `position` es `null` aunque haya puntos.
 - **Cuánto falta (F-07):** `remainingRoute` arma el camino que falta (desde la última parada que hizo el micro, solo las que tienen algo que hacer) y se lo pide a `RouteDistances`. La cuenta de cada chico se reusa `REMAINING_CACHE_MS` (30 s) mientras las paradas por hacer sean las mismas.
 
+## Administración del sistema (P-05)
+
+- **Franjas (`PriceTierService`):** `PriceTierRepository` trabaja sin empresa, como la retención. El alta mira si se cruza con otra y la crea en una transacción `Serializable`: si dos altas que se cruzan van a la vez, MySQL deshace una (P2034) y se reintenta, y ahí ve la otra. Los tests contra MySQL usan franjas de 0 pasajeros desde el año 2200, y antes cierran en 2199 las abiertas de los demás tests.
+
 ## Cómo crear un endpoint nuevo
 
 Con `GET /api/v1/health` de ejemplo (RNF-16):

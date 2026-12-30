@@ -149,6 +149,9 @@ export const PERMISSIONS = {
   'changeLog.list': company('ADMIN'),
   // 19. Administración del sistema (P-12)
   'admin.company.enter': platform('SYSTEM_ADMIN'),
+  'admin.priceTier.list': platform('SYSTEM_ADMIN'),
+  'admin.priceTier.create': platform('SYSTEM_ADMIN'),
+  'admin.priceTier.close': platform('SYSTEM_ADMIN'),
 } as const satisfies Record<string, Permission>;
 
 export type Action = keyof typeof PERMISSIONS;
