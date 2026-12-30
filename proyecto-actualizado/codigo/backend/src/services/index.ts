@@ -5,6 +5,7 @@ import type { PushSender } from '../lib/push';
 import { createNotificationService, type NotificationService } from './notification.service';
 import { createPushService } from './push.service';
 import { createTripNotices } from './trip-notices';
+import { createArrivingNotices } from './arriving-notices';
 import type { Mailer } from '../lib/mailer';
 import type { PlaceFinder } from '../lib/places';
 import type { RouteDistances } from '../lib/route-distances';
@@ -228,7 +229,15 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     trips,
     exports: createExportService({ trips, companies: repositories.companies, clock: deps.clock }),
     marks: createMarkService({ ...shared, tripNotices }),
-    locations: createLocationService(shared),
+    locations: createLocationService({
+      ...shared,
+      arriving: createArrivingNotices({
+        ...shared,
+        parameters,
+        notifier: notifications,
+      }),
+      logger: deps.logger,
+    }),
     absences: createAbsenceService({ ...shared, routeEditor, notifications }),
     tracking: createTrackingService({ ...shared, routeEditor, distances: deps.distances }),
   };
