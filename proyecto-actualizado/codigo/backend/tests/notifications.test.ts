@@ -137,7 +137,10 @@ describe('mandar un aviso (N-09, N-14, RN-53)', () => {
     expect(world.memory.notifications).toHaveLength(1);
     expect(world.memory.pushDeliveries.map((one) => [one.status, one.error])).toEqual([['FAILED', PUSH_UNAVAILABLE]]);
     expect(world.memory.devices).toHaveLength(1);
-    expect(world.logLines.find((line) => line.msg === 'push send failed')).toMatchObject({ level: 50 });
+    expect(world.logLines.find((line) => line.msg === 'push send failed')).toMatchObject({
+      level: 50,
+      err: { message: 'push service unavailable' },
+    });
   });
 
   it('[N-09] a notice that fails never makes the action fail: it stays in the log', async () => {
@@ -155,11 +158,11 @@ describe('mandar un aviso (N-09, N-14, RN-53)', () => {
   it('[N-09] without phones nothing is pushed, and without a push service the notice stays only in the inbox', async () => {
     const world = await inboxWorld();
     await world.notify();
-    expect(world.push.sent).toEqual([]);
+    expect(world.push.batches).toEqual([]);
     expect(world.memory.pushDeliveries).toEqual([]);
 
     const memory = memoryRepositories();
-    const { logger } = memoryLogger();
+    const { logger, lines } = memoryLogger();
     const services = createServices(memory.repositories, {
       config: testConfig(),
       mailer: new MemoryMailer(),
@@ -177,6 +180,7 @@ describe('mandar un aviso (N-09, N-14, RN-53)', () => {
     );
     expect(memory.notifications.map((one) => [one.userId, one.type, one.data])).toEqual([[1n, 'FEE', null]]);
     expect(memory.pushDeliveries).toEqual([]);
+    expect(lines.filter((line) => line.level === 50)).toEqual([]);
   });
 });
 
@@ -212,6 +216,8 @@ describe('bandeja de avisos (F-12)', () => {
     const second = await world.as(world.ana).get(`/notifications?limit=2&before=${first.body.nextBefore}`);
     expect(second.body).toMatchObject({ nextBefore: null });
     expect(second.body.data.map((one: { title: string }) => one.title)).toEqual(['Aviso 1']);
+    // Si la página llega justo al último, no hay siguiente.
+    expect((await world.as(world.ana).get('/notifications?limit=3')).body.nextBefore).toBeNull();
     const all = await world.as(world.ana).get('/notifications');
     expect(all.body.data).toHaveLength(3);
     expect(all.body.nextBefore).toBeNull();

@@ -1,6 +1,6 @@
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
-import type { PushSender } from '../lib/push';
+import type { PushResult, PushSender } from '../lib/push';
 import type { DeviceRepository } from '../repositories/device.repository';
 import type { NotificationRecord, NotificationRepository } from '../repositories/notification.repository';
 
@@ -39,26 +39,24 @@ export function createPushService(deps: {
       }));
       const results = await sender.send(messages).catch((error: unknown) => {
         logger.error({ err: error }, 'push send failed');
-        return messages.map(() => ({ status: 'FAILED' as const, error: PUSH_UNAVAILABLE, invalidToken: false }));
+        return messages.map((): PushResult => ({ status: 'FAILED', error: PUSH_UNAVAILABLE }));
       });
       const now = clock();
       await notifications.recordDeliveries(
         targets.map(({ notification, phone }, index) => {
-          const result = results[index]!;
+          const { status, error = '' } = results[index]!;
           return {
             notificationId: notification.id,
             deviceId: phone.id,
-            status: result.status,
-            error: result.status === 'FAILED' ? result.error.slice(0, 255) : '',
+            status,
+            error: error.slice(0, 255),
             createdAt: now,
           };
         }),
       );
-      const invalid = targets.filter((_, index) => {
-        const result = results[index]!;
-        return result.status === 'FAILED' && result.invalidToken;
-      });
-      if (invalid.length > 0) await devices.removeByIds(invalid.map(({ phone }) => phone.id));
+      await devices.removeByIds(
+        targets.filter((_, index) => results[index]!.invalidToken === true).map(({ phone }) => phone.id),
+      );
     },
   };
 }

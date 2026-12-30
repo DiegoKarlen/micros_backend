@@ -61,7 +61,6 @@ export function createNotificationService(deps: {
     const userIds = [...new Set(notice.userIds)];
     const off = new Set(await notificationPreferences.disabledFor(userIds, notice.type));
     const to = userIds.filter((userId) => !off.has(userId));
-    if (to.length === 0) return;
     const now = clock();
     const created = await notifications.create(
       scope,
