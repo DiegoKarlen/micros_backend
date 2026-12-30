@@ -30,6 +30,18 @@ export interface NewPushDelivery {
   createdAt: Date;
 }
 
+/** Un envío de push con su empresa, su persona y su aviso (N-14). */
+export interface PushDeliveryRecord {
+  id: bigint;
+  status: 'SENT' | 'ACCEPTED' | 'FAILED';
+  error: string;
+  createdAt: Date;
+  platform: 'ANDROID' | 'IOS' | 'WEB';
+  company: { id: bigint; name: string };
+  user: { id: bigint; firstName: string; lastName: string };
+  notification: { id: bigint; type: NotificationType; title: string };
+}
+
 /** NotificationRepository (doc 8, módulo 14): la bandeja de cada persona en la empresa activa (F-12, N-09). */
 export interface NotificationRepository {
   /** Guarda los avisos de la empresa activa, en una transacción, en el mismo orden. */
@@ -59,6 +71,15 @@ export interface NotificationRepository {
   sentSince(scope: CompanyScope, type: NotificationType, userIds: bigint[], since: Date): Promise<bigint[]>;
   /** Cada intento de push y lo que contestó el servicio (N-14). */
   recordDeliveries(deliveries: NewPushDelivery[]): Promise<void>;
+  /**
+   * Los envíos de push de todas las empresas, del más nuevo al más viejo (N-14). Sin empresa activa: es
+   * del administrador del sistema.
+   */
+  deliveries(filter: {
+    status?: PushDeliveryRecord['status'];
+    page: number;
+    pageSize: number;
+  }): Promise<{ rows: PushDeliveryRecord[]; total: number }>;
 }
 
 const select = {
@@ -167,6 +188,45 @@ export function createNotificationRepository(prisma: PrismaClient): Notification
 
     async recordDeliveries(deliveries) {
       await prisma.pushDelivery.createMany({ data: deliveries });
+    },
+
+    async deliveries({ status, page, pageSize }) {
+      const where = status === undefined ? {} : { status };
+      const [rows, total] = await Promise.all([
+        prisma.pushDelivery.findMany({
+          where,
+          select: {
+            id: true,
+            status: true,
+            error: true,
+            createdAt: true,
+            device: { select: { platform: true } },
+            notification: {
+              select: {
+                id: true,
+                type: true,
+                title: true,
+                company: { select: { id: true, name: true } },
+                user: { select: { id: true, firstName: true, lastName: true } },
+              },
+            },
+          },
+          orderBy: { id: 'desc' },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.pushDelivery.count({ where }),
+      ]);
+      return {
+        rows: rows.map(({ device, notification: { company, user, ...notification }, ...row }) => ({
+          ...row,
+          platform: device.platform,
+          company,
+          user,
+          notification,
+        })),
+        total,
+      };
     },
   };
 }

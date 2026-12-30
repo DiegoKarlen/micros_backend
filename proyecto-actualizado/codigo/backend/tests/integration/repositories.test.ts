@@ -2976,3 +2976,49 @@ describe('fleet storage (P-13)', () => {
     expect(await trips.companiesInProgress(idle.id)).toEqual([]);
   });
 });
+
+describe('push deliveries storage (N-14)', () => {
+  it('[N-14] lists the deliveries of every company, newest first, by status and by page', async () => {
+    const { notifications, devices } = repositories;
+    const ana = await person({ firstName: 'Ana', lastName: 'Push' });
+    const sur = await company();
+    const now = new Date('2026-12-16T12:00:00.000Z');
+    await devices.register(ana.id, crypto.randomUUID(), { pushToken: crypto.randomUUID(), platform: 'IOS' }, now);
+    const [phone] = await devices.listForUsers([ana.id]);
+    const [sent] = await notifications.create({ companyId: sur.id }, [
+      {
+        userId: ana.id,
+        type: 'BOARDED',
+        title: 'Subió',
+        body: 'Subió al micro.',
+        passengerId: null,
+        tripId: null,
+        messageId: null,
+        data: null,
+        createdAt: now,
+      },
+    ]);
+    await notifications.recordDeliveries([
+      { notificationId: sent!.id, deviceId: phone!.id, status: 'FAILED', error: 'MessageTooBig', createdAt: now },
+      { notificationId: sent!.id, deviceId: phone!.id, status: 'ACCEPTED', error: '', createdAt: now },
+    ]);
+    const { rows, total } = await notifications.deliveries({ page: 1, pageSize: 2 });
+    expect(total).toBeGreaterThanOrEqual(2);
+    expect(rows.map((one) => one.status)).toEqual(['ACCEPTED', 'FAILED']);
+    expect(rows[1]).toEqual({
+      id: expect.any(BigInt),
+      status: 'FAILED',
+      error: 'MessageTooBig',
+      createdAt: now,
+      platform: 'IOS',
+      company: { id: sur.id, name: sur.name },
+      user: { id: ana.id, firstName: 'Ana', lastName: 'Push' },
+      notification: { id: sent!.id, type: 'BOARDED', title: 'Subió' },
+    });
+    const failed = await notifications.deliveries({ status: 'FAILED', page: 1, pageSize: 1 });
+    expect(failed.rows.map((one) => one.id)).toEqual([rows[1]!.id]);
+    expect(failed.total).toBeLessThan(total);
+    const next = await notifications.deliveries({ page: 2, pageSize: 1 });
+    expect(next.rows.map((one) => one.id)).toEqual([rows[1]!.id]);
+  });
+});

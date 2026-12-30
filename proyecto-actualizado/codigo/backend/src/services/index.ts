@@ -8,7 +8,7 @@ import { createRealtime, type Realtime } from '../lib/realtime';
 import type { Logger } from '../lib/logger';
 import type { PushSender } from '../lib/push';
 import { createNotificationService, type NotificationService } from './notification.service';
-import { createPushService } from './push.service';
+import { createPushService, type PushService } from './push.service';
 import { createTripNotices } from './trip-notices';
 import { createArrivingNotices } from './arriving-notices';
 import type { Mailer } from '../lib/mailer';
@@ -73,6 +73,8 @@ export interface Services {
   /** Bandeja y envío de avisos (F-12, N-09). */
   notifications: NotificationService;
   health: HealthService;
+  /** Los envíos de push (N-14). */
+  push: PushService;
   sessions: SessionService;
   users: UserService;
   auth: AuthService;
@@ -207,9 +209,10 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     realtime: deps.realtime,
     clock: deps.clock,
   });
+  const push = createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock });
   const notifications = createNotificationService({
     ...repositories,
-    push: createPushService({ ...repositories, sender: deps.push, logger: deps.logger, clock: deps.clock }),
+    push,
     logger: deps.logger,
     clock: deps.clock,
   });
@@ -227,6 +230,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
   const trips = createTripService({ ...shared, routeEditor, dayPlans, tripNotices });
   return {
     health: createHealthService(repositories.health),
+    push,
     sessions,
     users: userService,
     priceTiers: createPriceTierService(repositories),

@@ -1,3 +1,4 @@
+import type { PushDeliveryList, PushDeliveryListQuery } from '@micros/shared';
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
 import { PUSH_UNAVAILABLE, type PushResult, type PushSender } from '../lib/push';
@@ -12,6 +13,8 @@ export { PUSH_UNAVAILABLE } from '../lib/push';
  */
 export interface PushService {
   deliver(notifications: NotificationRecord[]): Promise<void>;
+  /** Los envíos de todas las empresas, para que el administrador del sistema revise los fallidos (N-14). */
+  listDeliveries(query: PushDeliveryListQuery): Promise<PushDeliveryList>;
 }
 
 export function createPushService(deps: {
@@ -56,6 +59,21 @@ export function createPushService(deps: {
       await devices.removeByIds(
         targets.filter((_, index) => results[index]!.invalidToken === true).map(({ phone }) => phone.id),
       );
+    },
+
+    async listDeliveries(query) {
+      const { rows, total } = await notifications.deliveries(query);
+      return {
+        data: rows.map(({ id, createdAt, company, user, notification, ...row }) => ({
+          ...row,
+          id: id.toString(),
+          createdAt: createdAt.toISOString(),
+          company: { ...company, id: company.id.toString() },
+          user: { ...user, id: user.id.toString() },
+          notification: { ...notification, id: notification.id.toString() },
+        })),
+        total,
+      };
     },
   };
 }

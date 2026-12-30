@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import {
+  pushDeliveryListQuerySchema,
+  pushDeliveryListSchema,
   adminTermsListSchema,
   idSchema,
   parameterListSchema,
@@ -10,12 +12,19 @@ import {
   updateParameterRequestSchema,
 } from '@micros/shared';
 import { getAuth } from '../middleware/auth';
+import type { PushService } from '../services/push.service';
 import type { ParameterService } from '../services/parameter.service';
 import type { TermsService } from '../services/terms.service';
 
 /** AdminSystemController (doc 8, módulo 19): los parámetros (P-09) y las versiones de términos (P-19). */
-export function createAdminSystemController(parameters: ParameterService, terms: TermsService) {
+export function createAdminSystemController(parameters: ParameterService, terms: TermsService, push: PushService) {
   return {
+    /** GET /admin/push-deliveries (N-14). */
+    async pushDeliveries(req: Request, res: Response) {
+      const query = pushDeliveryListQuerySchema.parse(req.query);
+      res.json(pushDeliveryListSchema.parse(await push.listDeliveries(query)));
+    },
+
     /** GET /admin/parameters. */
     async listParameters(_req: Request, res: Response) {
       res.json(parameterListSchema.parse(await parameters.list()));

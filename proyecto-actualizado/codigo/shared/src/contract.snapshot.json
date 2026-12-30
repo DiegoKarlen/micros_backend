@@ -8699,6 +8699,298 @@
       }
     }
   },
+  "pushDeliveryListQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PushDeliveryListQuery",
+    "$defs": {
+      "PushDeliveryListQuery": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "ACCEPTED",
+              "FAILED"
+            ]
+          },
+          "page": {
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pageSize": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    }
+  },
+  "pushDeliveryListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PushDeliveryList",
+    "$defs": {
+      "PushDeliveryList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/PushDelivery"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "data",
+          "total"
+        ]
+      },
+      "PushDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "ACCEPTED",
+              "FAILED"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS",
+              "WEB"
+            ]
+          },
+          "company": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "notification": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "DEPARTED",
+                  "ARRIVING",
+                  "BOARDED",
+                  "NO_SHOW",
+                  "DROPPED_OFF",
+                  "ARRIVED_AT_DESTINATION",
+                  "LEFT_DESTINATION",
+                  "DELAYED",
+                  "ABSENCE",
+                  "CORRECTION",
+                  "ADDRESS",
+                  "FEE",
+                  "MEMBERSHIP",
+                  "MESSAGE",
+                  "OTHER"
+                ]
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "title"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "error",
+          "createdAt",
+          "platform",
+          "company",
+          "user",
+          "notification"
+        ]
+      }
+    }
+  },
+  "pushDeliverySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PushDelivery",
+    "$defs": {
+      "PushDelivery": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "ACCEPTED",
+              "FAILED"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ANDROID",
+              "IOS",
+              "WEB"
+            ]
+          },
+          "company": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ]
+          },
+          "notification": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "DEPARTED",
+                  "ARRIVING",
+                  "BOARDED",
+                  "NO_SHOW",
+                  "DROPPED_OFF",
+                  "ARRIVED_AT_DESTINATION",
+                  "LEFT_DESTINATION",
+                  "DELAYED",
+                  "ABSENCE",
+                  "CORRECTION",
+                  "ADDRESS",
+                  "FEE",
+                  "MEMBERSHIP",
+                  "MESSAGE",
+                  "OTHER"
+                ]
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "title"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "error",
+          "createdAt",
+          "platform",
+          "company",
+          "user",
+          "notification"
+        ]
+      }
+    }
+  },
+  "pushDeliveryStatusSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "SENT",
+      "ACCEPTED",
+      "FAILED"
+    ]
+  },
   "quickMessageListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/QuickMessageList",
