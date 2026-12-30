@@ -51,8 +51,9 @@ export const memberDetailSchema = memberSchema
   .extend({ routes: z.array(memberRouteSchema) })
   .meta({ id: 'MemberDetail' });
 
+/** GET /members: cada conductor con sus recorridos, para ver cuáles quedan sin conductor si se lo da de baja (E-02, RN-09); un administrador, vacío. */
 export const memberListSchema = z
-  .object({ data: z.array(memberSchema), total: z.number().int() })
+  .object({ data: z.array(memberDetailSchema), total: z.number().int() })
   .meta({ id: 'MemberList' });
 
 /** PATCH /members/:id: cambia el rol o lo activa y desactiva (E-02, RN-07, RN-09). */

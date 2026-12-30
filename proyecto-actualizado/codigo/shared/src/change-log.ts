@@ -77,6 +77,10 @@ export const changeLogEntrySchema = z
     entity: z.string(),
     entityId: z.string(),
     passengerId: z.string().nullable().describe('El pasajero al que se refiere el cambio; nulo si no toca a ninguno'),
+    passengerName: z
+      .string()
+      .nullable()
+      .describe('Nombre y apellido de ese pasajero, aunque esté dado de baja; nulo si passengerId es nulo'),
     action: changeLogActionSchema,
     before: z.record(z.string(), z.unknown()).nullable(),
     after: z.record(z.string(), z.unknown()).nullable(),

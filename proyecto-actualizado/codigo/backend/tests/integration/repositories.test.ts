@@ -124,6 +124,19 @@ describe('member repository (E-02, RN-07, RN-08, RN-09)', () => {
     expect(await members.findById(sur.scope, member.id)).toMatchObject({ id: member.id, role: 'DRIVER' });
     expect(await members.findById(sur.scope, theirs.id)).toBeNull();
     expect((await members.routesOf(sur.scope, driver.id)).map((r) => r.name)).toEqual(['Ida', 'Vuelta']);
+    // De varios conductores en una sola consulta, solo los de la empresa activa (E-02, RN-08).
+    const idle = await person();
+    const byDriver = await members.routesOfDrivers(sur.scope, [driver.id, idle.id]);
+    expect([...byDriver.keys()]).toEqual([driver.id]);
+    expect(byDriver.get(driver.id)!.map((r) => [r.name, r.direction, r.status])).toEqual([
+      ['Ida', 'OUTBOUND', 'DRAFT'],
+      ['Vuelta', 'OUTBOUND', 'DRAFT'],
+    ]);
+    expect(byDriver.get(driver.id)![0]!.id).toBe(ida.id);
+    expect((await members.routesOfDrivers(other.scope, [driver.id])).get(driver.id)!.map((r) => r.name)).toEqual([
+      'Otra',
+    ]);
+    expect((await members.routesOfDrivers(sur.scope, [])).size).toBe(0);
 
     expect(await members.hasTripInProgress(sur.scope, driver.id)).toBe(false);
     const vehicle = await client.vehicle.create({
@@ -346,6 +359,17 @@ describe('company and company access repositories (P-01, E-01, A-02, A-04, RN-05
         [suspended.id, 'SUSPENDED', ['DRIVER']],
       ]),
     );
+    // La zona horaria de cada empresa sale en la misma consulta (E-09, RNF-19).
+    await client.company.update({ where: { id: trial.id }, data: { timeZone: 'America/Santiago' } });
+    const zones = (await companyAccess.listCompanies(someone.id)).map((c) => [c.id, c.timeZone]);
+    expect(zones).toEqual(
+      expect.arrayContaining([
+        [open.id, 'America/Montevideo'],
+        [trial.id, 'America/Santiago'],
+        [suspended.id, 'America/Montevideo'],
+      ]),
+    );
+    expect(zones).toHaveLength(3);
   });
 
   it('[RN-07] [D-44] the companies where a person is the only active administrator, whatever their status', async () => {
@@ -714,6 +738,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       entity: 'invitation',
       entityId: 1n,
       passengerId: null,
+      passenger: null,
       action: 'UPDATE',
       before: { n: 1 },
       after: { n: '2' },
@@ -734,6 +759,7 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
     const ana = await person();
     const tomas = await sur.passenger();
     const sofia = await sur.passenger({ firstName: 'Sofía' });
+    const tomasName = { firstName: tomas.firstName, lastName: tomas.lastName };
     const record = (entity: string, entityId: bigint, passengerId: bigint | null, minute: number) =>
       repositories.changeLog.record(
         { companyId: sur.id, userId: ana.id, entity, entityId, passengerId, action: 'UPDATE' },
@@ -753,6 +779,11 @@ describe('change log, parameters, users and transactions (RN-71, P-09, A-04)', (
       ['passenger', tomas.id],
     ]);
     expect(await of(sofia.id)).toEqual([['passenger', sofia.id]]);
+    // El nombre sale con la misma consulta, aunque el pasajero esté dado de baja (E-09).
+    await client.passenger.update({ where: { id: sofia.id }, data: { status: 'INACTIVE', deactivatedAt: now } });
+    expect(
+      (await repositories.changeLog.list(sur.scope, { page: 1, pageSize: 50 })).data.map((row) => row.passenger),
+    ).toEqual([null, { firstName: 'Sofía', lastName: tomas.lastName }, tomasName, tomasName]);
     expect(
       await client.changeLog.findMany({
         where: { companyId: sur.id, entity: 'company' },
@@ -1540,7 +1571,7 @@ describe('address repository (E-05, E-14, RN-23)', () => {
   it('[C-01] saves the fee settings of the active company and turns the module on and off', async () => {
     const [sur, other] = [await company(), await company()];
     const { fees } = repositories;
-    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, settings: null });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, enabledOn: null, settings: null });
     const settings = {
       dueDay: 5,
       reminderDaysBefore: 2,
@@ -1550,14 +1581,138 @@ describe('address repository (E-05, E-14, RN-23)', () => {
       reminderText: 'Vence la cuota.',
       driverPermission: 'VIEW_AND_RECORD' as const,
     };
-    await fees.saveSettings(sur.scope, true, settings);
-    expect(await fees.settings(sur.scope)).toEqual({ enabled: true, settings });
-    await fees.saveSettings(sur.scope, false, { ...settings, dueDay: 28, reminderTime: '00:00' });
-    expect(await fees.settings(sur.scope)).toEqual({
-      enabled: false,
-      settings: { ...settings, dueDay: 28, reminderTime: '00:00' },
+    await fees.saveSettings(sur.scope, { enabled: true, enabledOn: '2026-12-29', settings });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: true, enabledOn: '2026-12-29', settings });
+    const later = { ...settings, dueDay: 28, reminderTime: '00:00' };
+    await fees.saveSettings(sur.scope, { enabled: false, enabledOn: '2026-12-29', settings: later });
+    expect(await fees.settings(sur.scope)).toEqual({ enabled: false, enabledOn: '2026-12-29', settings: later });
+    expect(await fees.settings(other.scope)).toEqual({ enabled: false, enabledOn: null, settings: null });
+  });
+
+  it('[C-02] [C-04] [C-10] a family with its children, due day and payments, newest first; undoing only once', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { fees } = repositories;
+    const admin = await person({ firstName: 'Marta', lastName: 'Gómez' });
+    const leo = await sur.passenger({ firstName: 'Leo', status: 'READY' });
+    const ana = await sur.passenger({ firstName: 'Ana' });
+    const activatedAt = new Date('2026-11-20T12:00:00.000Z');
+    await client.passenger.update({ where: { id: leo.id }, data: { activatedAt } });
+    const at = (minute: number) => new Date(`2026-12-29T12:${String(minute).padStart(2, '0')}:00.000Z`);
+    const data = { familyId: sur.family.id, paidOn: '2026-12-29', recordedBy: admin.id };
+    const november = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-11',
+      note: 'Efectivo',
+      createdAt: at(1),
     });
-    expect(await fees.settings(other.scope)).toEqual({ enabled: false, settings: null });
+    expect(november).toEqual({
+      id: expect.any(BigInt),
+      familyId: sur.family.id,
+      month: '2026-11',
+      paidOn: '2026-12-29',
+      note: 'Efectivo',
+      recordedBy: { id: admin.id, firstName: 'Marta', lastName: 'Gómez' },
+      createdAt: at(1),
+      undoneAt: null,
+    });
+    const december = await fees.createPayment(sur.scope, { ...data, month: '2026-12', note: null, createdAt: at(2) });
+    await expect(
+      fees.createPayment(other.scope, { ...data, month: '2027-01', note: null, createdAt: at(3) }),
+    ).rejects.toMatchObject({ code: 'P2025' });
+
+    await fees.setDueDay(sur.scope, sur.family.id, 5);
+    await fees.setDueDay(other.scope, sur.family.id, 20);
+    expect(await fees.familyFee(sur.scope, sur.family.id)).toEqual({
+      id: sur.family.id,
+      name: sur.family.name,
+      feeDueDay: 5,
+      passengers: [
+        { id: ana.id, firstName: 'Ana', lastName: ana.lastName, activatedAt: null, deactivatedAt: null },
+        { id: leo.id, firstName: 'Leo', lastName: leo.lastName, activatedAt, deactivatedAt: null },
+      ],
+      payments: [december, november],
+    });
+    expect(await fees.familyFee(other.scope, sur.family.id)).toBeNull();
+
+    expect(await fees.findPayment(sur.scope, november.id)).toEqual(november);
+    expect(await fees.findPayment(other.scope, november.id)).toBeNull();
+    expect(await fees.undoPayment(other.scope, november.id, at(4))).toBe(false);
+    expect(await fees.undoPayment(sur.scope, november.id, at(4))).toBe(true);
+    expect(await fees.undoPayment(sur.scope, november.id, at(5))).toBe(false);
+    expect(await fees.findPayment(sur.scope, november.id)).toEqual({ ...november, undoneAt: at(4) });
+    await fees.setDueDay(sur.scope, sur.family.id, null);
+    expect((await fees.familyFee(sur.scope, sur.family.id))!.feeDueDay).toBeNull();
+    // Bloquear la familia dentro de una transacción no falla.
+    await repositories.transactions.run((tx) => fees.lockFamily(sur.scope, sur.family.id, tx));
+  });
+
+  it('[C-05] [C-12] lists the families with an active child, by name, by route and by driver', async () => {
+    const [sur, other] = [await company(), await company()];
+    const { fees } = repositories;
+    const [driver, admin] = [await person(), await person()];
+    const activatedAt = new Date('2026-11-20T12:00:00.000Z');
+    const familyWith = async (name: string, data: { activatedAt?: Date | null; deactivatedAt?: Date } = {}) => {
+      const family = await client.family.create({ data: { companyId: sur.id, name } });
+      const passenger = await client.passenger.create({
+        data: {
+          companyId: sur.id,
+          familyId: family.id,
+          firstName: name,
+          lastName: 'Pérez',
+          destinationId: sur.destination.id,
+          status: 'READY',
+          activatedAt,
+          ...data,
+        },
+      });
+      return { family, passenger };
+    };
+    const zeta = await familyWith('Zeta');
+    await familyWith('Alfa');
+    await familyWith('Sin activar', { activatedAt: null });
+    await familyWith('De baja', { deactivatedAt: activatedAt });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: 'Ida',
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+        driverId: driver.id,
+      },
+    });
+    await client.routeAssignment.create({
+      data: { routeId: route.id, passengerId: zeta.passenger.id, createdBy: admin.id },
+    });
+    const data = { familyId: zeta.family.id, paidOn: '2026-12-01', recordedBy: admin.id, note: null };
+    const paid = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-11',
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+    });
+    const undone = await fees.createPayment(sur.scope, {
+      ...data,
+      month: '2026-12',
+      createdAt: new Date('2026-12-02T12:00:00Z'),
+    });
+    await fees.undoPayment(sur.scope, undone.id, new Date());
+
+    const all = await fees.familyFees(sur.scope, {});
+    expect(all.map((one) => one.name)).toEqual(['Alfa', 'Zeta']);
+    expect(all[1]).toEqual({
+      id: zeta.family.id,
+      name: 'Zeta',
+      feeDueDay: null,
+      passengers: [{ id: zeta.passenger.id, firstName: 'Zeta', lastName: 'Pérez', activatedAt, deactivatedAt: null }],
+      // Solo los pagos sin deshacer.
+      payments: [paid],
+    });
+    expect(all[0]!.payments).toEqual([]);
+    expect((await fees.familyFees(sur.scope, { routeId: route.id })).map((one) => one.name)).toEqual(['Zeta']);
+    expect((await fees.familyFees(sur.scope, { driverId: driver.id })).map((one) => one.name)).toEqual(['Zeta']);
+    expect(await fees.familyFees(sur.scope, { driverId: admin.id })).toEqual([]);
+    expect(await fees.familyFees(sur.scope, { routeId: route.id, driverId: admin.id })).toEqual([]);
+    expect(await fees.familyFees(other.scope, { routeId: route.id })).toEqual([]);
   });
 
   it('[H-03] the attendance of a passenger: her trips in the period and the absences that touch it', async () => {
