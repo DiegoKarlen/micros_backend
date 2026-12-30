@@ -1,4 +1,5 @@
 import { createMessageService, type MessageService } from './message.service';
+import { createQuickMessageService, type QuickMessageService } from './quick-message.service';
 import type { Config } from '../config/env';
 import type { Clock } from '../lib/clock';
 import type { Logger } from '../lib/logger';
@@ -55,6 +56,8 @@ import {
 export interface Services {
   /** Mensajes (N-10 a N-20). */
   messages: MessageService;
+  /** Frases del viaje (N-12). */
+  quickMessages: QuickMessageService;
   /** Tokens de push (A-12). */
   devices: DeviceService;
   /** Qué avisos quiere cada persona (F-13). */
@@ -189,6 +192,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     health: createHealthService(repositories.health),
     sessions,
     users: userService,
+    quickMessages: createQuickMessageService({ ...repositories, changeLog }),
     devices: createDeviceService({ devices: repositories.devices, clock: deps.clock }),
     notificationPreferences: createNotificationPreferenceService(repositories),
     notifications,

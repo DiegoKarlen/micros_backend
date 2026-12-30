@@ -106,7 +106,7 @@ Hay además **servicios transversales**, sin controlador propio, que usan los de
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/me` | Mis datos, mis empresas y roles, y la empresa activa. | Todos | A-02, A-09 |
+| GET | `/me` | Mis datos, mis empresas (con sus roles y su zona horaria, RNF-19) y la empresa activa. | Todos | A-02, A-09 |
 | PATCH | `/me` | Cambia nombre, apellido y teléfono. | Todos | A-09 |
 | PUT | `/me/password` | Cambia la contraseña. Cierra las otras sesiones. | Todos | A-09 |
 | DELETE | `/me` | Borrado lógico de la cuenta, con las restricciones de RN-07. | Todos | A-10 |
@@ -146,7 +146,7 @@ Administradores y conductores de la empresa (tabla `company_member`). Un solo co
 
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
-| GET | `/members?role=DRIVER` | Lista de administradores o conductores. | AE | E-02 |
+| GET | `/members?role=DRIVER` | Lista de administradores o conductores. Cada conductor trae sus recorridos (para ver cuáles quedan sin conductor antes de darlo de baja, RN-09); un administrador, ninguno. | AE | E-02 |
 | GET | `/members/:id` | Un miembro, con sus recorridos asignados. | AE | E-02 |
 | PATCH | `/members/:id` | Cambia datos del miembro en la empresa. | AE | E-02 |
 | DELETE | `/members/:id` | Baja lógica del vínculo. Falla con 409 si tiene un viaje en curso; sus recorridos quedan sin conductor y se avisa. | AE | E-02, RN-09 |
@@ -391,6 +391,8 @@ Mensajes (29/12):
 | PATCH | `/quick-messages/:id` | La cambia o la ordena. | AE | N-12 |
 | DELETE | `/quick-messages/:id` | La desactiva. | AE | N-12 |
 
+Mensajes rápidos (N-12, 29/12): las frases generales (`company_id` nulo) las deja una migración y ninguna empresa las cambia. `GET` trae primero las generales y después las de la empresa, cada grupo por `sortOrder` (a igual lugar, la más vieja primero), con `general` para saber cuáles son. Una frase nueva va al final de las de la empresa. `PATCH` cambia `text` (1 a 200 letras) o `sortOrder` (1 a 999). Una general o de otra empresa responde 404. Desactivar no la borra (RN-71). Cada alta, cambio y baja queda en `change_log` (`quick_message`).
+
 ### 16. Mensualidades · `/fees`
 
 Todo el módulo responde 404 si la empresa lo tiene apagado (C-01), salvo la configuración.
@@ -410,7 +412,11 @@ Todo el módulo responde 404 si la empresa lo tiene apagado (C-01), salvo la con
 
 \* Según el permiso que la empresa le dio al conductor (C-12).
 
-Configuración (23/12): `GET /fees/settings` devuelve `enabled`, `dueDay`, `reminderDaysBefore`, `remindOnDueDay`, `repeatEveryDays`, `reminderTime` (HH:MM, en la zona de la empresa), `reminderText` y `driverPermission` (NONE, VIEW o VIEW_AND_RECORD). Una empresa que nunca lo configuró recibe el módulo apagado y los valores de base: vence el día 10, avisa 3 días antes y el día del vencimiento, repite cada 3 días a las 09:00 y el conductor no ve nada. `PUT /fees/settings` recibe todos los campos: `dueDay` del 1 al 28 (así existe en todos los meses), `reminderDaysBefore` de 0 a 15 (0: ninguno antes), `repeatEveryDays` de 0 a 30 (0: no se repite) y `reminderText` de hasta 500 letras. Prende o apaga el módulo (`company.fees_enabled`) y guarda `fee_settings`; apagarlo no borra nada. Cada cambio deja una fila en `change_log` (`fee_settings`, con el antes y el después); guardar lo mismo no deja ninguna. Solo el administrador de la empresa.
+Configuración (23/12): `GET /fees/settings` devuelve `enabled`, `dueDay`, `reminderDaysBefore`, `remindOnDueDay`, `repeatEveryDays`, `reminderTime` (HH:MM, en la zona de la empresa), `reminderText` y `driverPermission` (NONE, VIEW o VIEW_AND_RECORD). Una empresa que nunca lo configuró recibe el módulo apagado y los valores de base: vence el día 10, avisa 3 días antes y el día del vencimiento, repite cada 3 días a las 09:00 y el conductor no ve nada. `PUT /fees/settings` recibe todos los campos: `dueDay` del 1 al 28 (así existe en todos los meses), `reminderDaysBefore` de 0 a 15 (0: ninguno antes), `repeatEveryDays` de 0 a 30 (0: no se repite) y `reminderText` de hasta 500 letras. Prende o apaga el módulo (`company.fees_enabled`) y guarda `fee_settings`; apagarlo no borra nada. Cada cambio deja una fila en `change_log` (`fee_settings`, con el antes y el después); guardar lo mismo no deja ninguna. Solo el administrador de la empresa. La primera vez que se prende queda guardado el día (`fee_settings.enabled_on`): lo anterior no se debe (D-51).
+
+Cuota de una familia (29/12, D-51): `GET /fees/families/:familyId` devuelve `family`, `passengers` (sus chicos activos; el responsable ve solo los suyos), `dueDay` (el que vale), `customDueDay` (el propio, o null), `status` (UP_TO_DATE, DUE_SOON u OVERDUE), `owedSince` (el mes más viejo vencido sin pagar, o null), `next` (`month` y `dueDate`: el mes que marca «Registrar pago») y `payments`, del más nuevo al más viejo, con `month`, `paidOn`, `note`, `recordedBy`, `createdAt` y `undoneAt`. Se paga por mes adelantado: la cuota de un mes vence su día de vencimiento de ese mes; está por vencer desde `reminderDaysBefore` días antes hasta ese día, y vencida desde el siguiente. Se debe desde el mes del primer chico activo, o desde el primer vencimiento a partir de `enabled_on` si es más tarde. Sin chicos activos, `status`, `owedSince` y `next` son null. `PATCH` recibe `dueDay` (1 a 28, o null para volver al de la empresa) y deja una fila en `change_log` (`family`). `POST …/payments` recibe `note` opcional (hasta 255 letras) y marca `next.month` con la fecha de hoy en la zona de la empresa; sin chicos activos, 409 `FEE_NOT_STARTED`. Responde 201 con la cuota. `DELETE /fees/payments/:paymentId` lo deshace (`undone_at`) y responde la cuota; repetirlo no cambia nada. Cada pago y cada deshacer deja su fila en `change_log` (`fee_payment`, CREATE y DEACTIVATE). El conductor llega solo a las familias con un chico en sus recorridos: con `driverPermission` NONE, 403; con VIEW, solo ve; con VIEW_AND_RECORD, además registra y deshace los pagos que registró él (403 para los de otro). Una familia de otra empresa, o que no es del responsable, 404. Cortar los recordatorios y avisar a la familia (C-08) va con el módulo de avisos.
+
+Listado (29/12): `GET /fees/families` devuelve `month` (el de hoy en la zona de la empresa), `summary` (`upToDate`, `dueSoon` y `overdue`: cuántas familias hay en cada estado, C-11) y `families`: las que tienen algún chico activo, por nombre, cada una como en `GET /fees/families/:familyId` pero sin `payments`. Filtra por `status` y por `routeId` (las familias con un chico en ese recorrido). El resumen cuenta con el filtro de recorrido y sin el de estado, así cada número dice cuántas muestra al tocarlo. El conductor, con `driverPermission` VIEW o VIEW_AND_RECORD, ve solo las familias con un chico en sus recorridos; con NONE, 403. `GET /fees/families/export` baja la misma lista, con los mismos filtros, en Excel (`cuotas-AAAA-MM-DD.xlsx`): familia, chicos, estado, debe desde, próximo vencimiento y día de vencimiento. Solo el administrador.
 
 ### 17. Membresía · `/membership`
 

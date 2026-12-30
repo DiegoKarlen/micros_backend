@@ -103,7 +103,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 **Lo que hace el sistema solo** (una tarea programada) se guarda con `userId: null`: la API lo devuelve con `user: null` y `author: 'Sistema'` (`SYSTEM_AUTHOR`). Lo que hace una persona lleva `author` con su nombre y apellido.
 
-`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
+`GET /change-log` (solo el administrador de la empresa) lista las filas de `change_log` de la empresa activa, de la más nueva a la más vieja, con quién la hizo (`user.isSystemAdmin` marca al administrador del sistema, D-45), el nombre y apellido del pasajero (`passengerName`, aunque esté dado de baja; nulo sin `passengerId`, sale en la misma consulta) y el antes y el después. Filtra por `entity`, `entityId` (con `entity`), `passengerId` y por `from` y `to`, que son días de la empresa en su zona horaria, los dos incluidos (`zonedDateTime` en `lib/dates.ts`).
 
 ## Vehículos y destinos (E-03, R-14)
 
@@ -159,6 +159,14 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 ## Mensualidades (C-01 a C-12)
 
 - **`FeeService`** (doc 8, módulo 16). La configuración (C-01) es `company.fees_enabled` más la fila de `fee_settings`; sin fila, vale `DEFAULT_FEE_SETTINGS`. `fees.saveSettings` cambia las dos en la misma transacción y el service deja la fila de `change_log` (`fee_settings`), salvo que no cambie nada.
+- **Estado de una familia (C-03, D-51):** la cuenta es pura, en `lib/fees.ts` (`feeStateOf`): se paga por mes adelantado y se debe desde el mes del primer chico activo o desde el primer vencimiento a partir de `fee_settings.enabled_on` (la primera vez que se prendió), el más tarde. No se guarda: sale de los pagos sin deshacer.
+- **Pagos (C-04):** `recordPayment` y `undoPayment` bloquean la familia (`fees.lockFamily`, `SELECT … FOR UPDATE`), así dos pagos a la vez no marcan el mismo mes. Deshacer marca `undone_at` con un `updateMany` condicionado: repetirlo no deja otra fila en el registro.
+- **Listado y Excel (C-05, C-11):** `fees.familyFees` trae las familias con algún chico activo (por recorrido o por conductor, con sus pagos sin deshacer) y el service calcula el estado de cada una con la misma cuenta que la cuota; el resumen se cuenta antes del filtro de estado. El Excel usa `lib/spreadsheet.ts`, como el de viajes.
+- **Quién llega (C-09, C-12):** `reach` en el service. El conductor, según `driverPermission`, solo a las familias con un chico en sus recorridos; el responsable, a la suya con `familyAccess` (solo ve a sus hijos). Con el módulo apagado, 404 para todos.
+
+## Mensajes rápidos (N-12, V-19)
+
+- **`QuickMessageService`** (doc 8, módulo 15). Las generales (`company_id` nulo) vienen de la migración `general_quick_messages`; los repositories en memoria tienen las mismas. `quickMessages.find` solo encuentra las activas de la empresa: una general responde 404. Cada alta, cambio y baja deja su fila en `change_log`; un `PATCH` vacío no deja ninguna.
 
 ## Mensajes (N-10 a N-20)
 
