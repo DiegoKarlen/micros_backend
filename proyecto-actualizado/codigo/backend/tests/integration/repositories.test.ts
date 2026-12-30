@@ -344,11 +344,18 @@ describe('company and company access repositories (P-01, E-01, A-02, A-04, RN-05
     expect(await companyAccess.accessIn(someone.id, open.id)).toEqual({
       companyStatus: 'ACTIVE',
       roles: ['ADMIN', 'DRIVER'],
+      drivingTrip: false,
     });
-    expect(await companyAccess.accessIn(someone.id, trial.id)).toEqual({ companyStatus: 'TRIAL', roles: ['GUARDIAN'] });
+    expect(await companyAccess.accessIn(someone.id, trial.id)).toEqual({
+      companyStatus: 'TRIAL',
+      roles: ['GUARDIAN'],
+      drivingTrip: false,
+    });
+    // Conductor de una suspendida, pero sin un viaje en curso (P-02).
     expect(await companyAccess.accessIn(someone.id, suspended.id)).toEqual({
       companyStatus: 'SUSPENDED',
       roles: ['DRIVER'],
+      drivingTrip: false,
     });
     expect(await companyAccess.accessIn(someone.id, 999_999n)).toBeNull();
     const listed = await companyAccess.listCompanies(someone.id);
@@ -1903,6 +1910,7 @@ describe('company overviews (P-03)', () => {
       activePassengers: 2,
       drivers: 1,
       oldestUnpaidDueOn: '2026-11-16',
+      suspensionReason: null,
     });
     expect(await companies.overviews({ id: norte.id })).toEqual([
       expect.objectContaining({ activePassengers: 0, drivers: 0, oldestUnpaidDueOn: null }),
@@ -2670,5 +2678,100 @@ describe('parameters storage (P-09)', () => {
       }),
     ).rejects.toThrow('rollback');
     expect(await parameters.getValue('test_parameter')).toBe('7');
+  });
+});
+
+describe('company status storage (P-02)', () => {
+  it('[P-02] locks and changes the status with its suspension, and the overview shows why', async () => {
+    const { companies, transactions } = repositories;
+    const sur = await company();
+    expect(await transactions.run((tx) => companies.lockStatus(sur.id, tx))).toEqual({
+      status: 'ACTIVE',
+      suspendedAt: null,
+      suspensionReason: null,
+      trialEndsOn: null,
+      timeZone: 'America/Montevideo',
+    });
+    expect(await transactions.run((tx) => companies.lockStatus(999_999_999n, tx))).toBeNull();
+    const suspendedAt = new Date('2026-12-16T12:00:00Z');
+    await transactions.run((tx) =>
+      companies.setStatus(sur.id, { status: 'SUSPENDED', suspendedAt, suspensionReason: 'NONPAYMENT' }, tx),
+    );
+    expect(await transactions.run((tx) => companies.lockStatus(sur.id, tx))).toMatchObject({
+      status: 'SUSPENDED',
+      suspendedAt,
+      suspensionReason: 'NONPAYMENT',
+    });
+    const [overview] = await companies.overviews({ id: sur.id });
+    expect([overview!.company.status, overview!.suspensionReason]).toEqual(['SUSPENDED', 'NONPAYMENT']);
+    await companies.setStatus(sur.id, { status: 'ACTIVE', suspendedAt: null, suspensionReason: null });
+    expect((await companies.overviews({ id: sur.id }))[0]!.suspensionReason).toBeNull();
+  });
+
+  it('[P-02] who works in it or is family of one of its passengers, once each', async () => {
+    const sur = await company();
+    const [admin, driver, gone, guardian, ofInactive] = [
+      await person(),
+      await person(),
+      await person(),
+      await person(),
+      await person(),
+    ];
+    await sur.member(admin.id, 'ADMIN');
+    await sur.member(driver.id, 'DRIVER');
+    await sur.member(gone.id, 'DRIVER', 'INACTIVE');
+    // La administradora también es mamá: aparece una vez.
+    const tomas = await sur.passenger();
+    const inactive = await sur.passenger({ status: 'INACTIVE' });
+    const link = (userId: bigint, passengerId: bigint) =>
+      client.familyMember.create({ data: { userId, passengerId, type: 'GUARDIAN', invitedBy: userId } });
+    await link(admin.id, tomas.id);
+    await link(guardian.id, tomas.id);
+    await link(ofInactive.id, inactive.id);
+    expect(await repositories.companies.userIds(sur.id)).toEqual([admin.id, driver.id, guardian.id]);
+  });
+
+  it('[P-02] in a suspended company, whether the driver has a trip of it in progress', async () => {
+    const n = ++sequence;
+    const sur = await company('SUSPENDED');
+    const [driving, idle] = [await person(), await person()];
+    await sur.member(driving.id, 'DRIVER');
+    await sur.member(idle.id, 'DRIVER');
+    const vehicle = await client.vehicle.create({ data: { companyId: sur.id, licensePlate: `SBS${n}`, seats: 20 } });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: `Ida ${n}`,
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const trip = (status: 'IN_PROGRESS' | 'FINISHED', driverId: bigint, m: number) =>
+      client.trip.create({
+        data: {
+          companyId: sur.id,
+          routeId: route.id,
+          date: new Date('2026-12-16'),
+          direction: 'OUTBOUND',
+          status,
+          driverId,
+          vehicleId: vehicle.id,
+          clientId: `30000000-0000-0000-${String(m).padStart(4, '0')}-${String(n).padStart(12, '0')}`,
+          startedAt: new Date('2026-12-16T12:00:00Z'),
+        },
+      });
+    await trip('IN_PROGRESS', driving.id, 1);
+    await trip('FINISHED', idle.id, 2);
+    const { companyAccess } = repositories;
+    expect(await companyAccess.accessIn(driving.id, sur.id)).toEqual({
+      companyStatus: 'SUSPENDED',
+      roles: ['DRIVER'],
+      drivingTrip: true,
+    });
+    expect((await companyAccess.accessIn(idle.id, sur.id))!.drivingTrip).toBe(false);
+    // Activa: no hace falta mirarlo.
+    await client.company.update({ where: { id: sur.id }, data: { status: 'ACTIVE' } });
+    expect((await companyAccess.accessIn(driving.id, sur.id))!.drivingTrip).toBe(false);
   });
 });

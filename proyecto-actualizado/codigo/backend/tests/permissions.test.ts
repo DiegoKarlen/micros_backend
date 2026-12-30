@@ -166,6 +166,13 @@ const ENDPOINTS: {
   },
   { method: 'get', path: '/admin/companies', action: 'admin.company.list', doc8: ['SYSTEM_ADMIN'] },
   { method: 'get', path: '/admin/companies/:company', action: 'admin.company.read', doc8: ['SYSTEM_ADMIN'] },
+  {
+    method: 'patch',
+    path: '/admin/companies/:company/status',
+    action: 'admin.company.setStatus',
+    doc8: ['SYSTEM_ADMIN'],
+    body: { status: 'ACTIVE' },
+  },
   { method: 'post', path: '/admin/companies/:company/enter', action: 'admin.company.enter', doc8: ['SYSTEM_ADMIN'] },
   { method: 'get', path: '/admin/price-tiers', action: 'admin.priceTier.list', doc8: ['SYSTEM_ADMIN'] },
   {

@@ -255,6 +255,7 @@ export function memoryRepositories() {
   };
   const changeLog: (ChangeLogEntry & { id: bigint; createdAt: Date })[] = [];
   const priceTiers: StoredPriceTier[] = [];
+  const suspensions = new Map<bigint, { suspendedAt: Date | null; suspensionReason: 'MANUAL' | 'NONPAYMENT' | null }>();
   const termsVersions: (TermsVersionRecord & { publishedBy: bigint })[] = [];
   const consents: { userId: bigint; termsVersionId: bigint; acceptedAt: Date }[] = [];
   /** Sin `status`, el período no está pagado. */
@@ -1087,7 +1088,15 @@ export function memoryRepositories() {
         // Como Prisma: findUnique sin id falla.
         if (companyId === null || companyId === undefined) throw new Error('accessIn needs a company id');
         const company = findCompany(companyId);
-        return company ? { companyStatus: company.status, roles: rolesIn(userId, companyId) } : null;
+        if (!company) return null;
+        const roles = rolesIn(userId, companyId);
+        const drivingTrip =
+          company.status === 'SUSPENDED' &&
+          roles.includes('DRIVER') &&
+          fullTrips.some(
+            (one) => one.companyId === companyId && one.driver.id === userId && one.status === 'IN_PROGRESS',
+          );
+        return { companyStatus: company.status, roles, drivingTrip };
       },
     },
 
@@ -1213,6 +1222,29 @@ export function memoryRepositories() {
         Object.assign(company, changes);
         return { ...company };
       },
+      async lockStatus(companyId) {
+        const company = findCompany(companyId);
+        if (!company) return null;
+        const { suspendedAt = null, suspensionReason = null } = suspensions.get(companyId) ?? {};
+        const { status, trialEndsOn, timeZone } = company;
+        return { status, suspendedAt, suspensionReason, trialEndsOn, timeZone };
+      },
+      async setStatus(companyId, { status, ...suspension }) {
+        findCompany(companyId)!.status = status;
+        suspensions.set(companyId, suspension);
+      },
+      async userIds(companyId) {
+        const ids = [
+          ...members.filter((one) => one.companyId === companyId && one.status === 'ACTIVE'),
+          ...familyRoles.filter(
+            (one) =>
+              one.companyId === companyId &&
+              one.active &&
+              passengers.find((passenger) => passenger.id === one.passengerId)!.deactivatedAt === null,
+          ),
+        ].map((one) => one.userId);
+        return [...new Set(ids)].sort((a, b) => Number(a - b));
+      },
       async overviews({ id: companyId, status }) {
         return companies
           .filter(
@@ -1232,6 +1264,7 @@ export function memoryRepositories() {
                 one.status === 'ACTIVE' &&
                 users.find((user) => user.id === one.userId)!.status === 'ACTIVE',
             ).length,
+            suspensionReason: suspensions.get(company.id)?.suspensionReason ?? null,
             oldestUnpaidDueOn:
               periods
                 .filter((one) => one.companyId === company.id && one.status !== 'PAID')
@@ -2346,6 +2379,7 @@ export function memoryRepositories() {
     changeLog,
     parameters,
     priceTiers,
+    suspensions,
     termsVersions,
     consents,
     periods,

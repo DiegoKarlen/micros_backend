@@ -188,6 +188,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     sessions,
     userService,
     clock: deps.clock,
+    realtime: deps.realtime,
   });
   // Lo que comparten los services de pasajeros, familias, domicilios y recorridos.
   const shared = {

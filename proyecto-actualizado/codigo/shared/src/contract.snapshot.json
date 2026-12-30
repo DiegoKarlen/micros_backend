@@ -891,6 +891,20 @@
               "standing",
               "overdueSince"
             ]
+          },
+          "suspensionReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MANUAL",
+                  "NONPAYMENT"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -908,7 +922,8 @@
           "createdAt",
           "activePassengers",
           "drivers",
-          "membership"
+          "membership",
+          "suspensionReason"
         ]
       }
     }
@@ -1015,6 +1030,20 @@
               "standing",
               "overdueSince"
             ]
+          },
+          "suspensionReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MANUAL",
+                  "NONPAYMENT"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1032,7 +1061,8 @@
           "createdAt",
           "activePassengers",
           "drivers",
-          "membership"
+          "membership",
+          "suspensionReason"
         ]
       }
     }
@@ -11877,6 +11907,28 @@
             "maxLength": 190
           }
         }
+      }
+    }
+  },
+  "updateCompanyStatusRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateCompanyStatusRequest",
+    "$defs": {
+      "UpdateCompanyStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "INACTIVE"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
       }
     }
   },
