@@ -214,6 +214,16 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     clock: deps.clock,
   });
   const tripNotices = createTripNotices({ ...repositories, notifier: notifications, clock: deps.clock });
+  const membership = createMembershipService({
+    membership: repositories.membership,
+    companies: repositories.companies,
+    messages: repositories.messages,
+    transactions: repositories.transactions,
+    changeLog,
+    notifications,
+    clock: deps.clock,
+    logger: deps.logger,
+  });
   const trips = createTripService({ ...shared, routeEditor, dayPlans, tripNotices });
   return {
     health: createHealthService(repositories.health),
@@ -238,14 +248,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
       clock: deps.clock,
       logger: deps.logger,
     }),
-    membership: createMembershipService({
-      membership: repositories.membership,
-      companies: repositories.companies,
-      transactions: repositories.transactions,
-      changeLog,
-      clock: deps.clock,
-      logger: deps.logger,
-    }),
+    membership,
     vehicles: createVehicleService({
       vehicles: repositories.vehicles,
       transactions: repositories.transactions,
@@ -255,9 +258,9 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     destinations: createDestinationService(shared),
     fees: createFeeService({ ...shared, notifier: notifications }),
     places: createPlaceService({ companies: repositories.companies, places: deps.places }),
-    passengers: createPassengerService({ ...shared, invitationService: invitations }),
+    passengers: createPassengerService({ ...shared, invitationService: invitations, membershipTiers: membership }),
     weeklyPlans: createWeeklyPlanService({ ...shared, routeEditor }),
-    families: createFamilyService(shared),
+    families: createFamilyService({ ...shared, membershipTiers: membership }),
     addresses: createAddressService(shared),
     routes: createRouteService({ ...shared, routeEditor }),
     stops: createStopService({ ...shared, routeEditor }),

@@ -197,6 +197,7 @@ const ENDPOINTS: {
     doc8: ['SYSTEM_ADMIN'],
   },
   { method: 'get', path: '/membership/months', action: 'membership.months', doc8: ['ADMIN'] },
+  { method: 'get', path: '/membership/plan', action: 'membership.plan', doc8: ['ADMIN'] },
   { method: 'get', path: '/admin/parameters', action: 'admin.parameter.list', doc8: ['SYSTEM_ADMIN'] },
   {
     method: 'put',

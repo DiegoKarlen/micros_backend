@@ -1128,10 +1128,20 @@ describe('membership repository (P-14, D-42, RN-10, RN-11)', () => {
     const large = await tier(11, null, '80.00', '2090-01-01', null);
     const find = (passengers: number, on: string) => repositories.membership.findPriceTier(passengers, on);
 
-    expect(await find(1, '2090-06-30')).toEqual({ id: old.id, priceUsd: '30.00' });
-    expect(await find(10, '2090-07-01')).toEqual({ id: current.id, priceUsd: '35.50' });
-    expect(await find(11, '2090-01-01')).toEqual({ id: large.id, priceUsd: '80.00' });
-    expect(await find(5000, '2090-12-31')).toEqual({ id: large.id, priceUsd: '80.00' });
+    expect(await find(1, '2090-06-30')).toEqual({ id: old.id, minPassengers: 1, maxPassengers: 10, priceUsd: '30.00' });
+    expect(await find(10, '2090-07-01')).toEqual({
+      id: current.id,
+      minPassengers: 1,
+      maxPassengers: 10,
+      priceUsd: '35.50',
+    });
+    expect(await find(11, '2090-01-01')).toEqual({
+      id: large.id,
+      minPassengers: 11,
+      maxPassengers: null,
+      priceUsd: '80.00',
+    });
+    expect(await find(5000, '2090-12-31')).toMatchObject({ id: large.id, priceUsd: '80.00' });
     expect(await find(0, '2090-07-01')).toBeNull();
     expect(await find(11, '2089-12-31')).toBeNull();
   });
@@ -1151,9 +1161,16 @@ describe('membership repository (P-14, D-42, RN-10, RN-11)', () => {
     const old = await tier(0, '2092-01-01', '2092-06-30');
     const higher = await tier(5, '2092-01-01', null);
     const lowest = await tier(0, '2092-07-01', null);
-    expect(await repositories.membership.findLowestPriceTier('2092-06-30')).toEqual({ id: old.id, priceUsd: '1.00' });
+    expect(await repositories.membership.findLowestPriceTier('2092-06-30')).toEqual({
+      id: old.id,
+      minPassengers: 0,
+      maxPassengers: null,
+      priceUsd: '1.00',
+    });
     expect(await repositories.membership.findLowestPriceTier('2092-07-01')).toEqual({
       id: lowest.id,
+      minPassengers: 0,
+      maxPassengers: null,
       priceUsd: '1.00',
     });
     expect(higher.minPassengers).toBe(5);
@@ -2847,5 +2864,65 @@ describe('membership months storage (P-07, P-18)', () => {
     });
     expect(filtered.map((one) => one.id)).toEqual([december.id]);
     expect(await membership.months({ companyId: sur.id, status: 'UNPAID' })).toEqual([]);
+  });
+});
+
+describe('membership tier storage (RN-10)', () => {
+  it('[RN-10] locks the period in progress with the cap of its tier and raises it', async () => {
+    const { membership, transactions } = repositories;
+    const sur = await company();
+    const small = await client.priceTier.create({
+      data: {
+        minPassengers: 0,
+        maxPassengers: 0,
+        priceUsd: '10',
+        validFrom: new Date('2202-01-01'),
+        validTo: new Date('2202-12-31'),
+      },
+    });
+    const open = await client.priceTier.create({
+      data: {
+        minPassengers: 0,
+        maxPassengers: null,
+        priceUsd: '30',
+        validFrom: new Date('2202-01-01'),
+        validTo: new Date('2202-12-31'),
+      },
+    });
+    expect(await membership.findLowestPriceTier('2202-01-01')).toMatchObject({ minPassengers: 0 });
+    expect(await membership.findPriceTier(0, '2202-01-01')).toEqual(
+      expect.objectContaining({ minPassengers: 0, priceUsd: expect.any(String) }),
+    );
+    const period = await client.membershipPeriod.create({
+      data: {
+        companyId: sur.id,
+        startsOn: new Date('2202-01-01'),
+        endsOn: new Date('2202-01-31'),
+        dueOn: new Date('2202-01-01'),
+        priceTierId: small.id,
+        peakPassengers: 1,
+        amountUsd: '10',
+      },
+    });
+    const scope = { companyId: sur.id };
+    await transactions.run(async (tx) => {
+      expect(await membership.lockCurrentPeriod(scope, '2201-12-31', tx)).toBeNull();
+      expect(await membership.lockCurrentPeriod(scope, '2202-02-01', tx)).toBeNull();
+      expect(await membership.lockCurrentPeriod(scope, '2202-01-31', tx)).toEqual({
+        id: period.id,
+        status: 'IN_PROGRESS',
+        peakPassengers: 1,
+        priceTierId: small.id,
+        maxPassengers: 0,
+      });
+      await membership.raisePeriod(period.id, { peakPassengers: 4, priceTierId: open.id, amountUsd: '30.00' }, tx);
+      expect(await membership.lockCurrentPeriod(scope, '2202-01-01', tx)).toMatchObject({
+        peakPassengers: 4,
+        priceTierId: open.id,
+        maxPassengers: null,
+      });
+    });
+    const saved = (await client.membershipPeriod.findUnique({ where: { id: period.id } }))!;
+    expect([saved.peakPassengers, saved.priceTierId, saved.amountUsd.toFixed(2)]).toEqual([4, open.id, '30.00']);
   });
 });

@@ -2,22 +2,42 @@ import type {
   AdminMembershipListQuery,
   MembershipMonth,
   MembershipMonthList,
+  MembershipPlan,
   RecordMembershipPaymentRequest,
 } from '@micros/shared';
 import type { Clock } from '../lib/clock';
 import { AppError, messages, notFound } from '../lib/errors';
 import type { CompanyRepository } from '../repositories/company.repository';
-import { addDays, dateInZone, firstDueDateFrom, nextDueDate } from '../lib/dates';
+import { addDays, dateInZone, daysBetween, firstDueDateFrom, nextDueDate } from '../lib/dates';
 import type { Logger } from '../lib/logger';
+import type { CompanyScope } from '../repositories/company-scope';
 import type { MembershipMonthRecord, MembershipRepository } from '../repositories/membership.repository';
-import type { Transactions } from '../repositories/transaction';
+import type { MessageRepository } from '../repositories/message.repository';
+import type { Transactions, Tx } from '../repositories/transaction';
 import type { ChangeLogService } from './change-log.service';
+import type { NotificationService } from './notification.service';
 import { companyScopeOf, type Access } from './permission.service';
 
 export const membershipMessages = {
   alreadyPaid: 'Ese mes ya está pagado.',
   futurePayment: 'El pago no puede ser de un día que todavía no llegó.',
+  upgradeTitle: 'Subiste de franja',
+  upgradeBody: (passengers: number, amountUsd: string) =>
+    `Ahora tenés ${passengers} pasajeros activos. Este mes pagás US$ ${amountUsd}.`,
 } as const;
+
+/** Una empresa que subió de franja al activar un pasajero (RN-10), para avisarle (P-17). */
+export interface TierUpgrade {
+  periodId: bigint;
+  passengers: number;
+  amountUsd: string;
+}
+
+const tierDto = (tier: { id: bigint; minPassengers: number; maxPassengers: number | null }) => ({
+  id: tier.id.toString(),
+  minPassengers: tier.minPassengers,
+  maxPassengers: tier.maxPassengers,
+});
 
 const toDto = ({ id, company, priceTier, payment, ...month }: MembershipMonthRecord): MembershipMonth => ({
   ...month,
@@ -56,17 +76,30 @@ export interface MembershipService {
    * mano, no.
    */
   recordPayment(access: Access, id: bigint, input: RecordMembershipPaymentRequest): Promise<MembershipMonth>;
+  /** «Tu plan» de la empresa activa (P-17). */
+  plan(access: Access): Promise<MembershipPlan>;
+  /**
+   * Lo llama quien activa un pasajero, en su transacción (RN-10): cuenta los activos y, si pasan los del
+   * período en curso, se los sube; si además pasan el tope de su franja, le pone la franja que los cubre
+   * y su monto. Un período ya pagado no se toca. Devuelve el cambio de franja, para avisar con
+   * `announceUpgrade` cuando terminó la transacción.
+   */
+  recount(scope: CompanyScope, tx: Tx): Promise<TierUpgrade | null>;
+  /** Avisa a los administradores de la empresa que subió de franja, con el monto nuevo (P-17). */
+  announceUpgrade(scope: CompanyScope, upgrade: TierUpgrade | null): Promise<void>;
 }
 
 export function createMembershipService(deps: {
   membership: MembershipRepository;
   companies: CompanyRepository;
+  messages: MessageRepository;
   transactions: Transactions;
   changeLog: ChangeLogService;
+  notifications: NotificationService;
   clock: Clock;
   logger: Logger;
 }): MembershipService {
-  const { membership, companies, transactions, changeLog, clock, logger } = deps;
+  const { membership, companies, messages: people, transactions, changeLog, notifications, clock, logger } = deps;
 
   return {
     async endTrials() {
@@ -185,6 +218,86 @@ export function createMembershipService(deps: {
         }
       });
       return toDto((await membership.findMonth(id))!);
+    },
+
+    async plan(access) {
+      const scope = companyScopeOf(access);
+      const company = (await companies.findCurrent(scope))!;
+      const today = dateInZone(clock(), company.timeZone);
+      const activePassengers = await membership.countActivePassengers(scope);
+      const months = await membership.months({ companyId: scope.companyId });
+      const current = months.find((one) => one.startsOn <= today && one.endsOn >= today) ?? null;
+      const unpaid = months.filter((one) => one.status !== 'PAID' && one.dueOn <= today).at(-1);
+      const inTrial = company.status === 'TRIAL';
+      const estimate = current
+        ? null
+        : ((await membership.findPriceTier(activePassengers, today)) ?? (await membership.findLowestPriceTier(today)));
+      const tier = current?.priceTier ?? estimate;
+      const following = current
+        ? addDays(current.endsOn, 1)
+        : company.trialEndsOn && firstDueDateFrom(company.trialEndsOn, company.billingDay);
+      return {
+        status: company.status,
+        activePassengers,
+        priceTier: tier && tierDto(tier),
+        amountUsd: current?.amountUsd ?? estimate?.priceUsd ?? null,
+        trialEndsOn: inTrial ? company.trialEndsOn : null,
+        trialDaysLeft: inTrial && company.trialEndsOn ? Math.max(0, daysBetween(today, company.trialEndsOn)) : null,
+        nextDueOn: unpaid?.dueOn ?? following,
+        overdue: unpaid !== undefined && unpaid.dueOn < today,
+        currentMonth: current && {
+          id: current.id.toString(),
+          startsOn: current.startsOn,
+          endsOn: current.endsOn,
+          status: current.status,
+        },
+      };
+    },
+
+    async recount(scope, tx) {
+      const company = (await companies.findCurrent(scope, tx))!;
+      const today = dateInZone(clock(), company.timeZone);
+      const period = await membership.lockCurrentPeriod(scope, today, tx);
+      // En la prueba no hay período; uno pagado queda como se pagó.
+      if (!period || period.status === 'PAID') return null;
+      const passengers = await membership.countActivePassengers(scope, tx);
+      // Dentro del período la franja no baja (RN-10).
+      if (passengers <= period.peakPassengers) return null;
+      const covered = period.maxPassengers === null || passengers <= period.maxPassengers;
+      const tier = covered ? null : await membership.findPriceTier(passengers, today, tx);
+      if (!tier) {
+        await membership.raisePeriod(period.id, { peakPassengers: passengers }, tx);
+        return null;
+      }
+      await membership.raisePeriod(
+        period.id,
+        { peakPassengers: passengers, priceTierId: tier.id, amountUsd: tier.priceUsd },
+        tx,
+      );
+      await changeLog.record(
+        {
+          companyId: scope.companyId,
+          userId: null,
+          entity: 'membership_period',
+          entityId: period.id,
+          action: 'UPDATE',
+          before: { priceTierId: period.priceTierId.toString() },
+          after: { priceTierId: tier.id.toString(), peakPassengers: passengers, amountUsd: tier.priceUsd },
+        },
+        tx,
+      );
+      return { periodId: period.id, passengers, amountUsd: tier.priceUsd };
+    },
+
+    async announceUpgrade(scope, upgrade) {
+      if (!upgrade) return;
+      await notifications.notify(scope, {
+        type: 'MEMBERSHIP',
+        userIds: await people.admins(scope),
+        title: membershipMessages.upgradeTitle,
+        body: membershipMessages.upgradeBody(upgrade.passengers, upgrade.amountUsd),
+        data: { membershipPeriodId: upgrade.periodId.toString() },
+      });
     },
   };
 }

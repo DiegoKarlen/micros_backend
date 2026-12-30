@@ -134,6 +134,7 @@ export const PERMISSIONS = {
   'notification.markRead': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
   // 15. Mensajes rápidos (N-12, V-19).
   'membership.months': company('ADMIN'),
+  'membership.plan': company('ADMIN'),
   'quickMessage.list': company('ADMIN', 'DRIVER'),
   'quickMessage.create': company('ADMIN'),
   'quickMessage.update': company('ADMIN'),

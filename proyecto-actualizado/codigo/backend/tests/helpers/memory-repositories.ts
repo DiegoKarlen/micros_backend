@@ -96,6 +96,13 @@ interface StoredAssignment {
 }
 
 /** Una franja de precio (P-05). Fechas AAAA-MM-DD; null: sin tope o sin fin. */
+const pickTier = ({ id, minPassengers, maxPassengers, priceUsd }: StoredPriceTier) => ({
+  id,
+  minPassengers,
+  maxPassengers,
+  priceUsd,
+});
+
 interface StoredPriceTier {
   id: bigint;
   minPassengers: number;
@@ -1537,13 +1544,33 @@ export function memoryRepositories() {
             row.validFrom <= on &&
             (row.validTo === null || row.validTo >= on),
         );
-        return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
+        return tier ? pickTier(tier) : null;
       },
       async findLowestPriceTier(on) {
         const tier = priceTiers
           .filter((row) => row.validFrom <= on && (row.validTo === null || row.validTo >= on))
           .sort((a, b) => a.minPassengers - b.minPassengers || Number(a.id - b.id))[0];
-        return tier ? { id: tier.id, priceUsd: tier.priceUsd } : null;
+        return tier ? pickTier(tier) : null;
+      },
+      async lockCurrentPeriod(scope, today) {
+        const found = periods.find(
+          (one) => one.companyId === scope.companyId && one.startsOn <= today && one.endsOn >= today,
+        );
+        if (!found) return null;
+        const tier = priceTiers.find((row) => row.id === found.priceTierId)!;
+        return {
+          id: found.id,
+          status: found.status ?? 'IN_PROGRESS',
+          peakPassengers: found.peakPassengers,
+          priceTierId: found.priceTierId,
+          maxPassengers: tier.maxPassengers,
+        };
+      },
+      async raisePeriod(periodId, change) {
+        Object.assign(
+          periods.find((one) => one.id === periodId)!,
+          change,
+        );
       },
       async months({ companyId, startsFrom, startsTo, status }) {
         const nameOf = (one: { companyId: bigint }) => findCompany(one.companyId)!.name;

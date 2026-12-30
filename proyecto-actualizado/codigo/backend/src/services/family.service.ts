@@ -7,6 +7,7 @@ import type { PassengerRepository } from '../repositories/passenger.repository';
 import type { Transactions } from '../repositories/transaction';
 import { toAddressDto } from './address.service';
 import type { ChangeLogService } from './change-log.service';
+import type { MembershipService } from './membership.service';
 import type { FamilyAccess } from './family-access';
 import { loggedPassenger, toFamilyMemberDto, toPassengerDto } from './passenger.service';
 import { companyScopeOf, type Access } from './permission.service';
@@ -31,9 +32,10 @@ export function createFamilyService(deps: {
   addresses: AddressRepository;
   transactions: Transactions;
   changeLog: ChangeLogService;
+  membershipTiers: Pick<MembershipService, 'recount' | 'announceUpgrade'>;
   clock: Clock;
 }): FamilyService {
-  const { familyAccess, passengers, familyMembers, addresses, transactions, changeLog, clock } = deps;
+  const { familyAccess, passengers, familyMembers, addresses, transactions, changeLog, membershipTiers, clock } = deps;
 
   async function get(access: Access, id: bigint): Promise<Family> {
     const scope = companyScopeOf(access);
@@ -57,7 +59,7 @@ export function createFamilyService(deps: {
     async confirmDetails(access, id) {
       const scope = companyScopeOf(access);
       const { passengers: visible } = await familyAccess.family(access, id);
-      await transactions.run(async (tx) => {
+      const upgrade = await transactions.run(async (tx) => {
         const waiting = visible.filter((passenger) => passenger.status === 'WAITING_FOR_FAMILY');
         const undocumented = waiting.filter((passenger) => passenger.documentNumber === null);
         const familyAddresses = await addresses.listByFamily(scope, id, tx);
@@ -90,7 +92,10 @@ export function createFamilyService(deps: {
             tx,
           );
         }
+        // Cada pasajero que pasa a listo cuenta para la franja (RN-10).
+        return waiting.length > 0 ? membershipTiers.recount(scope, tx) : null;
       });
+      await membershipTiers.announceUpgrade(scope, upgrade);
       return get(access, id);
     },
   };
