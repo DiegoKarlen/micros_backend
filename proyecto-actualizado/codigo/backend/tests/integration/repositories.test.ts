@@ -2560,3 +2560,83 @@ describe('fee reminders storage (C-06, C-08)', () => {
     expect(await notifications.sentSince({ companyId: norte.id }, 'FEE', [ana.id], since)).toEqual([]);
   });
 });
+
+describe('terms storage (P-19, F-02, RN-72)', () => {
+  it('[P-19] publishes versions, the newest of each type is the current one, and lists them with their acceptances', async () => {
+    const { terms } = repositories;
+    const admin = await person({ firstName: 'Admin', lastName: 'Sistema' });
+    const publish = (type: 'TERMS' | 'PRIVACY' | 'CONSENT', version: string, at: string) =>
+      terms.create({
+        type,
+        version,
+        url: `https://micros.test/${type}/${version}`,
+        publishedAt: new Date(at),
+        publishedBy: admin.id,
+      });
+    const oldTerms = await publish('TERMS', '1.0', '2300-01-01T12:00:00Z');
+    const newTerms = await publish('TERMS', '2.0', '2300-02-01T12:00:00Z');
+    const consent = await publish('CONSENT', '1.0', '2300-01-15T12:00:00Z');
+    expect(newTerms).toEqual({
+      id: expect.any(BigInt),
+      type: 'TERMS',
+      version: '2.0',
+      url: 'https://micros.test/TERMS/2.0',
+      publishedAt: new Date('2300-02-01T12:00:00Z'),
+    });
+    expect(await terms.current()).toEqual([newTerms, consent]);
+    expect(await terms.currentConsent()).toBe(consent.id);
+    expect(await terms.findById(oldTerms.id)).toEqual(oldTerms);
+    expect(await terms.findById(999_999_999n)).toBeNull();
+
+    const [ana, beto] = [await person(), await person()];
+    await terms.accept(ana.id, oldTerms.id, new Date('2300-01-02T12:00:00Z'));
+    await terms.accept(beto.id, oldTerms.id, new Date('2300-01-03T12:00:00Z'));
+    // Repetirlo no duplica ni cambia la fecha.
+    await terms.accept(ana.id, oldTerms.id, new Date('2300-01-09T12:00:00Z'));
+    expect(await terms.acceptedBy(ana.id, [oldTerms.id, newTerms.id, consent.id])).toEqual([oldTerms.id]);
+    expect(await terms.acceptances(oldTerms.id)).toEqual([
+      {
+        user: { id: beto.id, firstName: beto.firstName, lastName: beto.lastName, email: beto.email },
+        acceptedAt: new Date('2300-01-03T12:00:00Z'),
+      },
+      {
+        user: { id: ana.id, firstName: ana.firstName, lastName: ana.lastName, email: ana.email },
+        acceptedAt: new Date('2300-01-02T12:00:00Z'),
+      },
+    ]);
+    const listed = (await terms.list()).filter((one) => [oldTerms.id, newTerms.id, consent.id].includes(one.id));
+    const by = { id: admin.id, firstName: 'Admin', lastName: 'Sistema' };
+    expect(listed).toEqual([
+      { ...newTerms, publishedBy: by, acceptances: 0 },
+      { ...consent, publishedBy: by, acceptances: 0 },
+      { ...oldTerms, publishedBy: by, acceptances: 2 },
+    ]);
+  });
+
+  it('[F-02] [D-55] who is family: an active guardian or authorized of a child that is not deactivated', async () => {
+    const sur = await company();
+    const [guardian, authorized, gone, ofInactive, nobody] = [
+      await person(),
+      await person(),
+      await person(),
+      await person(),
+      await person(),
+    ];
+    const tomas = await sur.passenger();
+    const inactive = await sur.passenger({ status: 'INACTIVE' });
+    const link = (
+      userId: bigint,
+      passengerId: bigint,
+      type: 'GUARDIAN' | 'AUTHORIZED',
+      deactivatedAt: Date | null = null,
+    ) => client.familyMember.create({ data: { userId, passengerId, type, invitedBy: userId, deactivatedAt } });
+    await link(guardian.id, tomas.id, 'GUARDIAN');
+    await link(authorized.id, tomas.id, 'AUTHORIZED');
+    await link(gone.id, tomas.id, 'GUARDIAN', now);
+    await link(ofInactive.id, inactive.id, 'GUARDIAN');
+    const { terms } = repositories;
+    expect(
+      await Promise.all([guardian, authorized, gone, ofInactive, nobody].map((one) => terms.isFamily(one.id))),
+    ).toEqual([true, true, false, false, false]);
+  });
+});

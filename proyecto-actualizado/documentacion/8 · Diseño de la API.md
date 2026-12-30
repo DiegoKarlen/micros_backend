@@ -126,6 +126,8 @@ Dispositivos y preferencias (29/12): `POST /me/devices` recibe `pushToken` (hast
 | GET | `/terms/current` | Versiones vigentes de términos, privacidad y consentimiento, y si el usuario ya las aceptó. | Público, Todos | A-15, F-02 |
 | POST | `/terms/:id/accept` | Registra que el usuario aceptó esa versión. | Todos | F-02, RN-72 |
 
+Términos y consentimiento (A-15, F-02, P-19, RN-72, D-55, 30/12): cada versión es un link al texto (`url`, hasta 255 letras), con su tipo (`TERMS`, `PRIVACY` o `CONSENT`) y su `version` (hasta 20 letras); no hay editor de textos. La vigente de cada tipo es la última publicada. Todos aceptan los términos y la privacidad; el consentimiento, solo la familia: quien es responsable o autorizado activo de un pasajero que no está dado de baja, en cualquier empresa. `GET /terms/current` es público: sin sesión devuelve las vigentes con `accepted: null`; con sesión, `required` dice si esa persona la tiene que aceptar y `accepted` si ya lo hizo. Aceptar una versión que ya no es la vigente responde 409 `TERMS_OUTDATED`; repetirlo no cambia la fecha. Mientras no acepte el consentimiento vigente, lo que la persona hace como familia (lo que ningún otro rol suyo le deja hacer: ver sus hijos, el seguimiento, los mensajes, los avisos) responde 403 `CONSENT_REQUIRED` («Aceptá el consentimiento para seguir.»), así la app muestra la pantalla de aceptar. Lo controla el servidor, no solo la app. Hasta que se publica la primera versión de un tipo, no se pide nada.
+
 ### 4. Empresas · `/companies`
 
 **CompanyController** → CompanyService.
@@ -479,6 +481,8 @@ Franjas (P-05, RN-11, 30/12): una franja va de `minPassengers` a `maxPassengers`
 | POST | `/admin/terms` | Publica una versión nueva. | AS | P-19 |
 | GET | `/admin/terms/:id/acceptances` | Quién aceptó esa versión y cuándo. | AS | P-19 |
 | GET | `/admin/push-deliveries?status=FAILED` | Envíos de push fallidos. | AS | N-14 |
+
+Versiones (P-19, D-55, 30/12): `POST /admin/terms` publica `{ type, version, url }` y queda en el registro de cambios (`terms_version`, sin empresa). `GET /admin/terms` las lista de la más nueva a la más vieja, con quién la publicó y cuántos la aceptaron; `GET /admin/terms/:id/acceptances`, quién la aceptó y cuándo, del más nuevo al más viejo. **Servicio:** `TermsService`.
 
 ### 20. Lugares · `/places`
 

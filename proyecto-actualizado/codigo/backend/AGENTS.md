@@ -190,6 +190,12 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Un solo servidor** por ahora: con varios, se suma el adapter de Redis en `attachSocketServer`.
 - `tests/socket-server.test.ts` levanta el servidor de verdad en un puerto libre de la máquina y se conecta con `socket.io-client`.
 
+## Términos y consentimiento (A-15, F-02, P-19, D-55)
+
+- **`TermsService`** (doc 8, módulos 3 y 19). Las versiones son de la plataforma, sin empresa (`TermsRepository`): cada una es un link al texto, y la vigente de cada tipo es la última publicada. Publicar deja su fila en `change_log` con `companyId: null`.
+- **Quién acepta qué:** todos, los términos y la privacidad; el consentimiento, solo la familia (`terms.isFamily`: responsable o autorizado activo de un pasajero que no está dado de baja).
+- **El bloqueo es del servidor:** `PermissionService.authorize`, después de la matriz, pide el consentimiento vigente (`terms.currentConsent`) cuando la acción solo la deja un rol de familia (ningún otro rol de la persona alcanza). Sin aceptarlo, 403 `CONSENT_REQUIRED`. Sin versión publicada, no pide nada: por eso los tests que no publican una no lo ven.
+
 ## Administración del sistema (P-03, P-05)
 
 - **Listado de empresas:** `CompanyService.listForSystemAdmin` usa `companies.overviews`, que trabaja sobre todas las empresas (sin empresa activa): los conteos salen de `_count` y el vencimiento sin pagar más viejo de `membership_period`. Si está vencida se decide en el service, con el día de cada empresa en su zona.

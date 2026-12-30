@@ -31,3 +31,15 @@ export function getAuth(res: Response): AuthContext {
   if (!auth) throw new Error('requireAuth must run before getAuth');
   return auth;
 }
+
+/**
+ * Para los endpoints públicos que, con sesión, dicen algo más (A-15): sin `Authorization` sigue como
+ * anónimo; con un token, lo valida igual que requireAuth.
+ */
+export function optionalAuth(sessions: Pick<SessionService, 'authenticate'>): RequestHandler {
+  const required = requireAuth(sessions);
+  return (req, res, next) => (req.get('authorization') ? required(req, res, next) : next());
+}
+
+/** El usuario del pedido, o null si vino sin sesión (solo después de optionalAuth). */
+export const findAuth = (res: Response): AuthContext | null => (res.locals.auth as AuthContext | undefined) ?? null;
