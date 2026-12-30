@@ -186,6 +186,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Autenticación del socket:** `sessions.authenticate` con el token del handshake; la sala de la empresa, con `permissions.authorize(auth, 'trip.fleet')`. Corta al vencer el token. Quien cambia roles o cierra sesiones llama a `realtime.disconnectUser`.
 - **Un solo servidor** por ahora: con varios, se suma el adapter de Redis en `attachSocketServer`.
 - `tests/socket-server.test.ts` levanta el servidor de verdad en un puerto libre de la máquina y se conecta con `socket.io-client`.
+
 ## Administración del sistema (P-03, P-05)
 
 - **Listado de empresas:** `CompanyService.listForSystemAdmin` usa `companies.overviews`, que trabaja sobre todas las empresas (sin empresa activa): los conteos salen de `_count` y el vencimiento sin pagar más viejo de `membership_period`. Si está vencida se decide en el service, con el día de cada empresa en su zona.
