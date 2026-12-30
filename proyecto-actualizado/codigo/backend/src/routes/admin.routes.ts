@@ -15,6 +15,7 @@ import {
   parameterListSchema,
   parameterSchema,
   updateParameterRequestSchema,
+  pushDeliveryListSchema,
   adminFleetSchema,
   membershipMonthListSchema,
   membershipMonthSchema,
@@ -56,7 +57,8 @@ export function createAdminRouter(services: Services): Router {
     authorize(services.permissions, 'admin.priceTier.close'),
     membership.closePriceTier,
   );
-  const system = createAdminSystemController(services.parameters, services.terms);
+  const system = createAdminSystemController(services.parameters, services.terms, services.push);
+  router.get('/push-deliveries', authorize(services.permissions, 'admin.push.list'), system.pushDeliveries);
   router.get('/parameters', authorize(services.permissions, 'admin.parameter.list'), system.listParameters);
   router.put('/parameters/:key', authorize(services.permissions, 'admin.parameter.update'), system.updateParameter);
   router.get('/terms', authorize(services.permissions, 'admin.terms.list'), system.listTerms);
@@ -180,6 +182,15 @@ export const adminDocs: RouteDoc[] = [
       404: { description: 'No existe' },
       409: { description: 'Ya estaba pagado (MEMBERSHIP_ALREADY_PAID)' },
     },
+  },
+  {
+    method: 'get',
+    path: '/admin/push-deliveries',
+    tag: TAG,
+    summary:
+      'Los envíos de push de todas las empresas, del más nuevo al más viejo, con lo que contestó el servicio, la empresa, la persona, el tipo de celular y el aviso (sin el token). `status` filtra (`FAILED` para los fallidos); `page` y `pageSize` (hasta 100) (N-14).',
+    auth: true,
+    responses: { 200: { description: 'Envíos', schema: pushDeliveryListSchema } },
   },
   {
     method: 'get',

@@ -204,6 +204,8 @@ export function memoryRepositories() {
   /** Bandeja de avisos e intentos de push (F-12, N-09, N-14). */
   const notifications: (NotificationRecord & { companyId: bigint })[] = [];
   const pushDeliveries: NewPushDelivery[] = [];
+  /** El id de cada envío, aparte para que los tests comparen lo que se guardó. */
+  const deliveryIds = new WeakMap<NewPushDelivery, bigint>();
   /** Cuándo salió el primer «Está llegando» de cada pasajero del viaje (N-02). */
   const arrivingNotified = new Map<bigint, Date>();
   /** Minutos de «llegando» y tipos de aviso apagados de cada persona (F-13). */
@@ -892,7 +894,39 @@ export function memoryRepositories() {
         );
       },
       async recordDeliveries(rows) {
-        pushDeliveries.push(...rows);
+        for (const row of rows) {
+          const copy = { ...row };
+          deliveryIds.set(copy, id());
+          pushDeliveries.push(copy);
+        }
+      },
+      async deliveries({ status, page, pageSize }) {
+        // Como en MySQL: sin su celular o su aviso, el envío se borró con ellos (en cascada).
+        const found = pushDeliveries
+          .map((row) => ({
+            row: { ...row, id: deliveryIds.get(row) ?? 0n },
+            device: devices.find((one) => one.id === row.deviceId),
+            notification: notifications.find((one) => one.id === row.notificationId),
+          }))
+          .filter(
+            ({ row, device, notification }) =>
+              device && notification && (status === undefined || row.status === status),
+          )
+          .sort((a, b) => Number(b.row.id - a.row.id));
+        const rows = found.slice((page - 1) * pageSize, page * pageSize).map(({ row, device, notification }) => {
+          const user = users.find((one) => one.id === notification!.userId)!;
+          return {
+            id: row.id,
+            status: row.status,
+            error: row.error,
+            createdAt: row.createdAt,
+            platform: device!.platform,
+            company: { id: notification!.companyId, name: findCompany(notification!.companyId)!.name },
+            user: { id: user.id, firstName: user.firstName, lastName: user.lastName },
+            notification: { id: notification!.id, type: notification!.type, title: notification!.title },
+          };
+        });
+        return { rows, total: found.length };
       },
     },
 

@@ -161,6 +161,7 @@ export const PERMISSIONS = {
   'admin.membership.list': platform('SYSTEM_ADMIN'),
   'admin.membership.pay': platform('SYSTEM_ADMIN'),
   'admin.parameter.list': platform('SYSTEM_ADMIN'),
+  'admin.push.list': platform('SYSTEM_ADMIN'),
   'admin.parameter.update': platform('SYSTEM_ADMIN'),
   'admin.terms.list': platform('SYSTEM_ADMIN'),
   'admin.terms.publish': platform('SYSTEM_ADMIN'),

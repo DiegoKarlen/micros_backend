@@ -157,7 +157,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 - **`NotificationService.notify(scope, notice)`** es lo que usan los demás services para avisar: filtra a quien apagó el tipo (`notificationPreferences.disabledFor`, RN-53), guarda un aviso por persona y se lo pasa a `PushService`. Nunca tira: un error queda en el log (`notification failed`). Se llama después de la transacción de la acción.
 - **`lib/push.ts`** define `PushSender` y `expoPush`, el servicio de push de Expo (D-52): `createPushSender` lo arma según `PUSH_PROVIDER` (`none`: ninguno, los avisos quedan solo en la bandeja), con `EXPO_PUSH_URL` y el `EXPO_ACCESS_TOKEN` opcional. Manda de a 100; `DeviceNotRegistered` vuelve como `invalidToken`, y un pedido que falla deja los suyos `FAILED` y sigue con el resto. Los tests de los services usan `MemoryPushSender` (`testServices().push`): `sent`, `answers` por token y `down`; los de Expo, un fetch falso (`tests/expo-push.test.ts`).
-- **`PushService`** deja cada intento en `push_delivery` y borra los tokens con `invalidToken` (N-14).
+- **`PushService`** deja cada intento en `push_delivery` y borra los tokens con `invalidToken` (N-14). `listDeliveries` los muestra al administrador del sistema con `notifications.deliveries` (toda la base, sin el token); los de un celular borrado se van con él.
 
 ## Mensualidades (C-01 a C-12)
 
