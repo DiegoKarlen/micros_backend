@@ -582,7 +582,8 @@
       "family": "Vencimiento de la cuota de una familia",
       "absence": "Ausencia",
       "address_by_date": "Domicilio para una fecha",
-      "quick_message": "Mensaje rápido"
+      "quick_message": "Mensaje rápido",
+      "membership_period": "Mes de tu plan"
     },
     "titles": {
       "other": "{{entity}}: {{action}}",
@@ -660,6 +661,9 @@
         "CREATE": "Mensaje rápido agregado",
         "UPDATE": "Mensaje rápido cambiado",
         "DEACTIVATE": "Mensaje rápido quitado"
+      },
+      "membership_period": {
+        "UPDATE": "Mes de tu plan cambiado"
       }
     },
     "fields": {
@@ -695,7 +699,7 @@
       "source": "Avisó",
       "text": "Texto",
       "month": "Mes",
-      "paidOn": "Pagada el",
+      "paidOn": "Fecha de pago",
       "note": "Nota",
       "enabled": "Llevar las cuotas en la app",
       "dueDay": "Día de vencimiento",
@@ -705,7 +709,11 @@
       "repeatEveryDays": "Días entre recordatorios si sigue vencida",
       "reminderTime": "Hora de los recordatorios",
       "reminderText": "Texto del recordatorio",
-      "driverPermission": "Los conductores"
+      "driverPermission": "Los conductores",
+      "reference": "Referencia del pago",
+      "peakPassengers": "Pasajeros",
+      "amountUsd": "Monto en USD",
+      "suspensionReason": "Motivo de la suspensión"
     },
     "values": {
       "ACTIVE": "Activo",
@@ -731,7 +739,12 @@
       "COMPANY": "La empresa",
       "NONE": "No ven nada",
       "VIEW": "Ven el estado",
-      "VIEW_AND_RECORD": "Registran pagos"
+      "VIEW_AND_RECORD": "Registran pagos",
+      "IN_PROGRESS": "En curso",
+      "UNPAID": "Sin pagar",
+      "PAID": "Pagado",
+      "NONPAYMENT": "Falta de pago",
+      "MANUAL": "La suspendió el administrador del sistema"
     }
   },
   "trips": {

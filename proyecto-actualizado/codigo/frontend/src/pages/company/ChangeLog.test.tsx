@@ -225,13 +225,59 @@ describe('change log', () => {
         'Sentido: Ida y vuelta' +
         'Avisó: La familia',
       'Domicilio elegido para una fecha · Tomás López' + 'Día: 28/12/2026' + 'Sentido: Vuelta',
-      'Pago registrado' + 'Mes: diciembre de 2026' + 'Pagada el: 20/12/2026' + 'Nota: —',
-      'Pago deshecho' + 'Mes: noviembre de 2026 → —' + 'Pagada el: 3/11/2026 → —' + 'Nota: En efectivo → —',
+      'Pago registrado' + 'Mes: diciembre de 2026' + 'Fecha de pago: 20/12/2026' + 'Nota: —',
+      'Pago deshecho' + 'Mes: noviembre de 2026 → —' + 'Fecha de pago: 3/11/2026 → —' + 'Nota: En efectivo → —',
       'Vencimiento de la cuota de una familia cambiado' + 'Día de vencimiento: — → 15',
       'Mensualidades: cambio' +
         'Llevar las cuotas en la app: No → Sí' +
         'Los conductores: No ven nada → Registran pagos',
       'Mensaje rápido quitado' + 'Texto: Llego en 5 minutos → —',
+    ]);
+  });
+
+  it('[E-09] [RN-71] names the months of the plan, and why the company was suspended', async () => {
+    const ofCompany = { passengerId: null, passengerName: null };
+    open('/change-log', {
+      'GET /change-log': list([
+        entry('1', {
+          ...ofCompany,
+          entity: 'membership_period',
+          before: { status: 'UNPAID' },
+          after: { status: 'PAID', paidOn: '2026-12-20', reference: 'Transferencia 123' },
+        }),
+        entry('2', {
+          ...ofCompany,
+          entity: 'membership_period',
+          author: 'Sistema',
+          user: null,
+          before: { priceTierId: '1' },
+          after: { priceTierId: '2', peakPassengers: 41, amountUsd: '60.00' },
+        }),
+        entry('3', {
+          ...ofCompany,
+          entity: 'company',
+          before: { status: 'SUSPENDED', suspensionReason: 'NONPAYMENT' },
+          after: { status: 'ACTIVE', suspensionReason: null },
+        }),
+        entry('4', {
+          ...ofCompany,
+          entity: 'company',
+          before: { status: 'ACTIVE', suspensionReason: null },
+          after: { status: 'SUSPENDED', suspensionReason: 'MANUAL' },
+        }),
+      ]),
+    });
+    await screen.findByRole('table', { name: 'Registro de cambios' });
+    expect(rows().map(([change]) => change)).toEqual([
+      'Mes de tu plan cambiado' +
+        'Estado: Sin pagar → Pagado' +
+        'Fecha de pago: — → 20/12/2026' +
+        'Referencia del pago: — → Transferencia 123',
+      'Mes de tu plan cambiado' + 'Pasajeros: — → 41' + 'Monto en USD: — → 60.00',
+      'Datos de la empresa cambiados' + 'Estado: Suspendida → Activo' + 'Motivo de la suspensión: Falta de pago → —',
+      'Datos de la empresa cambiados' +
+        'Estado: Activo → Suspendida' +
+        'Motivo de la suspensión: — → La suspendió el administrador del sistema',
     ]);
   });
 

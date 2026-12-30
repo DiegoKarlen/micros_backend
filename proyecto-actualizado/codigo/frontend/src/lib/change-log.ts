@@ -19,7 +19,7 @@ export function changeTitle({ entity, action }: ChangeLogEntry) {
 }
 
 /** Los campos que tienen un valor que se elige de una lista: se muestran con su nombre. */
-const CHOSEN = new Set(['status', 'role', 'type', 'direction', 'source', 'driverPermission']);
+const CHOSEN = new Set(['status', 'role', 'type', 'direction', 'source', 'driverPermission', 'suspensionReason']);
 
 /** Un valor como lo lee una persona: «Sí», «Inactivo», «lunes y martes», «5/3/2027». */
 function valueOf(field: string, value: unknown, companyZone: string): string {
