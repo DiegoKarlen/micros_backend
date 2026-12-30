@@ -46,7 +46,10 @@ export const messageDocs: RouteDoc[] = [
       'Manda un mensaje: la empresa, a todas las familias, a las de un recorrido o un destino, o a los responsables de un pasajero; el conductor, a las de sus recorridos; un responsable, a la empresa sobre su hijo (RN-55). Llega como aviso.',
     auth: true,
     body: sendMessageRequestSchema,
-    responses: { 201: { description: 'Mandado', schema: messageSchema } },
+    responses: {
+      201: { description: 'Mandado', schema: messageSchema },
+      200: { description: 'Ese clientId ya lo había mandado: el mismo mensaje (V-19, V-13)', schema: messageSchema },
+    },
   },
   {
     method: 'get',

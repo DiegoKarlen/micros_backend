@@ -1396,6 +1396,7 @@ Mensaje escrito por una persona (N-10, N-11, N-17, F-18).
 | passenger_id | BIGINT | → passenger, nulo |
 | reply_to_id | BIGINT | → message. Nulo si no es respuesta (N-13) |
 | text | TEXT |  |
+| client_id | CHAR(36) | Único, nulo. Lo arma el celular del conductor: el mismo envío repetido sin señal es un solo mensaje (V-19, V-13, 30/12). Nulo desde la web |
 | created_at | DATETIME | Fecha de alta |
 
 #### message_recipient

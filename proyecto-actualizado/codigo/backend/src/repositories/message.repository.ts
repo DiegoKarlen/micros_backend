@@ -52,6 +52,13 @@ export interface MessageRepository {
   /** Los administradores activos de la empresa (F-18). */
   admins(scope: CompanyScope): Promise<bigint[]>;
   create(scope: CompanyScope, message: NewMessage, tx?: Tx): Promise<MessageRecord>;
+  /**
+   * Lo mismo, con el `clientId` del celular (V-19, V-13): `'TAKEN'` si ya hay un mensaje con ese
+   * `clientId` (el mismo envío repetido, o dos a la vez).
+   */
+  createOnce(scope: CompanyScope, message: NewMessage & { clientId: string }): Promise<MessageRecord | 'TAKEN'>;
+  /** El mensaje de esa persona con ese `clientId`, o null (V-13). */
+  findByClientId(scope: CompanyScope, authorId: bigint, clientId: string): Promise<MessageRecord | null>;
   /** Los que mandó o recibió esa persona, del más nuevo al más viejo. */
   list(scope: CompanyScope, userId: bigint, page: { before?: bigint; limit: number }): Promise<MessageRecord[]>;
   find(scope: CompanyScope, id: bigint): Promise<MessageRecord | null>;
@@ -79,6 +86,21 @@ type Row = Omit<MessageRecord, 'recipients'> & { messageRecipients: MessageRecor
 const toRecord = ({ messageRecipients, ...row }: Row): MessageRecord => ({ ...row, recipients: messageRecipients });
 
 export function createMessageRepository(prisma: PrismaClient): MessageRepository {
+  async function create(
+    scope: CompanyScope,
+    { recipientIds, ...message }: NewMessage & { clientId?: string },
+    tx?: Tx,
+  ) {
+    const row = await dbOf(prisma, tx).message.create({
+      data: companyData(scope, {
+        ...message,
+        messageRecipients: { create: recipientIds.map((userId) => ({ userId })) },
+      }),
+      select,
+    });
+    return toRecord(row);
+  }
+
   return {
     async families(scope, { routeId, destinationId, passengerId, guardiansOnly }, day) {
       const today = new Date(day);
@@ -125,15 +147,20 @@ export function createMessageRepository(prisma: PrismaClient): MessageRepository
       return rows.map((row) => row.userId);
     },
 
-    async create(scope, { recipientIds, ...message }, tx) {
-      const row = await dbOf(prisma, tx).message.create({
-        data: companyData(scope, {
-          ...message,
-          messageRecipients: { create: recipientIds.map((userId) => ({ userId })) },
-        }),
-        select,
-      });
-      return toRecord(row);
+    create,
+
+    async createOnce(scope, message) {
+      try {
+        return await create(scope, message);
+      } catch (error) {
+        if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') return 'TAKEN';
+        throw error;
+      }
+    },
+
+    async findByClientId(scope, authorId, clientId) {
+      const row = await prisma.message.findFirst({ where: companyWhere(scope, { authorId, clientId }), select });
+      return row && toRecord(row);
     },
 
     async list(scope, userId, { before, limit }) {

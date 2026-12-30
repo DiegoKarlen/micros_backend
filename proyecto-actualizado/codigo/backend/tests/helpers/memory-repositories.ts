@@ -280,6 +280,7 @@ export function memoryRepositories() {
   const messages: (Omit<NewMessage, 'recipientIds'> & {
     id: bigint;
     companyId: bigint;
+    clientId?: string;
     recipients: { userId: bigint; readAt: Date | null }[];
   })[] = [];
   /** Las mismas generales que deja la migración (N-12). */
@@ -719,6 +720,11 @@ export function memoryRepositories() {
           .map((one) => one.userId)
           .sort((a, b) => Number(a - b));
       },
+      async createOnce(scope, message) {
+        // Como el índice único de MySQL: un clientId repetido, de cualquier empresa (V-13).
+        if (messages.some((one) => one.clientId === message.clientId)) return 'TAKEN';
+        return this.create(scope, message);
+      },
       async create(scope, { recipientIds, ...message }) {
         const row = {
           ...message,
@@ -743,6 +749,12 @@ export function memoryRepositories() {
       },
       async find(scope, id) {
         const found = messages.find((one) => one.id === id && one.companyId === scope.companyId);
+        return found ? messageRecord(found) : null;
+      },
+      async findByClientId(scope, authorId, clientId) {
+        const found = messages.find(
+          (one) => one.companyId === scope.companyId && one.authorId === authorId && one.clientId === clientId,
+        );
         return found ? messageRecord(found) : null;
       },
       async replies(scope, id) {

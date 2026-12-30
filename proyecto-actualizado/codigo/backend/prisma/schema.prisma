@@ -861,6 +861,8 @@ model Message {
   passengerId       BigInt?            @map("passenger_id")
   replyToId         BigInt?            @map("reply_to_id")
   text              String             @db.Text
+  /// Lo arma el celular: el mismo envío repetido es un solo mensaje (V-19, V-13).
+  clientId          String?            @unique @map("client_id") @db.Char(36)
   createdAt         DateTime           @default(now()) @map("created_at") @db.DateTime(3)
   company           Company            @relation("message_company_id", fields: [companyId], references: [id], onDelete: Restrict)
   author            User               @relation("message_author_id", fields: [authorId], references: [id], onDelete: Restrict)
