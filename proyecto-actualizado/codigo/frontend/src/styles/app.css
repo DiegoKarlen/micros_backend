@@ -1300,6 +1300,13 @@ tbody tr:hover {
   fill: none;
 }
 
+/* Por dónde pasó de verdad: línea llena; el camino previsto de un recorrido va cortado. */
+.map-path {
+  stroke: var(--primary);
+  stroke-width: 4;
+  fill: none;
+}
+
 .route-map .map {
   height: 340px;
 }
@@ -1439,4 +1446,9 @@ tbody tr:hover {
 /* En la tarjeta del celular, qué viaje es va como título, a la izquierda. */
 .table-cards .trip-name {
   text-align: left;
+}
+
+.trip-sections {
+  display: grid;
+  gap: 16px;
 }

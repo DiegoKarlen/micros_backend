@@ -15,6 +15,7 @@ import { Passengers } from './pages/company/Passengers';
 import { RouteDetail } from './pages/company/RouteDetail';
 import { RouteList } from './pages/company/RouteList';
 import { RouteWizard } from './pages/company/RouteWizard';
+import { TripDetail } from './pages/company/TripDetail';
 import { TripHistory } from './pages/company/TripHistory';
 import { Vehicles } from './pages/company/Vehicles';
 import { Login } from './pages/public/Login';
@@ -62,6 +63,7 @@ export function App() {
               <Route path="/vehicles" element={<Vehicles />} />
               <Route path="/destinations" element={<Destinations />} />
               <Route path="/trips" element={<TripHistory />} />
+              <Route path="/trips/:id" element={<TripDetail />} />
               <Route path="/company" element={<CompanyData />} />
             </Route>
           </Route>

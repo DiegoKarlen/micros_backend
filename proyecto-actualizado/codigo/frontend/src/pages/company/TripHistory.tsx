@@ -1,44 +1,31 @@
-import { exportTripsQuerySchema, type TripStatus } from '@micros/shared';
+import { exportTripsQuerySchema } from '@micros/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FiClock, FiDownload } from 'react-icons/fi';
+import { Link } from 'react-router';
 import { toast } from 'react-toastify';
-import { companyApi } from '../../api/company';
 import { destinationsApi } from '../../api/destinations';
 import { routesApi } from '../../api/routes';
 import { tripsApi } from '../../api/trips';
-import { EmptyState, LoadError, Loading } from '../../components/Feedback';
+import { EmptyState } from '../../components/Feedback';
 import { TextField } from '../../components/Field';
 import { DataTable } from '../../components/List';
+import { TripStatusBadge } from '../../components/Trip';
 import { fullName } from '../../lib/format';
 import { saveFile } from '../../lib/save-file';
 import { daysBefore, exportName, todayIn, tripDay, tripPassengers, tripTimes } from '../../lib/trips';
 import { messageOf } from '../../lib/use-form';
 import { useCompany } from '../../session/session';
 
-/** El historial de viajes de la empresa, con filtros y Excel (H-07). */
-export function TripHistory() {
-  const { t } = useTranslation();
-  const companyId = useCompany().id;
-  // Qué día es hoy y las horas salen de la zona de la empresa (RNF-19).
-  const company = useQuery({ queryKey: [companyId, 'company'], queryFn: companyApi.get });
-  if (company.isSuccess) return <History companyId={companyId} timeZone={company.data.timeZone} />;
-  return (
-    <>
-      <header className="page-header">
-        <h1>{t('trips.title')}</h1>
-      </header>
-      {company.isError ? <LoadError error={company.error} onRetry={() => void company.refetch()} /> : <Loading />}
-    </>
-  );
-}
-
 const PERIODS = ['last7', 'all', 'other'] as const;
 type Period = (typeof PERIODS)[number];
 
-function History({ companyId, timeZone }: { companyId: string; timeZone: string }) {
+/** El historial de viajes de la empresa, con filtros y Excel (H-07). */
+export function TripHistory() {
   const { t } = useTranslation();
+  // Qué día es hoy y las horas son los de la empresa (RNF-19).
+  const { id: companyId, timeZone } = useCompany();
   const today = todayIn(timeZone);
   const [period, setPeriod] = useState<Period>('last7');
   const [chosen, setChosen] = useState({ from: '', to: '' });
@@ -213,24 +200,24 @@ function History({ companyId, timeZone }: { companyId: string; timeZone: string 
                 );
               },
             },
-            { title: t('trips.statusTitle'), cell: ({ status }) => <StatusBadge status={status} /> },
+            { title: t('trips.statusTitle'), cell: ({ status }) => <TripStatusBadge status={status} /> },
+            {
+              title: t('common.actions'),
+              actions: true,
+              cell: ({ id, date, route }) => (
+                <Link
+                  className="btn btn-secondary btn-sm"
+                  to={`/trips/${id}`}
+                  aria-label={t('trips.openOf', { trip: `${tripDay(date, today)} · ${route.name}` })}
+                >
+                  {t('trips.open')}
+                </Link>
+              ),
+            },
           ]}
         />
       )}
       <p className="form-help">{t('trips.kept')}</p>
     </>
   );
-}
-
-const BADGES = {
-  IN_PROGRESS: 'badge-primary',
-  FINISHED: 'badge-success',
-  CANCELED: 'badge-secondary',
-  AUTO_CLOSED: 'badge-warning',
-} as const;
-
-/** Cómo terminó el viaje, con color y con texto. */
-function StatusBadge({ status }: { status: TripStatus }) {
-  const { t } = useTranslation();
-  return <span className={`badge trip-status ${BADGES[status]}`}>{t(`trips.status.${status}`)}</span>;
 }

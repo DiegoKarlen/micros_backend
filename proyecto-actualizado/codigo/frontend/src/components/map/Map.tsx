@@ -18,6 +18,8 @@ export type MapProps = {
   pins?: Pin[];
   /** Une los puntos con una línea, en el orden en que vienen: el camino de un recorrido (R-03). */
   line?: boolean;
+  /** Por dónde pasó de verdad, según el GPS (H-01). */
+  path?: Point[];
   /** Sin esto, el mapa es solo para mirar. */
   onPick?(point: Point): void;
 };

@@ -1,21 +1,7 @@
-import type { Company, TripSummary } from '@micros/shared';
+import type { TripSummary } from '@micros/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import { apiError, company, destination, fakeApi, list, me, openApp, route, tokensFor } from '../../test/app';
 
-const current = (timeZone = 'America/Montevideo'): Company => ({
-  id: '1',
-  name: 'Transporte Sol',
-  taxId: '210000000018',
-  country: 'UY',
-  timeZone,
-  contactName: 'Laura Gómez',
-  contactPhone: '+598 99 000 002',
-  contactEmail: 'laura@ejemplo.local',
-  status: 'ACTIVE',
-  trialEndsOn: null,
-  billingDay: 10,
-  createdAt: '2026-12-01T12:00:00.000Z',
-});
 /** La ida del 22/12/2026, de 7:00 a 7:46 en Montevideo, con Juan en SBA 1234. */
 const trip = (id: string, extra: Partial<TripSummary> = {}): TripSummary => ({
   id,
@@ -34,7 +20,6 @@ const trip = (id: string, extra: Partial<TripSummary> = {}): TripSummary => ({
 const open = (handlers: Parameters<typeof fakeApi>[0] = {}) => {
   const api = fakeApi({
     'GET /me': { body: me([company('1', 'Transporte Sol')]) },
-    'GET /companies/current': { body: current() },
     'GET /routes': list([
       route('4', 'Ida al colegio'),
       route('5', 'Ida al club', { status: 'INACTIVE' }),
@@ -85,6 +70,7 @@ describe('trip history', () => {
       'Conductor y camioneta',
       'Subieron',
       'Estado',
+      'Acciones',
     ]);
     expect(rows()).toEqual([
       [
@@ -93,14 +79,16 @@ describe('trip history', () => {
         'Juan Pérez · SBA 1234',
         '7 de 8' + '1 no estaba · 2 no viajaban',
         'Terminado',
+        'Ver viaje',
       ],
-      ['Ayer · Vuelta a casa' + 'Vuelta', '07:00 a 07:46', 'Juan Pérez · SBA 1234', '8 de 8', 'Terminado'],
+      ['Ayer · Vuelta a casa' + 'Vuelta', '07:00 a 07:46', 'Juan Pérez · SBA 1234', '8 de 8', 'Terminado', 'Ver viaje'],
       [
         '18/12/2026 · Ida al colegio' + 'Ida',
         '07:00 a 07:46',
         'Juan Pérez · SBA 1234',
         '5 de 8' + '2 no estaban · 1 no viajaba · 1 sin marcar',
         'Terminado',
+        'Ver viaje',
       ],
     ]);
     expect(queries(api)).toEqual([{ ...last7, page: '1' }]);
@@ -129,7 +117,7 @@ describe('trip history', () => {
     // Ya es 23/12 en Tokio, y todavía 22/12 en Montevideo.
     vi.setSystemTime(new Date('2026-12-22T20:30:00.000Z'));
     const { api } = open({
-      'GET /companies/current': { body: current('Asia/Tokyo') },
+      'GET /me': { body: me([company('1', 'Transporte Sol', { timeZone: 'Asia/Tokyo' })]) },
       'GET /trips': list([
         trip('1', {
           date: '2026-12-23',
@@ -249,13 +237,7 @@ describe('trip history', () => {
 
   it('[UX-09] what does not load can be asked again', async () => {
     const failure = apiError(500, 'INTERNAL', 'Algo falló. Probá de nuevo.');
-    const { api, user } = open({ 'GET /companies/current': failure, 'GET /trips': failure });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Algo falló. Probá de nuevo.');
-    expect(api.to('GET /trips')).toEqual([]);
-    api.handlers['GET /companies/current'] = { body: current() };
-    await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
-
-    expect(await screen.findByRole('combobox', { name: 'Recorrido' })).toBeInTheDocument();
+    const { api, user } = open({ 'GET /trips': failure });
     expect(await screen.findByRole('alert')).toHaveTextContent('Algo falló. Probá de nuevo.');
     api.handlers['GET /trips'] = list([trip('1')]);
     await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }));
