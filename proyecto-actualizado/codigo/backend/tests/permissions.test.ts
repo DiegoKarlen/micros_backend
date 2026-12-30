@@ -14,6 +14,8 @@ const ENDPOINTS: {
   action: Action;
   doc8: Role[];
   body?: object;
+  /** El cuerpo de cada rol, cuando cambia según quién pide (por ejemplo, a quién manda un mensaje). */
+  bodyFor?: Partial<Record<Role, object>>;
   /** El service lo rechaza aunque la matriz lo deje, por una regla propia. */
   refusedFor?: Role;
 }[] = [
@@ -84,6 +86,37 @@ const ENDPOINTS: {
     body: { text: 'Salimos antes' },
   },
   { method: 'delete', path: '/quick-messages/:quickMessage', action: 'quickMessage.deactivate', doc8: ['ADMIN'] },
+  { method: 'get', path: '/messages', action: 'message.list', doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'] },
+  {
+    method: 'post',
+    path: '/messages',
+    action: 'message.send',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN'],
+    body: { scope: 'ALL', text: 'Mañana no hay viaje' },
+    bodyFor: {
+      DRIVER: { scope: 'ROUTE', routeId: ':ownRoute', text: 'Hay mucho tránsito' },
+      GUARDIAN: { scope: 'COMPANY', passengerId: ':passenger', text: 'Hoy lo busco yo' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/messages/:message',
+    action: 'message.read',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
+  {
+    method: 'post',
+    path: '/messages/:message/reply',
+    action: 'message.reply',
+    doc8: ['ADMIN', 'GUARDIAN'],
+    body: { text: 'Gracias' },
+  },
+  {
+    method: 'post',
+    path: '/messages/:message/read',
+    action: 'message.markRead',
+    doc8: ['ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'],
+  },
   {
     method: 'put',
     path: '/fees/settings',
@@ -451,7 +484,8 @@ describe('matriz de permisos (A-11)', () => {
       await memory.repositories.addresses.requestChange(scope, address.id, point, guardian.userId, new Date());
       const change = memory.addressChanges.at(-1)!;
       // El conductor ve las ausencias de los chicos de sus recorridos.
-      memory.assign(passenger.id, null, memory.addRoute(world.company.id, driverId, 'Ida').id);
+      const ownRoute = memory.addRoute(world.company.id, driverId, 'Ida');
+      memory.assign(passenger.id, null, ownRoute.id);
       const absence = { id: BigInt(9000 + plates), passengerId: passenger.id, direction: 'BOTH' as const };
       memory.absences.push({ ...absence, from: '2026-12-17', to: '2026-12-18' });
       const dateChange = BigInt(9500 + plates);
@@ -482,6 +516,7 @@ describe('matriz de permisos (A-11)', () => {
         ':address': address.id,
         ':change': change.id,
         ':relative': relative.userId,
+        ':ownRoute': ownRoute.id,
       };
     };
 
@@ -571,6 +606,27 @@ describe('matriz de permisos (A-11)', () => {
             ':quickMessage': (await memory.repositories.quickMessages.create({ companyId: world.company.id }, 'Frase'))
               .id,
           }),
+          ...(endpoint.path.includes(':message') && {
+            // Uno que les llegó a todos los roles.
+            ':message': (
+              await memory.repositories.messages.create(
+                { companyId: world.company.id },
+                {
+                  authorId: target.userId,
+                  scope: 'ALL',
+                  routeId: null,
+                  destinationId: null,
+                  passengerId: null,
+                  replyToId: null,
+                  text: 'Mañana no hay viaje',
+                  recipientIds: await Promise.all(
+                    ROLES.map(async (one) => BigInt((await api().get('/api/v1/me').set(bearer(tokens[one]))).body.id)),
+                  ),
+                  createdAt: new Date(),
+                },
+              )
+            ).id,
+          }),
         });
         const fill = (text: string) => child.reduce((done, [key, id]) => done.replace(key, id.toString()), text);
         const path = fill(endpoint.path)
@@ -580,7 +636,7 @@ describe('matriz de permisos (A-11)', () => {
           .replace(':destination', destination.id.toString())
           .replace(':invitation', endpoint.path.includes(':invitation') ? await freshInvitation() : '');
         const body = JSON.parse(
-          fill(JSON.stringify(endpoint.body ?? {}))
+          fill(JSON.stringify(endpoint.bodyFor?.[role] ?? endpoint.body ?? {}))
             .replace(':passenger', passengerId)
             .replace(':destination', destination.id.toString())
             // Una matrícula nueva en cada alta.

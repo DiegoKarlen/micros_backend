@@ -20,3 +20,4 @@ export * from './addresses-by-date';
 export * from './fees';
 export * from './quick-messages';
 export * from './notifications';
+export * from './messages';

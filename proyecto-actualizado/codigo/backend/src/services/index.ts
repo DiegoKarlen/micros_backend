@@ -1,3 +1,4 @@
+import { createMessageService, type MessageService } from './message.service';
 import { createQuickMessageService, type QuickMessageService } from './quick-message.service';
 import type { Config } from '../config/env';
 import type { Clock } from '../lib/clock';
@@ -53,6 +54,8 @@ import {
 
 /** Todos los services. Reciben los repositories; nunca el cliente de Prisma. */
 export interface Services {
+  /** Mensajes (N-10 a N-20). */
+  messages: MessageService;
   /** Frases del viaje (N-12). */
   quickMessages: QuickMessageService;
   /** Tokens de push (A-12). */
@@ -243,6 +246,7 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
       logger: deps.logger,
     }),
     absences: createAbsenceService({ ...shared, routeEditor, notifications }),
+    messages: createMessageService({ ...shared, routeEditor, notifications }),
     tracking: createTrackingService({ ...shared, routeEditor, distances: deps.distances }),
   };
 }

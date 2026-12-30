@@ -168,6 +168,10 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 - **`QuickMessageService`** (doc 8, módulo 15). Las generales (`company_id` nulo) vienen de la migración `general_quick_messages`; los repositories en memoria tienen las mismas. `quickMessages.find` solo encuentra las activas de la empresa: una general responde 404. Cada alta, cambio y baja deja su fila en `change_log`; un `PATCH` vacío no deja ninguna.
 
+## Mensajes (N-10 a N-20)
+
+- **`MessageService`** (doc 8, módulo 15) decide quién manda a quién (RN-55) y a quién le llega: `messages.families` busca las familias activas de los pasajeros activos, por recorrido (asignación vigente ese día), destino (ficha o plan semanal) o pasajero (`guardiansOnly` para N-11), y `messages.admins` a los administradores (F-18). Cada mensaje sale como aviso `MESSAGE` por `NotificationService.notify`. Una respuesta es otro `message` con `reply_to_id`, que le llega solo al autor (RN-54).
+
 ## Seguimiento de la familia (F-04 a F-10)
 
 - **`TrackingService`** (doc 8, módulo 13) arma la vista de la familia con funciones puras: `inWindow` (RN-50), `phraseOf` (F-04) y `timelineOf` (F-08). La familia nunca recibe un `Trip` entero: solo su parada y su destino con nombre y dirección, y las paradas ajenas agrupadas (`OTHER_STOPS`, RN-26).
