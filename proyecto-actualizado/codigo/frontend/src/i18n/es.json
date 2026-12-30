@@ -21,6 +21,7 @@
     "passengers": "Pasajeros",
     "vehicles": "Camionetas",
     "destinations": "Destinos",
+    "team": "Equipo",
     "invitations": "Invitaciones",
     "companyData": "Datos de la empresa",
     "trips": "Historial"
@@ -559,6 +560,78 @@
     "saved": "Guardaste los cambios de {{name}}",
     "dates": "Fechas para los que sumás ahora",
     "checkDates": "Revisá las fechas."
+  },
+  "team": {
+    "title": "Equipo",
+    "inactive": "Dados de baja",
+    "driveMyself": "Yo manejo",
+    "on": "Sí",
+    "off": "No",
+    "driveMyselfHelp": "Te suma como conductor, con tu misma cuenta.",
+    "driving": "Ya sos conductor de la empresa",
+    "stopDrivingQuestion": "¿Dejar de manejar?",
+    "stopDriving": "Dejar de manejar",
+    "stoppedDriving": "Ya no sos conductor de la empresa",
+    "section": {
+      "DRIVER": "Conductores",
+      "ADMIN": "Administradores"
+    },
+    "invite": {
+      "DRIVER": "Invitar a un conductor",
+      "ADMIN": "Invitar a un administrador"
+    },
+    "emptyTitle": {
+      "DRIVER": {
+        "ACTIVE": "Todavía no hay conductores",
+        "INACTIVE": "No hay conductores dados de baja"
+      },
+      "ADMIN": {
+        "ACTIVE": "No hay administradores",
+        "INACTIVE": "No hay administradores dados de baja"
+      }
+    },
+    "empty": {
+      "DRIVER": "Los conductores hacen los viajes con la app del celular. Tocá «Invitar a un conductor» y mandale el link al primero. Si manejás vos, prendé «Yo manejo».",
+      "ADMIN": "Los administradores manejan la empresa desde este panel. Tocá «Invitar a un administrador» y mandale el link al primero.",
+      "INACTIVE": "Si das de baja a alguien del equipo, queda acá y lo podés reactivar."
+    },
+    "name": "Nombre",
+    "contact": "Contacto",
+    "routes": "Recorridos",
+    "noRoutes": "Sin recorridos",
+    "when": "Cuándo",
+    "you": "Vos",
+    "joinedOn": "Desde el {{date}}",
+    "deactivatedOn": "Dado de baja el {{date}}",
+    "deactivate": "Dar de baja",
+    "deactivateOf": "Dar de baja a {{name}}",
+    "deactivateQuestion": {
+      "DRIVER": "¿Dar de baja a {{name}} como conductor?",
+      "ADMIN": "¿Dar de baja a {{name}} como administrador?"
+    },
+    "deactivateHelp": {
+      "DRIVER_zero": "No tiene recorridos a su cargo. Deja de ser el conductor habitual de sus camionetas. No se puede con un viaje en curso.",
+      "DRIVER_one": "Queda sin conductor: {{routes}}. También deja de ser el conductor habitual de sus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.",
+      "DRIVER_other": "Quedan sin conductor: {{routes}}. También deja de ser el conductor habitual de sus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.",
+      "ADMIN": "Deja de administrar esta empresa. Su cuenta no se borra.",
+      "ownDriver_zero": "No tenés recorridos a tu cargo. Dejás de ser el conductor habitual de tus camionetas. No se puede con un viaje en curso.",
+      "ownDriver_one": "Queda sin conductor: {{routes}}. También dejás de ser el conductor habitual de tus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.",
+      "ownDriver_other": "Quedan sin conductor: {{routes}}. También dejás de ser el conductor habitual de tus camionetas. Te avisamos para que elijas otro. No se puede con un viaje en curso.",
+      "ownAdmin": "Dejás de administrar esta empresa y ya no vas a poder entrar a este panel. Tu cuenta no se borra."
+    },
+    "deactivated": {
+      "DRIVER": "Diste de baja a {{name}} como conductor",
+      "ADMIN": "Diste de baja a {{name}} como administrador"
+    },
+    "reactivate": "Reactivar",
+    "reactivateOf": "Reactivar a {{name}}",
+    "reactivated": {
+      "DRIVER": "{{name}} vuelve a ser conductor",
+      "ADMIN": "{{name}} vuelve a ser administrador"
+    },
+    "pending": "Las invitaciones que todavía no aceptaron están en",
+    "pendingLink": "Invitaciones",
+    "deactivateNote": "Si das de baja a un conductor, sus recorridos quedan sin conductor y te avisamos para que elijas otro. No se puede con un viaje en curso."
   },
   "trips": {
     "title": "Historial de viajes",
