@@ -1,4 +1,134 @@
 {
+  "absenceDirectionSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "OUTBOUND",
+      "RETURN",
+      "BOTH"
+    ]
+  },
+  "absenceListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AbsenceList",
+    "$defs": {
+      "AbsenceList": {
+        "type": "object",
+        "properties": {
+          "absences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Absence"
+            },
+            "description": "Las que siguen desde hoy, de la más próxima a la más lejana"
+          }
+        },
+        "required": [
+          "absences"
+        ]
+      },
+      "Absence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "FAMILY",
+              "COMPANY"
+            ],
+            "description": "La avisó la familia o la cargó la empresa (R-11)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "startDate",
+          "endDate",
+          "direction",
+          "source",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "absenceSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Absence",
+    "$defs": {
+      "Absence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "FAMILY",
+              "COMPANY"
+            ],
+            "description": "La avisó la familia o la cargó la empresa (R-11)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "startDate",
+          "endDate",
+          "direction",
+          "source",
+          "createdAt"
+        ]
+      }
+    }
+  },
   "acceptInvitationRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AcceptInvitationRequest",
@@ -44,6 +174,139 @@
       "true",
       "false"
     ]
+  },
+  "addressByDateListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AddressByDateList",
+    "$defs": {
+      "AddressByDateList": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AddressByDate"
+            },
+            "description": "Desde hoy, por fecha y sentido (primero la ida)"
+          }
+        },
+        "required": [
+          "changes"
+        ]
+      },
+      "AddressByDate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "shortName": {
+                "type": "string"
+              },
+              "addressLine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "shortName",
+              "addressLine"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "date",
+          "direction",
+          "address",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "addressByDateSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AddressByDate",
+    "$defs": {
+      "AddressByDate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "shortName": {
+                "type": "string"
+              },
+              "addressLine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "shortName",
+              "addressLine"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "date",
+          "direction",
+          "address",
+          "createdAt"
+        ]
+      }
+    }
   },
   "addressChangeListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -532,6 +795,202 @@
         },
         "required": [
           "passengerIds"
+        ]
+      }
+    }
+  },
+  "attendanceQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AttendanceQuery",
+    "$defs": {
+      "AttendanceQuery": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    }
+  },
+  "attendanceSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/Attendance",
+    "$defs": {
+      "Attendance": {
+        "type": "object",
+        "properties": {
+          "trips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "date": {
+                  "type": "string",
+                  "description": "AAAA-MM-DD, en la zona de la empresa"
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "OUTBOUND",
+                    "RETURN"
+                  ]
+                },
+                "tripStatus": {
+                  "type": "string",
+                  "enum": [
+                    "IN_PROGRESS",
+                    "FINISHED",
+                    "CANCELED",
+                    "AUTO_CLOSED"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "BOARDED",
+                    "NO_SHOW",
+                    "DROPPED_OFF",
+                    "NOT_RIDING"
+                  ],
+                  "description": "Cómo le fue: subió (BOARDED o DROPPED_OFF), no estaba, no viajaba o sin marcar"
+                }
+              },
+              "required": [
+                "id",
+                "route",
+                "date",
+                "direction",
+                "tripStatus",
+                "status"
+              ]
+            },
+            "description": "Del más viejo al más nuevo"
+          },
+          "absences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Absence"
+            },
+            "description": "Las que tocan algún día del período, por fecha desde"
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "boarded": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Subió (Subió o Bajó)"
+              },
+              "noShow": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "No estaba"
+              },
+              "notRiding": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "No viajaba (ausencia)"
+              },
+              "unmarked": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Quedó sin marcar"
+              }
+            },
+            "required": [
+              "boarded",
+              "noShow",
+              "notRiding",
+              "unmarked"
+            ]
+          }
+        },
+        "required": [
+          "trips",
+          "absences",
+          "totals"
+        ]
+      },
+      "Absence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "FAMILY",
+              "COMPANY"
+            ],
+            "description": "La avisó la familia o la cargó la empresa (R-11)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "startDate",
+          "endDate",
+          "direction",
+          "source",
+          "createdAt"
         ]
       }
     }
@@ -1191,6 +1650,222 @@
   "countrySchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "string"
+  },
+  "createAbsenceRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAbsenceRequest",
+    "$defs": {
+      "CreateAbsenceRequest": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "endDate": {
+            "description": "Sin fecha hasta: solo ese día",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          }
+        },
+        "required": [
+          "startDate",
+          "direction"
+        ]
+      }
+    }
+  },
+  "createAbsenceResponseSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAbsenceResponse",
+    "$defs": {
+      "CreateAbsenceResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "FAMILY",
+              "COMPANY"
+            ],
+            "description": "La avisó la familia o la cargó la empresa (R-11)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "notice": {
+            "description": "Si hoy ya era tarde (RN-46): el conductor lo resuelve en la parada y la ausencia vale para los otros días",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "startDate",
+          "endDate",
+          "direction",
+          "source",
+          "createdAt",
+          "notice"
+        ]
+      }
+    }
+  },
+  "createAddressByDateRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAddressByDateRequest",
+    "$defs": {
+      "CreateAddressByDateRequest": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "endDate": {
+            "description": "Sin fecha hasta: solo ese día",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN",
+              "BOTH"
+            ]
+          },
+          "addressId": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          }
+        },
+        "required": [
+          "startDate",
+          "direction",
+          "addressId"
+        ]
+      }
+    }
+  },
+  "createAddressByDateResponseSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CreateAddressByDateResponse",
+    "$defs": {
+      "CreateAddressByDateResponse": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/AddressByDate"
+            },
+            "description": "Desde hoy, por fecha y sentido (primero la ida)"
+          },
+          "notice": {
+            "description": "Si el viaje de hoy ya había empezado: hoy queda como estaba y el cambio vale para los otros días",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "changes",
+          "notice"
+        ]
+      },
+      "AddressByDate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "passengerId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "OUTBOUND",
+              "RETURN"
+            ]
+          },
+          "address": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "shortName": {
+                "type": "string"
+              },
+              "addressLine": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "shortName",
+              "addressLine"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "passengerId",
+          "date",
+          "direction",
+          "address",
+          "createdAt"
+        ]
+      }
+    }
   },
   "createAddressRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1928,6 +2603,40 @@
       }
     }
   },
+  "exportTripsQuerySchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/ExportTripsQuery",
+    "$defs": {
+      "ExportTripsQuery": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "routeId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
+          },
+          "destinationId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
+          },
+          "driverId": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,18}$",
+            "description": "Id numérico, como texto"
+          }
+        }
+      }
+    }
+  },
   "familyMemberListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/FamilyMemberList",
@@ -2251,6 +2960,77 @@
           "status",
           "pendingChange",
           "createdAt"
+        ]
+      }
+    }
+  },
+  "feeDriverPermissionSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "NONE",
+      "VIEW",
+      "VIEW_AND_RECORD"
+    ]
+  },
+  "feeSettingsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/FeeSettings",
+    "$defs": {
+      "FeeSettings": {
+        "$ref": "#/$defs/UpdateFeeSettingsRequest"
+      },
+      "UpdateFeeSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "dueDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 28
+          },
+          "reminderDaysBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15
+          },
+          "remindOnDueDay": {
+            "type": "boolean"
+          },
+          "repeatEveryDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          },
+          "reminderTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "reminderText": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "driverPermission": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "VIEW",
+              "VIEW_AND_RECORD"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "dueDay",
+          "reminderDaysBefore",
+          "remindOnDueDay",
+          "repeatEveryDays",
+          "reminderTime",
+          "reminderText",
+          "driverPermission"
         ]
       }
     }
@@ -7926,6 +8706,25 @@
       }
     }
   },
+  "updateAbsenceRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateAbsenceRequest",
+    "$defs": {
+      "UpdateAbsenceRequest": {
+        "type": "object",
+        "properties": {
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "endDate"
+        ]
+      }
+    }
+  },
   "updateAddressRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/UpdateAddressRequest",
@@ -8067,6 +8866,65 @@
             "maximum": 180
           }
         }
+      }
+    }
+  },
+  "updateFeeSettingsRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/UpdateFeeSettingsRequest",
+    "$defs": {
+      "UpdateFeeSettingsRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "dueDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 28
+          },
+          "reminderDaysBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15
+          },
+          "remindOnDueDay": {
+            "type": "boolean"
+          },
+          "repeatEveryDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 30
+          },
+          "reminderTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "reminderText": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "driverPermission": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "VIEW",
+              "VIEW_AND_RECORD"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "dueDay",
+          "reminderDaysBefore",
+          "remindOnDueDay",
+          "repeatEveryDays",
+          "reminderTime",
+          "reminderText",
+          "driverPermission"
+        ]
       }
     }
   },

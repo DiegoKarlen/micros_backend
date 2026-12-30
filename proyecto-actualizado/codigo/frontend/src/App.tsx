@@ -7,6 +7,7 @@ import { Layout } from './components/Layout';
 import { ChooseCompany } from './pages/ChooseCompany';
 import { NoAccess, NotFound } from './pages/NoAccess';
 import { AddressChanges } from './pages/company/AddressChanges';
+import { CompanyData } from './pages/company/CompanyData';
 import { Destinations } from './pages/company/Destinations';
 import { Invitations } from './pages/company/Invitations';
 import { LoadDetails } from './pages/company/LoadDetails';
@@ -61,6 +62,7 @@ export function App() {
               <Route path="/vehicles" element={<Vehicles />} />
               <Route path="/destinations" element={<Destinations />} />
               <Route path="/invitations" element={<Invitations />} />
+              <Route path="/company" element={<CompanyData />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFound />} />

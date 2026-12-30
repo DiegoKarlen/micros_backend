@@ -121,6 +121,10 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Baja y reactivación (E-16, E-19):** la baja cierra sus recorridos y lo saca de sus paradas (`route-stops`); el vínculo con la familia queda, pero no lo ve. Al volver queda `READY` si ya lo estaba y la familia tiene un domicilio aceptado; si no, `WAITING_FOR_FAMILY`, sin contar para la franja.
 - **Domicilios (E-14, RN-23):** si la familia tiene un pasajero en un recorrido vigente, lo que ella agrega o mueve crea un `address_change` pendiente. Un domicilio nuevo queda `PENDING`; uno que ya estaba sigue con su ubicación hasta que la empresa acepta. Un pedido nuevo cierra el anterior, así la empresa nunca acepta algo distinto de lo que vio. Lo que carga la empresa se aplica directo.
 
+- **Ausencias (F-11, R-11):** `AbsenceService`. Desde hoy en la zona de la empresa; `source` sale de quién la carga (la empresa, `COMPANY`; la familia, `FAMILY`). El conductor las ve solo de los chicos de sus recorridos. Cancelar una que ya empezó no la borra: termina ayer, para que la asistencia (H-03) siga mostrando esos días. El día del viaje las lee `routes.exceptionsOn` (RN-41). Con el viaje de hoy en curso (RN-46, D-50), `stillOpen` dice si todavía se llega a tiempo: hasta que el micro hace la parada anterior a la suya (donde sube); ahí cambia su estado en el viaje, con el viaje bloqueado.
+- **Domicilio para una fecha (F-19, RN-27):** `WeeklyPlanService.createByDate` guarda una fila de `address_by_date` por día y sentido, y reemplaza la que había. Hoy, solo en un sentido cuyo viaje no empezó (`trips.findForPassenger`). El día del viaje la lee `routes.exceptionsOn`, como las ausencias.
+- **Asistencia (H-03):** `AbsenceService.attendance` junta los viajes del período en los que iba el pasajero (`trips.attendanceOf`, uno por `trip_passenger`) y sus ausencias que tocan el período (`absences.listBetween`), y cuenta cada estado. Solo el administrador.
+
 ## Recorridos (R-01 a R-17)
 
 - **Cuatro services (doc 8, módulo 11):** `RouteService` (asistente, datos, estado), `StopService` (orden y paradas a mano), `RouteAssignmentService` (pasajeros y fechas) y `DayPlanService` (cómo queda un día). Comparten `route-editor.ts`: `find` (el conductor solo ve los suyos), `detail` y `edit`, que bloquea el recorrido, aplica el cambio, acomoda las paradas, deja una fila en el registro y devuelve el recorrido completo.
@@ -138,7 +142,12 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **`MarkService`** (marcas, «Llegué a», «Salí de») y terminar o cancelar trabajan con el viaje bloqueado (`trips.lock`, `SELECT … FOR UPDATE`) y en curso (`lockInProgress` en `trip-access.ts`); si no, 409 `TRIP_CLOSED`. Qué marca vale según sentido y lugar (RN-47) está en `refusalOf`.
 - **La cola sin señal (V-13):** las marcas se aplican por `capturedAt`; una más vieja que la última del pasajero queda en el historial sin cambiar su estado. Un `clientId` repetido no se guarda dos veces. Las que no valen vuelven en `rejected` y no frenan el resto del lote. Repetir «Llegué a», «Salí de», terminar o cancelar no cambia nada.
 - **`LocationService`** guarda los puntos del GPS (`locations.save`, con `skipDuplicates` sobre el índice único `trip_id, captured_at`: la cola se puede reenviar entera) y arma el camino con sus kilómetros (`distanceMeters` de `lib/places.ts`, punto a punto). Uno terminado acepta los puntos tomados hasta `finishedAt`; uno cancelado, 409 (RN-44).
+- **Excel (H-07):** `ExportService.trips` pide el historial a `TripService.list` de a `EXPORT_PAGE_SIZE` hasta tenerlo todo y lo arma con `lib/spreadsheet.ts` (exceljs), que sirve para cualquier planilla de una hoja (C-05). El controller manda el archivo con `res.attachment`.
 - Los avisos (N-01 y los demás) todavía no salen: llegan con el módulo de avisos.
+
+## Mensualidades (C-01 a C-12)
+
+- **`FeeService`** (doc 8, módulo 16). La configuración (C-01) es `company.fees_enabled` más la fila de `fee_settings`; sin fila, vale `DEFAULT_FEE_SETTINGS`. `fees.saveSettings` cambia las dos en la misma transacción y el service deja la fila de `change_log` (`fee_settings`), salvo que no cambie nada.
 
 ## Seguimiento de la familia (F-04 a F-10)
 

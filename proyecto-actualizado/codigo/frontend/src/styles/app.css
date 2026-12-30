@@ -430,6 +430,10 @@ h1 {
   border-color: var(--danger);
 }
 
+.form-control:read-only:not(select) {
+  background: var(--bg-elevated);
+}
+
 ::placeholder {
   color: var(--text-secondary);
   opacity: 1;
@@ -546,6 +550,17 @@ fieldset {
 .copy-link {
   display: grid;
   margin-top: 20px;
+}
+
+.form-card {
+  max-width: 760px;
+  padding: 22px;
+}
+
+.form-card-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
 }
 
 /* ── Listas ── */
@@ -1194,7 +1209,8 @@ tbody tr:hover {
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
 
-  .modal-footer .btn {
+  .modal-footer .btn,
+  .form-card-footer .btn {
     flex: 1;
   }
 

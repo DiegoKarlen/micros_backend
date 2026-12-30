@@ -28,6 +28,8 @@ export const PERMISSIONS = {
   // 4. Empresas (E-01)
   'company.read': company('ADMIN', 'DRIVER'),
   'company.update': company('ADMIN'),
+  'fee.settings.read': company('ADMIN'),
+  'fee.settings.update': company('ADMIN'),
   // 5. Miembros (E-02)
   'member.list': company('ADMIN'),
   'member.read': company('ADMIN'),
@@ -64,6 +66,17 @@ export const PERMISSIONS = {
   'passenger.removeFamilyMember': company('ADMIN', 'GUARDIAN'),
   'passenger.readWeeklyPlan': company('ADMIN', 'GUARDIAN'),
   'passenger.setWeeklyPlan': company('ADMIN', 'GUARDIAN'),
+  // Domicilio para una fecha (F-19): lo cambia el responsable; lo ve también el conductor del chico.
+  'addressByDate.list': company('ADMIN', 'GUARDIAN', 'DRIVER'),
+  'addressByDate.create': company('GUARDIAN'),
+  'addressByDate.cancel': company('GUARDIAN'),
+  // Ausencias (F-11, R-11): las ve también el conductor del chico (absence.service).
+  'absence.list': company('ADMIN', 'GUARDIAN', 'AUTHORIZED', 'DRIVER'),
+  'absence.create': company('ADMIN', 'GUARDIAN'),
+  'absence.update': company('ADMIN', 'GUARDIAN'),
+  'absence.cancel': company('ADMIN', 'GUARDIAN'),
+  // Asistencia (H-03): solo la empresa.
+  'passenger.attendance': company('ADMIN'),
   // 10. Familias y domicilios (E-05, E-13, E-14, F-16, RN-23)
   'family.read': company('ADMIN', 'GUARDIAN'),
   'family.confirmDetails': company('ADMIN', 'GUARDIAN'),
@@ -98,6 +111,7 @@ export const PERMISSIONS = {
   'trip.start': company('DRIVER'),
   'trip.read': company('ADMIN', 'DRIVER'),
   'trip.list': company('ADMIN', 'DRIVER'),
+  'trip.export': company('ADMIN'),
   'trip.fleet': company('ADMIN'),
   'trip.mark': company('DRIVER'),
   'trip.arrive': company('DRIVER'),
