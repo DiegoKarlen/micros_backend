@@ -47,6 +47,12 @@ export interface NotificationRepository {
     about: { tripId: bigint; passengerId: bigint; types: NotificationType[] },
     now: Date,
   ): Promise<void>;
+  /** A quién ya le llegó un aviso de ese tipo en ese viaje, y de qué pasajero (N-02: una vez por persona). */
+  sentTo(
+    scope: CompanyScope,
+    tripId: bigint,
+    type: NotificationType,
+  ): Promise<{ userId: bigint; passengerId: bigint | null }[]>;
   /** Cada intento de push y lo que contestó el servicio (N-14). */
   recordDeliveries(deliveries: NewPushDelivery[]): Promise<void>;
 }
@@ -122,6 +128,13 @@ export function createNotificationRepository(prisma: PrismaClient): Notification
       await prisma.notification.updateMany({
         where: companyWhere(scope, { tripId, passengerId, type: { in: types }, withdrawnAt: null }),
         data: { withdrawnAt: now },
+      });
+    },
+
+    async sentTo(scope, tripId, type) {
+      return prisma.notification.findMany({
+        where: companyWhere(scope, { tripId, type }),
+        select: { userId: true, passengerId: true },
       });
     },
 

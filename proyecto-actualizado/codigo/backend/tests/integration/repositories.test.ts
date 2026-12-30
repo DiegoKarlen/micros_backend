@@ -2066,3 +2066,75 @@ describe('notification withdrawal (N-16)', () => {
     expect(await withdrawnAt()).toEqual([now, null, now, null]);
   });
 });
+
+describe('arriving notices storage (N-02, RN-51)', () => {
+  it('[N-02] who already got it in a trip, each person minutes, and the first time it went out', async () => {
+    const { notifications, notificationPreferences, trips } = repositories;
+    const n = ++sequence;
+    const [ana, beto, driver] = [await person(), await person(), await person()];
+    const sur = await company();
+    const scope = { companyId: sur.id };
+    const vehicle = await client.vehicle.create({ data: { companyId: sur.id, licensePlate: `SBL${n}`, seats: 20 } });
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: `Ida ${n}`,
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const trip = await client.trip.create({
+      data: {
+        companyId: sur.id,
+        routeId: route.id,
+        date: new Date('2026-12-16'),
+        direction: 'OUTBOUND',
+        status: 'IN_PROGRESS',
+        driverId: driver.id,
+        vehicleId: vehicle.id,
+        clientId: `30000000-0000-0000-0000-${String(n).padStart(12, '0')}`,
+        startedAt: new Date('2026-12-16T12:00:00Z'),
+      },
+    });
+    const stop = await client.tripStop.create({
+      data: { tripId: trip.id, sortOrder: 1, type: 'ADDRESS', name: 'Casa', lat: '-34.9', lng: '-56.1' },
+    });
+    const tomas = await sur.passenger();
+    const onTrip = await client.tripPassenger.create({
+      data: { tripId: trip.id, passengerId: tomas.id, homeStopId: stop.id, destinationStopId: stop.id },
+    });
+    const createdAt = new Date('2026-12-16T12:00:00Z');
+    const notice = (userId: bigint, type: 'ARRIVING' | 'BOARDED') => ({
+      userId,
+      type,
+      title: '-',
+      body: '-',
+      passengerId: tomas.id,
+      tripId: trip.id,
+      messageId: null,
+      data: null,
+      createdAt,
+    });
+    await notifications.create(scope, [notice(ana.id, 'ARRIVING'), notice(beto.id, 'BOARDED')]);
+    expect(await notifications.sentTo(scope, trip.id, 'ARRIVING')).toEqual([{ userId: ana.id, passengerId: tomas.id }]);
+    expect(await notifications.sentTo({ companyId: (await company()).id }, trip.id, 'ARRIVING')).toEqual([]);
+
+    await notificationPreferences.save(beto.id, { arrivingNoticeMinutes: 12, types: {} });
+    expect(await notificationPreferences.arrivingMinutes([ana.id, beto.id])).toEqual(
+      new Map([
+        [ana.id, 5],
+        [beto.id, 12],
+      ]),
+    );
+
+    const first = new Date('2026-12-16T12:05:00Z');
+    await trips.markArriving({ companyId: (await company()).id }, trip.id, [onTrip.id], first);
+    const notifiedAt = async () =>
+      (await client.tripPassenger.findUnique({ where: { id: onTrip.id } }))!.arrivingNotifiedAt;
+    expect(await notifiedAt()).toBeNull();
+    await trips.markArriving(scope, trip.id, [onTrip.id], first);
+    await trips.markArriving(scope, trip.id, [onTrip.id], new Date('2026-12-16T12:09:00Z'));
+    expect(await notifiedAt()).toEqual(first);
+  });
+});

@@ -195,6 +195,8 @@ export function memoryRepositories() {
   /** Bandeja de avisos e intentos de push (F-12, N-09, N-14). */
   const notifications: (NotificationRecord & { companyId: bigint })[] = [];
   const pushDeliveries: NewPushDelivery[] = [];
+  /** Cuándo salió el primer «Está llegando» de cada pasajero del viaje (N-02). */
+  const arrivingNotified = new Map<bigint, Date>();
   /** Minutos de «llegando» y tipos de aviso apagados de cada persona (F-13). */
   const preferences = new Map<bigint, { arrivingNoticeMinutes: number; types: Map<NotificationType, boolean> }>();
   const companies: CompanyRecord[] = [];
@@ -586,6 +588,11 @@ export function memoryRepositories() {
           if (about && types.includes(one.type) && !one.withdrawnAt) one.withdrawnAt = now;
         }
       },
+      async sentTo(scope, tripId, type) {
+        return notifications
+          .filter((one) => one.companyId === scope.companyId && one.tripId === tripId && one.type === type)
+          .map(({ userId, passengerId }) => ({ userId, passengerId }));
+      },
       async recordDeliveries(rows) {
         pushDeliveries.push(...rows);
       },
@@ -601,6 +608,9 @@ export function memoryRepositories() {
             .map(([type]) => type)
             .sort(),
         };
+      },
+      async arrivingMinutes(userIds) {
+        return new Map(userIds.map((userId) => [userId, preferences.get(userId)?.arrivingNoticeMinutes ?? 5]));
       },
       async disabledFor(userIds, type) {
         return userIds.filter((userId) => preferences.get(userId)?.types.get(type) === false);
@@ -1505,6 +1515,11 @@ export function memoryRepositories() {
         Object.assign(trip, { status: 'AUTO_CLOSED', finishedAt });
         return true;
       },
+      async markArriving(scope, tripId, tripPassengerIds, now) {
+        // Uno de otra empresa no existe (RN-08).
+        ownTrip(scope, tripId);
+        for (const id of tripPassengerIds) arrivingNotified.set(id, arrivingNotified.get(id) ?? now);
+      },
     },
 
     locations: {
@@ -1962,6 +1977,7 @@ export function memoryRepositories() {
     devices,
     notifications,
     pushDeliveries,
+    arrivingNotified,
     attempts,
     resets,
     companies,

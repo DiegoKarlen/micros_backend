@@ -1235,7 +1235,7 @@ Cada pasajero en el viaje y su estado actual.
 | home_stop_id | BIGINT | → trip_stop. Donde sube (ida) o baja (vuelta) |
 | destination_stop_id | BIGINT | → trip_stop. Su destino |
 | status | ENUM | PENDING, BOARDED, NO_SHOW, DROPPED_OFF, NOT_RIDING |
-| arriving_notified_at | DATETIME | N-02 sale una sola vez (RN-51) |
+| arriving_notified_at | DATETIME | Cuándo salió el primer «llegando» de este pasajero. A cada persona le sale una vez, a sus minutos (N-02, RN-51) |
 | updated_at | DATETIME |  |
 
 **Índices:** Único (trip_id, passenger_id).
