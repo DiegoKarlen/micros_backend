@@ -8,6 +8,7 @@ import {
   FiMapPin,
   FiMenu,
   FiRepeat,
+  FiSend,
   FiSettings,
   FiUsers,
   FiX,
@@ -23,6 +24,7 @@ const LINKS = [
   { to: '/passengers', label: 'menu.passengers', icon: FiUsers },
   { to: '/vehicles', label: 'menu.vehicles', icon: MdOutlineAirportShuttle },
   { to: '/destinations', label: 'menu.destinations', icon: FiMapPin },
+  { to: '/invitations', label: 'menu.invitations', icon: FiSend },
   { to: '/company', label: 'menu.companyData', icon: FiSettings },
   { to: '/trips', label: 'menu.trips', icon: MdHistory },
 ] as const;

@@ -21,6 +21,7 @@
     "passengers": "Pasajeros",
     "vehicles": "Camionetas",
     "destinations": "Destinos",
+    "invitations": "Invitaciones",
     "companyData": "Datos de la empresa",
     "trips": "Historial"
   },
@@ -285,7 +286,39 @@
     "cancelQuestion": "¿Cancelar la invitación de {{name}}?",
     "cancelHelp": "El link que le mandaste deja de servir.",
     "cancelConfirm": "Cancelar la invitación",
-    "canceled": "Cancelaste la invitación"
+    "canceled": "Cancelaste la invitación",
+    "filter": {
+      "PENDING": "Pendientes",
+      "ACCEPTED": "Aceptadas",
+      "EXPIRED": "Vencidas",
+      "CANCELED": "Canceladas"
+    },
+    "emptyTitle": {
+      "PENDING": "No hay invitaciones pendientes",
+      "ACCEPTED": "Todavía no aceptaron ninguna invitación",
+      "EXPIRED": "No hay invitaciones vencidas",
+      "CANCELED": "No hay invitaciones canceladas"
+    },
+    "empty": {
+      "PENDING": "Acá ves a quién invitaste y todavía no aceptó, para reenviarle el link o cancelarlo. Para invitar a una familia, sumá un pasajero o entrá a su ficha.",
+      "ACCEPTED": "Cuando alguien acepte la invitación que le mandaste, lo vas a ver acá. Si alguien demora, reenviale el link desde «Pendientes».",
+      "EXPIRED": "Si alguien no usa su link a tiempo, lo vas a ver acá para mandarle uno nuevo.",
+      "CANCELED": "Si cancelás una invitación, queda acá. Para cancelar una, andá a «Pendientes»."
+    },
+    "goToPassengers": "Ir a Pasajeros",
+    "who": "A quién",
+    "as": "Como",
+    "when": "Cuándo",
+    "invitedBy": "Invitó",
+    "familyOf": "Familia de {{name}}",
+    "sent": "Mandada el {{date}}",
+    "since": {
+      "PENDING": "Vence el {{date}}",
+      "ACCEPTED": "Aceptada el {{date}}",
+      "EXPIRED": "Venció el {{date}}",
+      "CANCELED": "Cancelada el {{date}}"
+    },
+    "resendNote": "Reenviar crea un link nuevo y el anterior deja de servir. Cada link sirve una sola vez."
   },
   "addresses": {
     "add": "Agregar un domicilio",
