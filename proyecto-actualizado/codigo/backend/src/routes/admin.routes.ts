@@ -15,6 +15,7 @@ import {
   parameterListSchema,
   parameterSchema,
   updateParameterRequestSchema,
+  adminFleetSchema,
   membershipMonthListSchema,
   membershipMonthSchema,
   recordMembershipPaymentRequestSchema,
@@ -29,10 +30,11 @@ import type { Services } from '../services';
 
 /** /admin (doc 8, módulo 19): lo del administrador del sistema entre todas las empresas. */
 export function createAdminRouter(services: Services): Router {
-  const companies = createAdminCompanyController(services.companies);
+  const companies = createAdminCompanyController(services.companies, services.trips);
   const router = Router();
   router.use(requireAuth(services.sessions));
   router.get('/companies', authorize(services.permissions, 'admin.company.list'), companies.list);
+  router.get('/trips-in-progress', authorize(services.permissions, 'admin.trip.fleet'), companies.fleet);
   router.get('/companies/:id', authorize(services.permissions, 'admin.company.read'), companies.get);
   router.patch(
     '/companies/:id/status',
@@ -146,6 +148,15 @@ export const adminDocs: RouteDoc[] = [
       200: { description: 'Cerrada', schema: priceTierSchema },
       409: { description: 'Ya estaba cerrada (PRICE_TIER_CLOSED)' },
     },
+  },
+  {
+    method: 'get',
+    path: '/admin/trips-in-progress',
+    tag: TAG,
+    summary:
+      'Los viajes en curso de todas las empresas, por nombre de empresa y del más nuevo al más viejo, cada uno con su empresa, su progreso y su última posición. `companyId` filtra por una empresa (P-13).',
+    auth: true,
+    responses: { 200: { description: 'Viajes en curso', schema: adminFleetSchema } },
   },
   {
     method: 'get',

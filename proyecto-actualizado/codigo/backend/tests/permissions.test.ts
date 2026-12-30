@@ -189,6 +189,7 @@ const ENDPOINTS: {
     doc8: ['SYSTEM_ADMIN'],
     body: { validTo: '2027-12-31' },
   },
+  { method: 'get', path: '/admin/trips-in-progress', action: 'admin.trip.fleet', doc8: ['SYSTEM_ADMIN'] },
   { method: 'get', path: '/admin/memberships', action: 'admin.membership.list', doc8: ['SYSTEM_ADMIN'] },
   {
     method: 'post',
