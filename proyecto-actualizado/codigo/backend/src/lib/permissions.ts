@@ -126,6 +126,12 @@ export const PERMISSIONS = {
   // 14. Avisos (F-12): cada uno ve los suyos en la empresa activa.
   'notification.list': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
   'notification.markRead': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
+  // 15. Mensajes (N-10 a N-20). A quién puede mandar cada uno lo decide MessageService (RN-55).
+  'message.list': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
+  'message.send': company('ADMIN', 'DRIVER', 'GUARDIAN'),
+  'message.read': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
+  'message.reply': company('ADMIN', 'GUARDIAN'),
+  'message.markRead': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
   // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
   'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)

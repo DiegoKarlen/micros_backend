@@ -1983,3 +1983,161 @@ describe('arriving notices storage (N-02, RN-51)', () => {
     expect(await notifiedAt()).toEqual(first);
   });
 });
+
+describe('message repository (N-10, N-11, N-17, N-19, F-18)', () => {
+  it('[N-10] [N-11] [N-17] who gets it: the active families of the active children, by route, destination or child', async () => {
+    const { messages } = repositories;
+    const sur = await company();
+    const [admin, mom, grandma, dad, clubMom, gone, oldAdmin] = [
+      await person(),
+      await person(),
+      await person(),
+      await person(),
+      await person(),
+      await person({ status: 'DELETED' }),
+      await person(),
+    ];
+    await sur.member(admin.id, 'ADMIN');
+    await sur.member(oldAdmin.id, 'ADMIN', 'INACTIVE');
+    await sur.member(gone.id, 'ADMIN');
+    const route = await client.route.create({
+      data: {
+        companyId: sur.id,
+        name: 'Ida',
+        direction: 'OUTBOUND',
+        weekdays: 31,
+        departureTime: new Date('1970-01-01T07:00:00Z'),
+      },
+    });
+    const club = await client.destination.create({
+      data: { companyId: sur.id, name: 'Club', addressLine: 'Calle 2', lat: '-34.9', lng: '-56.1' },
+    });
+    const [ana, leo, sol, left] = [
+      await sur.passenger({ firstName: 'Ana' }),
+      await sur.passenger({ firstName: 'Leo' }),
+      await sur.passenger({ firstName: 'Sol' }),
+      await sur.passenger({ status: 'INACTIVE' }),
+    ];
+    await client.passenger.update({ where: { id: sol.id }, data: { destinationId: club.id } });
+    const link = (
+      userId: bigint,
+      passengerId: bigint,
+      type: 'GUARDIAN' | 'AUTHORIZED',
+      deactivatedAt: Date | null = null,
+    ) => client.familyMember.create({ data: { userId, passengerId, type, invitedBy: admin.id, deactivatedAt } });
+    await link(mom.id, ana.id, 'GUARDIAN');
+    await link(grandma.id, ana.id, 'AUTHORIZED');
+    await link(dad.id, leo.id, 'GUARDIAN');
+    await link(gone.id, leo.id, 'GUARDIAN');
+    await link(admin.id, leo.id, 'AUTHORIZED', new Date());
+    await link(clubMom.id, sol.id, 'GUARDIAN');
+    await link(clubMom.id, left.id, 'GUARDIAN');
+    const assign = (passengerId: bigint, data: object = {}) =>
+      client.routeAssignment.create({ data: { routeId: route.id, passengerId, createdBy: admin.id, ...data } });
+    await assign(ana.id, { startDate: new Date('2026-12-16'), endDate: new Date('2026-12-16') });
+    await assign(leo.id, { endDate: new Date('2026-12-15') });
+    await assign(sol.id, { startDate: new Date('2026-12-17') });
+    await assign(left.id);
+    const address = await client.address.create({
+      data: {
+        familyId: sur.family.id,
+        shortName: 'Casa',
+        createdBy: admin.id,
+        addressLine: 'Calle 1',
+        lat: '-34.9',
+        lng: '-56.1',
+      },
+    });
+    await client.weeklyPlan.create({
+      data: { passengerId: leo.id, weekday: 3, direction: 'RETURN', addressId: address.id, destinationId: club.id },
+    });
+
+    const today = '2026-12-16';
+    expect(await messages.families(sur.scope, {}, today)).toEqual([mom.id, grandma.id, dad.id, clubMom.id]);
+    expect(await messages.families(sur.scope, { routeId: route.id }, today)).toEqual([mom.id, grandma.id]);
+    expect(await messages.families(sur.scope, { routeId: route.id }, '2026-12-15')).toEqual([dad.id]);
+    expect(await messages.families(sur.scope, { routeId: route.id }, '2026-12-17')).toEqual([clubMom.id]);
+    expect(await messages.families(sur.scope, { destinationId: club.id }, today)).toEqual([dad.id, clubMom.id]);
+    expect(await messages.families(sur.scope, { passengerId: ana.id, guardiansOnly: true }, today)).toEqual([mom.id]);
+    expect(await messages.families(sur.scope, { passengerId: ana.id }, today)).toEqual([mom.id, grandma.id]);
+    expect(await messages.families((await company()).scope, {}, today)).toEqual([]);
+    expect(await messages.admins(sur.scope)).toEqual([admin.id]);
+  });
+
+  it('[N-19] saves who got it, lists the ones sent or received, the replies, and when each one read it', async () => {
+    const { messages } = repositories;
+    const sur = await company();
+    const [admin, mom, dad, stranger] = [await person(), await person(), await person(), await person()];
+    const at = (minute: number) => new Date(`2026-12-16T12:0${minute}:00Z`);
+    const base = {
+      scope: 'ALL' as const,
+      routeId: null,
+      destinationId: null,
+      passengerId: null,
+      replyToId: null,
+    };
+    const first = await messages.create(sur.scope, {
+      ...base,
+      authorId: admin.id,
+      text: 'Hola',
+      recipientIds: [dad.id, mom.id],
+      createdAt: at(1),
+    });
+    const who = (one: { id: bigint; firstName: string; lastName: string }) => ({
+      id: one.id,
+      firstName: one.firstName,
+      lastName: one.lastName,
+    });
+    expect(first).toEqual({
+      ...base,
+      id: first.id,
+      text: 'Hola',
+      createdAt: at(1),
+      author: who(admin),
+      recipients: [mom, dad].sort((a, b) => Number(a.id - b.id)).map((one) => ({ user: who(one), readAt: null })),
+    });
+    const reply = await messages.create(sur.scope, {
+      ...base,
+      replyToId: first.id,
+      authorId: mom.id,
+      text: 'Gracias',
+      recipientIds: [admin.id],
+      createdAt: at(2),
+    });
+    const other = await company();
+    await messages.create(other.scope, {
+      ...base,
+      authorId: stranger.id,
+      text: 'Otra',
+      recipientIds: [mom.id],
+      createdAt: at(3),
+    });
+
+    const ids = async (userId: bigint, page: { before?: bigint; limit: number } = { limit: 10 }) =>
+      (await messages.list(sur.scope, userId, page)).map((one) => one.id);
+    expect(await ids(mom.id)).toEqual([reply.id, first.id]);
+    expect(await ids(admin.id)).toEqual([reply.id, first.id]);
+    expect(await ids(dad.id)).toEqual([first.id]);
+    expect(await ids(mom.id, { limit: 1 })).toEqual([reply.id]);
+    expect(await ids(mom.id, { before: reply.id, limit: 10 })).toEqual([first.id]);
+    expect(await ids(stranger.id)).toEqual([]);
+
+    expect(await messages.replies(sur.scope, first.id)).toEqual([
+      expect.objectContaining({ id: reply.id, text: 'Gracias' }),
+    ]);
+    expect(await messages.replies(other.scope, first.id)).toEqual([]);
+    expect(await messages.find(other.scope, first.id)).toBeNull();
+
+    expect(await messages.markRead(other.scope, first.id, dad.id, at(4))).toBe(false);
+    expect(await messages.markRead(sur.scope, first.id, admin.id, at(4))).toBe(false);
+    expect(await messages.markRead(sur.scope, first.id, dad.id, at(4))).toBe(true);
+    expect(await messages.markRead(sur.scope, first.id, dad.id, at(5))).toBe(true);
+    const read = (await messages.find(sur.scope, first.id))!.recipients.map((one) => [one.user.id, one.readAt]);
+    expect(read).toEqual(
+      [
+        [mom.id, null],
+        [dad.id, at(4)],
+      ].sort((a, b) => Number((a[0] as bigint) - (b[0] as bigint))),
+    );
+  });
+});

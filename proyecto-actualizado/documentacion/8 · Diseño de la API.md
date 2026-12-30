@@ -374,6 +374,14 @@ Avisos del viaje (29/12): los manda `TripNotices` después de la transacción de
 
 No hay endpoint para borrar mensajes (N-20).
 
+Mensajes (29/12):
+
+- **Alcance** (`scope`, RN-55): `ALL` (todas las familias), `ROUTE` con `routeId`, `DESTINATION` con `destinationId` y `FAMILY` con `passengerId` son de la empresa; el conductor manda solo `ROUTE`, a sus recorridos (uno ajeno responde 404). `COMPANY` con `passengerId` es de un responsable, sobre un hijo suyo (F-18), y les llega a los administradores activos. Otro alcance responde 403.
+- **A quién le llega:** a los responsables y autorizados activos de los pasajeros activos, salvo `FAMILY`, que es solo para los responsables (N-11). En un recorrido, los que tienen una asignación vigente hoy; en un destino, los que van ahí según su ficha o algún día de su plan semanal (N-17). Quien lo manda no lo recibe. Si no le llega a nadie, 409 `NO_RECIPIENTS`.
+- **Aviso** (tipo `MESSAGE`): «Mensaje de Nombre Apellido», o «Respuesta de…», con el texto (cortado a 500 letras) y `data.messageId`. El texto lleva de 1 a 1000 letras.
+- **Respuestas** (N-13, RN-54): contesta quien recibió el mensaje, y la respuesta le llega solo a quien lo escribió, con el mismo alcance y `replyToId`. Quien la recibe la puede contestar a su vez. En `GET /messages/:id`, quien lo mandó ve todas las respuestas y `recipients` con `readAt` (N-19); quien lo recibió ve solo las suyas y `recipients` nulo.
+- **Lista:** los mandados y recibidos, del más nuevo al más viejo, con `before` y `limit` (1 a 50, 20 por defecto), como la bandeja. Cada uno trae `sent`, `readAt` (si lo recibí) y `recipientCount` y `readCount` (si lo mandé).
+
 **QuickMessageController** → MessageService.
 
 | Método | Ruta | Qué hace | Quién | Ref. |

@@ -1,3 +1,4 @@
+import type { MessageRecord, NewMessage } from '../../src/repositories/message.repository';
 import type { DevicePlatform } from '../../src/repositories/device.repository';
 import type { NotificationType } from '@micros/shared';
 import type { FeeSettingsRecord } from '../../src/repositories/fee.repository';
@@ -254,6 +255,12 @@ export function memoryRepositories() {
   const priceTiers: StoredPriceTier[] = [];
   const periods: (NewMembershipPeriod & { id: bigint; companyId: bigint })[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
+  /** Los mensajes, con a quién les llegó cada uno y cuándo lo leyó (N-19). */
+  const messages: (Omit<NewMessage, 'recipientIds'> & {
+    id: bigint;
+    companyId: bigint;
+    recipients: { userId: bigint; readAt: Date | null }[];
+  })[] = [];
   let databaseUp = true;
 
   const copy = (user: StoredUser): UserRecord => ({
@@ -507,8 +514,110 @@ export function memoryRepositories() {
   const scopedInvitation = (scope: { companyId: bigint }, invitationId: bigint) =>
     invitations.find((i) => i.id === invitationId && i.companyId === scope.companyId);
 
+  const personOf = (userId: bigint) => {
+    const user = users.find((one) => one.id === userId)!;
+    return { id: user.id, firstName: user.firstName, lastName: user.lastName };
+  };
+  const messageRecord = ({
+    companyId: _company,
+    authorId,
+    recipients,
+    ...message
+  }: (typeof messages)[number]): MessageRecord => ({
+    ...message,
+    author: personOf(authorId),
+    recipients: [...recipients]
+      .sort((a, b) => Number(a.userId - b.userId))
+      .map(({ userId, readAt }) => ({ user: personOf(userId), readAt })),
+  });
+
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
+
+    messages: {
+      async families(scope, { routeId, destinationId, passengerId, guardiansOnly }, today) {
+        const reaches = (passenger: StoredPassenger) =>
+          passenger.companyId === scope.companyId &&
+          passenger.deactivatedAt === null &&
+          (passengerId === undefined || passenger.id === passengerId) &&
+          (routeId === undefined ||
+            assignments.some(
+              (one) =>
+                one.routeId === routeId &&
+                one.passengerId === passenger.id &&
+                one.deactivatedAt === null &&
+                (one.startDate === null || one.startDate <= today) &&
+                (one.endDate === null || one.endDate >= today),
+            )) &&
+          (destinationId === undefined ||
+            passenger.destinationId === destinationId ||
+            weeklyPlans.some(
+              (plan) =>
+                plan.passengerId === passenger.id &&
+                plan.entries.some((entry) => entry.destinationId === destinationId),
+            ));
+        const ids = new Set(passengers.filter(reaches).map((one) => one.id));
+        const userIds = familyRoles
+          .filter(
+            (one) =>
+              one.active &&
+              ids.has(one.passengerId) &&
+              (!guardiansOnly || one.role === 'GUARDIAN') &&
+              users.find((user) => user.id === one.userId)!.status === 'ACTIVE',
+          )
+          .map((one) => one.userId);
+        return [...new Set(userIds)].sort((a, b) => Number(a - b));
+      },
+      async admins(scope) {
+        return members
+          .filter(
+            (one) =>
+              one.companyId === scope.companyId &&
+              one.role === 'ADMIN' &&
+              one.status === 'ACTIVE' &&
+              users.find((user) => user.id === one.userId)!.status === 'ACTIVE',
+          )
+          .map((one) => one.userId)
+          .sort((a, b) => Number(a - b));
+      },
+      async create(scope, { recipientIds, ...message }) {
+        const row = {
+          ...message,
+          id: BigInt(messages.length + 1),
+          companyId: scope.companyId,
+          recipients: recipientIds.map((userId) => ({ userId, readAt: null })),
+        };
+        messages.push(row);
+        return messageRecord(row);
+      },
+      async list(scope, userId, { before, limit }) {
+        return messages
+          .filter(
+            (one) =>
+              one.companyId === scope.companyId &&
+              (one.authorId === userId || one.recipients.some((recipient) => recipient.userId === userId)) &&
+              (before === undefined || one.id < before),
+          )
+          .sort((a, b) => Number(b.id - a.id))
+          .slice(0, limit)
+          .map(messageRecord);
+      },
+      async find(scope, id) {
+        const found = messages.find((one) => one.id === id && one.companyId === scope.companyId);
+        return found ? messageRecord(found) : null;
+      },
+      async replies(scope, id) {
+        return messages.filter((one) => one.replyToId === id && one.companyId === scope.companyId).map(messageRecord);
+      },
+      async markRead(scope, id, userId, now) {
+        const recipient = messages
+          .find((one) => one.id === id && one.companyId === scope.companyId)
+          ?.recipients.find((one) => one.userId === userId);
+        if (!recipient) return false;
+        recipient.readAt ??= now;
+        return true;
+      },
+    },
 
     devices: {
       async register(userId, tokenFamily, { pushToken, platform }, now) {
@@ -1867,6 +1976,7 @@ export function memoryRepositories() {
 
   return {
     repositories,
+    messages,
     history,
     users,
     sessions,
