@@ -39,9 +39,18 @@ import { createRouteStops } from './route-stops';
 import { createStopService, type StopService } from './stop.service';
 import { createVehicleService, type VehicleService } from './vehicle.service';
 import { createSessionService, type SessionService } from './session.service';
+import { createDeviceService, type DeviceService } from './device.service';
+import {
+  createNotificationPreferenceService,
+  type NotificationPreferenceService,
+} from './notification-preference.service';
 
 /** Todos los services. Reciben los repositories; nunca el cliente de Prisma. */
 export interface Services {
+  /** Tokens de push (A-12). */
+  devices: DeviceService;
+  /** Qué avisos quiere cada persona (F-13). */
+  notificationPreferences: NotificationPreferenceService;
   health: HealthService;
   sessions: SessionService;
   users: UserService;
@@ -161,6 +170,8 @@ export function createServices(repositories: Repositories, deps: ServiceDeps): S
     health: createHealthService(repositories.health),
     sessions,
     users: userService,
+    devices: createDeviceService({ devices: repositories.devices, clock: deps.clock }),
+    notificationPreferences: createNotificationPreferenceService(repositories),
     auth,
     permissions,
     companies,

@@ -145,6 +145,11 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Excel (H-07):** `ExportService.trips` pide el historial a `TripService.list` de a `EXPORT_PAGE_SIZE` hasta tenerlo todo y lo arma con `lib/spreadsheet.ts` (exceljs), que sirve para cualquier planilla de una hoja (C-05). El controller manda el archivo con `res.attachment`.
 - Los avisos (N-01 y los demás) todavía no salen: llegan con el módulo de avisos.
 
+## Dispositivos y preferencias de avisos (A-12, F-13)
+
+- **`DeviceService`** guarda el token de push atado a la sesión (`session.device_id`): `sessions.revokeFamily` lo borra al cerrar sesión, solo si sigue siendo de esa persona. El token es único: si lo registra otra cuenta, pasa a ella. Un token nuevo para la misma sesión borra el viejo.
+- **`NotificationPreferenceService`**: sin fila en `notification_preference`, el tipo está prendido; los minutos de «llegando» están en `user.arriving_notice_minutes`. Son de la persona: no usan la empresa activa.
+
 ## Mensualidades (C-01 a C-12)
 
 - **`FeeService`** (doc 8, módulo 16). La configuración (C-01) es `company.fees_enabled` más la fila de `fee_settings`; sin fila, vale `DEFAULT_FEE_SETTINGS`. `fees.saveSettings` cambia las dos en la misma transacción y el service deja la fila de `change_log` (`fee_settings`), salvo que no cambie nada.
