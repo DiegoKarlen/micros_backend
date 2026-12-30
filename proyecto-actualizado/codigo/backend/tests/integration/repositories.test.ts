@@ -1880,6 +1880,9 @@ describe('quick messages (N-12)', () => {
     expect(await texts()).toEqual([...general, 'Se rompió el micro']);
     expect(await quickMessages.find(scope, first.id)).toBeNull();
     expect((await client.quickMessage.findUnique({ where: { id: first.id } }))!.active).toBe(false);
+  });
+});
+
 describe('device and notification preference repositories (A-12, F-13)', () => {
   const sessionOf = async (userId: bigint) => {
     const tokenFamily = crypto.randomUUID();
