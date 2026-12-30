@@ -70,6 +70,8 @@ describe('mandar un aviso (N-09, N-14, RN-53)', () => {
       { ...row, userId: world.beto.userId },
     ]);
     const anaId = world.memory.notifications[0]!.id.toString();
+    // Un solo envío con los dos celulares.
+    expect(world.push.batches).toEqual([2]);
     expect(world.push.sent).toEqual(
       ['ana-1', 'ana-2'].map((to) => ({
         to,
@@ -135,6 +137,7 @@ describe('mandar un aviso (N-09, N-14, RN-53)', () => {
     world.push.down = true;
     await world.notify();
     expect(world.memory.notifications).toHaveLength(1);
+    expect(PUSH_UNAVAILABLE).toBe('El servicio de push no respondió.');
     expect(world.memory.pushDeliveries.map((one) => [one.status, one.error])).toEqual([['FAILED', PUSH_UNAVAILABLE]]);
     expect(world.memory.devices).toHaveLength(1);
     expect(world.logLines.find((line) => line.msg === 'push send failed')).toMatchObject({
