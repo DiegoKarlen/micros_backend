@@ -137,7 +137,7 @@ export function createMarkService(deps: {
         if (added.length > 0) await trips.saveMarks(scope, tripId, added, [...changed.values()], tx);
         return changed.size > 0;
       });
-      if (updated) await live.tripChanged(scope, tripId, 'UPDATED');
+      if (updated) await live.tripChanged(scope, tripId);
       return { trip: await reread(access, tripId), rejected };
     },
 
@@ -156,7 +156,7 @@ export function createMarkService(deps: {
         await trips.updateStop(scope, tripId, stopId, { arrivedAt }, dropped, tx);
         return true;
       });
-      if (updated) await live.tripChanged(scope, tripId, 'UPDATED');
+      if (updated) await live.tripChanged(scope, tripId);
       return reread(access, tripId);
     },
 
@@ -176,7 +176,7 @@ export function createMarkService(deps: {
         await trips.updateStop(scope, tripId, stopId, { departedAt }, [], tx);
         return true;
       });
-      if (updated) await live.tripChanged(scope, tripId, 'UPDATED');
+      if (updated) await live.tripChanged(scope, tripId);
       return reread(access, tripId);
     },
   };

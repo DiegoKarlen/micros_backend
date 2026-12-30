@@ -17,7 +17,8 @@ src/
 ├── routes/          una ruta base por recurso (doc 8), montadas en /api/v1 desde routes/index.ts
 ├── controllers/     validan con Zod y llaman al service
 ├── services/        reglas de negocio y permisos
-└── repositories/    acceso a la base; los únicos que usan Prisma
+├── repositories/    acceso a la base; los únicos que usan Prisma
+└── realtime/        Socket.IO: autentica cada conexión y la suma a sus salas (doc 8, «Tiempo real»)
 prisma/
 ├── schema.prisma    esquema de la base (sale del doc 7)
 ├── migrations/      migraciones SQL, en orden

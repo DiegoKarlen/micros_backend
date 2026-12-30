@@ -7,12 +7,14 @@ import type { LocationRepository } from '../repositories/location.repository';
 import type { TripRecord, TripRepository } from '../repositories/trip.repository';
 import { inWindow } from './tracking.service';
 
-/** Qué le pasó al viaje: empezó, cambió algo (una marca, «Llegué a», «Salí de») o se cerró. */
-export type TripChange = 'STARTED' | 'UPDATED' | 'CLOSED';
-
 export interface LiveTripService {
-  /** Avisa a la flota de la empresa y a las familias del viaje que cambió (E-10, F-04). */
-  tripChanged(scope: CompanyScope, tripId: bigint, change: TripChange): Promise<void>;
+  /** Empezó el viaje: a la flota de la empresa y a las familias del viaje (E-10, F-04). */
+  tripStarted(scope: CompanyScope, tripId: bigint): Promise<void>;
+  /**
+   * Cambió algo (una marca, «Llegué a», «Salí de») o se cerró: a las familias del viaje y, si se
+   * cerró, a la flota (E-10, F-04).
+   */
+  tripChanged(scope: CompanyScope, tripId: bigint): Promise<void>;
   /** Manda el último punto del GPS a la flota y a las familias que están en su ventana (E-10, F-05, RN-50). */
   locationSaved(scope: CompanyScope, tripId: bigint): Promise<void>;
 }
@@ -56,19 +58,25 @@ export function createLiveTripService(deps: {
     }
   }
 
+  /** A la flota, si corresponde, y a cada familia, de sus hijos. */
+  const changed = (scope: CompanyScope, tripId: bigint, started: boolean) =>
+    safely('trip change', tripId, async () => {
+      const trip = (await trips.findById(scope, tripId))!;
+      const tripIdText = trip.id.toString();
+      const fleet = started
+        ? realtimeEvents.tripStarted
+        : trip.status === 'IN_PROGRESS'
+          ? null
+          : realtimeEvents.tripFinished;
+      if (fleet) realtime.toCompany(scope.companyId, fleet, { tripId: tripIdText, status: trip.status });
+      for (const [userId, kids] of await familiesOf(scope, trip)) {
+        realtime.toUsers([userId], realtimeEvents.trackingStatus, { tripId: tripIdText, passengerIds: ids(kids) });
+      }
+    });
+
   return {
-    tripChanged: (scope, tripId, change) =>
-      safely('trip change', tripId, async () => {
-        const trip = (await trips.findById(scope, tripId))!;
-        const tripIdText = trip.id.toString();
-        if (change !== 'UPDATED') {
-          const event = change === 'STARTED' ? realtimeEvents.tripStarted : realtimeEvents.tripFinished;
-          realtime.toCompany(scope.companyId, event, { tripId: tripIdText, status: trip.status });
-        }
-        for (const [userId, kids] of await familiesOf(scope, trip)) {
-          realtime.toUsers([userId], realtimeEvents.trackingStatus, { tripId: tripIdText, passengerIds: ids(kids) });
-        }
-      }),
+    tripStarted: (scope, tripId) => changed(scope, tripId, true),
+    tripChanged: (scope, tripId) => changed(scope, tripId, false),
 
     locationSaved: (scope, tripId) =>
       safely('location', tripId, async () => {

@@ -144,7 +144,7 @@ export function createTripService(deps: {
       await trips.close(scope, id, { status, finishedAt: clock(), cancellationReason: reason }, tx);
       return true;
     });
-    if (closed) await live.tripChanged(scope, id, 'CLOSED');
+    if (closed) await live.tripChanged(scope, id);
     return toTripDto((await trips.findById(scope, id))!);
   }
 
@@ -247,7 +247,7 @@ export function createTripService(deps: {
         if (other) return repeated(other);
         throw new AppError(409, 'TRIP_IN_PROGRESS', tripMessages.inProgress);
       }
-      await live.tripChanged(scope, created, 'STARTED');
+      await live.tripStarted(scope, created);
       return { trip: toTripDto((await trips.findById(scope, created))!), created: true };
     },
 
@@ -307,7 +307,7 @@ export function createTripService(deps: {
         if (trip.date >= dateInZone(now, trip.timeZone)) continue;
         const scope = { companyId: trip.companyId };
         if (!(await trips.autoClose(scope, trip.id, now))) continue;
-        await live.tripChanged(scope, trip.id, 'CLOSED');
+        await live.tripChanged(scope, trip.id);
         closed++;
       }
       return { closed };
