@@ -742,6 +742,22 @@ export function memoryRepositories() {
           .map(({ id: routeId, name, direction, status }) => ({ id: routeId, name, direction, status }))
           .sort((a, b) => a.name.localeCompare(b.name));
       },
+      async routesOfDrivers(scope, userIds) {
+        const byDriver = new Map<
+          bigint,
+          { id: bigint; name: string; direction: 'OUTBOUND' | 'RETURN'; status: 'DRAFT' | 'ACTIVE' | 'INACTIVE' }[]
+        >();
+        routes
+          .filter(
+            (route) =>
+              route.companyId === scope.companyId && route.driverId !== null && userIds.includes(route.driverId),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name) || Number(a.id - b.id))
+          .forEach(({ id: routeId, name, direction, status, driverId }) =>
+            byDriver.set(driverId!, [...(byDriver.get(driverId!) ?? []), { id: routeId, name, direction, status }]),
+          );
+        return byDriver;
+      },
       hasTripInProgress: async (scope, userId) =>
         trips.some((trip) => trip.companyId === scope.companyId && trip.driverId === userId) ||
         fullTrips.some(

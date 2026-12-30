@@ -525,7 +525,17 @@ describe('responses keep every field, with their types', () => {
         ],
       },
     ],
-    ['MemberList', shared.memberListSchema, { data: [member], total: 1 }],
+    [
+      'MemberList',
+      shared.memberListSchema,
+      {
+        data: [
+          { ...member, routes: [{ id: '5', name: 'Ida', direction: 'OUTBOUND', status: 'ACTIVE' }] },
+          { ...member, id: '4', role: 'ADMIN', routes: [] },
+        ],
+        total: 2,
+      },
+    ],
     ['Invitation', shared.invitationSchema, invitationDto],
     ['InvitationList', shared.invitationListSchema, { data: [invitationDto], total: 1 }],
     [
