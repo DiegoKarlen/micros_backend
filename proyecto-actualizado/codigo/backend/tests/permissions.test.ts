@@ -68,6 +68,22 @@ const ENDPOINTS: {
   { method: 'get', path: '/companies/current', action: 'company.read', doc8: ['ADMIN', 'DRIVER'] },
   { method: 'patch', path: '/companies/current', action: 'company.update', doc8: ['ADMIN'], body: { name: 'Sur' } },
   { method: 'get', path: '/fees/settings', action: 'fee.settings.read', doc8: ['ADMIN'] },
+  { method: 'get', path: '/quick-messages', action: 'quickMessage.list', doc8: ['ADMIN', 'DRIVER'] },
+  {
+    method: 'post',
+    path: '/quick-messages',
+    action: 'quickMessage.create',
+    doc8: ['ADMIN'],
+    body: { text: 'Hoy salimos antes' },
+  },
+  {
+    method: 'patch',
+    path: '/quick-messages/:quickMessage',
+    action: 'quickMessage.update',
+    doc8: ['ADMIN'],
+    body: { text: 'Salimos antes' },
+  },
+  { method: 'delete', path: '/quick-messages/:quickMessage', action: 'quickMessage.deactivate', doc8: ['ADMIN'] },
   {
     method: 'put',
     path: '/fees/settings',
@@ -551,6 +567,10 @@ describe('matriz de permisos (A-11)', () => {
           ...(await freshChild(role)),
           ...((endpoint.path.startsWith('/routes') || endpoint.path.startsWith('/trips')) && freshRoute()),
           ...(endpoint.path.includes('/trips/:') && (await freshTrip())),
+          ...(endpoint.path.includes(':quickMessage') && {
+            ':quickMessage': (await memory.repositories.quickMessages.create({ companyId: world.company.id }, 'Frase'))
+              .id,
+          }),
         });
         const fill = (text: string) => child.reduce((done, [key, id]) => done.replace(key, id.toString()), text);
         const path = fill(endpoint.path)

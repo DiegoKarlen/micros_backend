@@ -164,6 +164,10 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 - **Listado y Excel (C-05, C-11):** `fees.familyFees` trae las familias con algún chico activo (por recorrido o por conductor, con sus pagos sin deshacer) y el service calcula el estado de cada una con la misma cuenta que la cuota; el resumen se cuenta antes del filtro de estado. El Excel usa `lib/spreadsheet.ts`, como el de viajes.
 - **Quién llega (C-09, C-12):** `reach` en el service. El conductor, según `driverPermission`, solo a las familias con un chico en sus recorridos; el responsable, a la suya con `familyAccess` (solo ve a sus hijos). Con el módulo apagado, 404 para todos.
 
+## Mensajes rápidos (N-12, V-19)
+
+- **`QuickMessageService`** (doc 8, módulo 15). Las generales (`company_id` nulo) vienen de la migración `general_quick_messages`; los repositories en memoria tienen las mismas. `quickMessages.find` solo encuentra las activas de la empresa: una general responde 404. Cada alta, cambio y baja deja su fila en `change_log`; un `PATCH` vacío no deja ninguna.
+
 ## Seguimiento de la familia (F-04 a F-10)
 
 - **`TrackingService`** (doc 8, módulo 13) arma la vista de la familia con funciones puras: `inWindow` (RN-50), `phraseOf` (F-04) y `timelineOf` (F-08). La familia nunca recibe un `Trip` entero: solo su parada y su destino con nombre y dirección, y las paradas ajenas agrupadas (`OTHER_STOPS`, RN-26).

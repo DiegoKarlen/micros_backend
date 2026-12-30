@@ -1847,6 +1847,42 @@ describe('address repository (E-05, E-14, RN-23)', () => {
   });
 });
 
+describe('quick messages (N-12)', () => {
+  it('[N-12] the general ones from the migration first, then the company ones in order; only its own change', async () => {
+    const { quickMessages } = repositories;
+    const [sur, norte] = [await company(), await company()];
+    const scope = { companyId: sur.id };
+    const general = ['Vamos con 10 minutos de demora', 'Hay mucho tránsito', 'Ya estamos llegando'];
+    const texts = async (where = scope) => (await quickMessages.list(where)).map((one) => one.text);
+    expect(await texts()).toEqual(general);
+
+    const first = await quickMessages.create(scope, 'Hoy salimos antes');
+    const second = await quickMessages.create(scope, 'Se rompió el micro');
+    expect(second).toEqual({ id: second.id, companyId: sur.id, text: 'Se rompió el micro', sortOrder: 2 });
+    expect((await quickMessages.create({ companyId: norte.id }, 'Hola')).sortOrder).toBe(1);
+    expect(await texts()).toEqual([...general, 'Hoy salimos antes', 'Se rompió el micro']);
+
+    expect(await quickMessages.update(scope, second.id, { sortOrder: 1 })).toEqual({ ...second, sortOrder: 1 });
+    // A igual lugar, la más vieja primero.
+    expect(await texts()).toEqual([...general, 'Hoy salimos antes', 'Se rompió el micro']);
+    await quickMessages.update(scope, first.id, { sortOrder: 3 });
+    expect(await texts()).toEqual([...general, 'Se rompió el micro', 'Hoy salimos antes']);
+
+    const generalId = (await quickMessages.list(scope))[0]!.id;
+    expect(await quickMessages.find(scope, generalId)).toBeNull();
+    expect(await quickMessages.find({ companyId: norte.id }, first.id)).toBeNull();
+    expect(await quickMessages.find(scope, first.id)).toEqual({ ...first, sortOrder: 3 });
+
+    await quickMessages.deactivate({ companyId: norte.id }, first.id);
+    await quickMessages.deactivate(scope, generalId);
+    expect(await texts()).toEqual([...general, 'Se rompió el micro', 'Hoy salimos antes']);
+    await quickMessages.deactivate(scope, first.id);
+    expect(await texts()).toEqual([...general, 'Se rompió el micro']);
+    expect(await quickMessages.find(scope, first.id)).toBeNull();
+    expect((await client.quickMessage.findUnique({ where: { id: first.id } }))!.active).toBe(false);
+  });
+});
+
 describe('device and notification preference repositories (A-12, F-13)', () => {
   const sessionOf = async (userId: bigint) => {
     const tokenFamily = crypto.randomUUID();

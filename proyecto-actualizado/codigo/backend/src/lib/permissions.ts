@@ -132,6 +132,11 @@ export const PERMISSIONS = {
   // 14. Avisos (F-12): cada uno ve los suyos en la empresa activa.
   'notification.list': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
   'notification.markRead': company('ADMIN', 'DRIVER', 'GUARDIAN', 'AUTHORIZED'),
+  // 15. Mensajes rápidos (N-12, V-19).
+  'quickMessage.list': company('ADMIN', 'DRIVER'),
+  'quickMessage.create': company('ADMIN'),
+  'quickMessage.update': company('ADMIN'),
+  'quickMessage.deactivate': company('ADMIN'),
   // 20. Lugares del mapa, para destinos y domicilios (R-14, F-16, D-17)
   'place.search': company('ADMIN', 'GUARDIAN'),
   // 18. Registro de cambios (E-09)

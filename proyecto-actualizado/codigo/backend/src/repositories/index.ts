@@ -1,3 +1,4 @@
+import { createQuickMessageRepository, type QuickMessageRepository } from './quick-message.repository';
 import type { PrismaClient } from '../generated/prisma/client';
 import { createAddressRepository, type AddressRepository } from './address.repository';
 import { createChangeLogRepository, type ChangeLogRepository } from './change-log.repository';
@@ -39,6 +40,8 @@ export interface Repositories {
   users: UserRepository;
   companyAccess: CompanyAccessRepository;
   sessions: SessionRepository;
+  /** Frases del viaje (N-12). */
+  quickMessages: QuickMessageRepository;
   /** Tokens de push (A-12). */
   devices: DeviceRepository;
   /** Qué avisos quiere cada persona (F-13). */
@@ -81,6 +84,7 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     users: createUserRepository(prisma),
     companyAccess: createCompanyAccessRepository(prisma),
     sessions: createSessionRepository(prisma),
+    quickMessages: createQuickMessageRepository(prisma),
     devices: createDeviceRepository(prisma),
     notificationPreferences: createNotificationPreferenceRepository(prisma),
     notifications: createNotificationRepository(prisma),

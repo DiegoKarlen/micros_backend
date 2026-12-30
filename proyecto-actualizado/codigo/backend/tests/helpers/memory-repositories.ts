@@ -255,6 +255,16 @@ export function memoryRepositories() {
   const priceTiers: StoredPriceTier[] = [];
   const periods: (NewMembershipPeriod & { id: bigint; companyId: bigint })[] = [];
   const parameters = new Map<string, string>([['trial_days', '30']]);
+  /** Las mismas generales que deja la migración (N-12). */
+  const quickMessages = ['Vamos con 10 minutos de demora', 'Hay mucho tránsito', 'Ya estamos llegando'].map(
+    (text, index) => ({
+      id: BigInt(index + 1),
+      companyId: null as bigint | null,
+      text,
+      sortOrder: index + 1,
+      active: true,
+    }),
+  );
   let databaseUp = true;
 
   const copy = (user: StoredUser): UserRecord => ({
@@ -514,6 +524,44 @@ export function memoryRepositories() {
 
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
+
+    quickMessages: {
+      async list(scope) {
+        const own = (companyId: bigint | null) =>
+          quickMessages
+            .filter((one) => one.active && one.companyId === companyId)
+            .sort((a, b) => a.sortOrder - b.sortOrder || Number(a.id - b.id));
+        return [...own(null), ...own(scope.companyId)].map(({ id, companyId, text, sortOrder }) => ({
+          id,
+          companyId,
+          text,
+          sortOrder,
+        }));
+      },
+      async find(scope, id) {
+        const found = quickMessages.find((one) => one.id === id && one.active && one.companyId === scope.companyId);
+        return found
+          ? { id: found.id, companyId: found.companyId, text: found.text, sortOrder: found.sortOrder }
+          : null;
+      },
+      async create(scope, text) {
+        const sortOrder =
+          Math.max(0, ...quickMessages.filter((one) => one.companyId === scope.companyId).map((one) => one.sortOrder)) +
+          1;
+        const row = { id: BigInt(quickMessages.length + 1), companyId: scope.companyId, text, sortOrder, active: true };
+        quickMessages.push(row);
+        return { id: row.id, companyId: row.companyId, text, sortOrder };
+      },
+      async update(scope, id, changes) {
+        const row = quickMessages.find((one) => one.id === id && one.companyId === scope.companyId)!;
+        Object.assign(row, changes);
+        return { id: row.id, companyId: row.companyId, text: row.text, sortOrder: row.sortOrder };
+      },
+      async deactivate(scope, id) {
+        const row = quickMessages.find((one) => one.id === id && one.companyId === scope.companyId);
+        if (row) row.active = false;
+      },
+    },
 
     devices: {
       async register(userId, tokenFamily, { pushToken, platform }, now) {
@@ -1971,6 +2019,7 @@ export function memoryRepositories() {
 
   return {
     repositories,
+    quickMessages,
     history,
     users,
     sessions,
