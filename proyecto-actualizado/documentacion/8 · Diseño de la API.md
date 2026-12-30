@@ -161,7 +161,7 @@ Administradores y conductores de la empresa (tabla `company_member`). Un solo co
 | Método | Ruta | Qué hace | Quién | Ref. |
 |---|---|---|---|---|
 | POST | `/invitations` | Crea una invitación: rol, nombre, celular y, para familias, el pasajero. Devuelve el link y el texto para WhatsApp. | AE, RE | A-01, E-06, F-15, RN-03 |
-| GET | `/invitations?status=PENDING` | Invitaciones de la empresa: pendientes, aceptadas, vencidas o canceladas (D-46, 16/12). | AE | E-08 |
+| GET | `/invitations?status=PENDING` | Invitaciones de la empresa: pendientes, aceptadas, vencidas o canceladas (D-46, 16/12), y `validDays`, cuántos días vale una invitación (parámetro `invitation_valid_days`, RN-02). | AE | E-08 |
 | POST | `/invitations/:id/resend` | Genera un link nuevo para una pendiente o vencida. | AE, RE | E-08, E-12 |
 | DELETE | `/invitations/:id` | Cancela una pendiente. | AE | E-08 |
 | GET | `/invitations/by-token/:token` | Datos para mostrar antes de aceptar (empresa, rol, pasajero). | Público | A-16 |

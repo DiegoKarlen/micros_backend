@@ -356,7 +356,21 @@ describe('estado de las invitaciones (E-08)', () => {
       expect(response.status).toBe(404);
     }
     const list = await world.api().get('/api/v1/invitations').set(world.bearer(otherAdmin.token));
-    expect(list.body).toEqual({ data: [], total: 0 });
+    expect(list.body).toEqual({ data: [], total: 0, validDays: 7 });
+  });
+
+  it('[E-08] [RN-02] the list says how many days an invitation lasts, from the parameter', async () => {
+    const world = await invitationWorld();
+    const before = await world.api().get('/api/v1/invitations').set(world.bearer(world.admin.token));
+    expect(before.status).toBe(200);
+    expect(before.body.validDays).toBe(7);
+
+    world.memory.parameters.set('invitation_valid_days', '12');
+    world.services.parameters.invalidate();
+    const after = await world.api().get('/api/v1/invitations').set(world.bearer(world.admin.token));
+    expect(after.body.validDays).toBe(12);
+    const { invitation } = (await world.invite({ role: 'DRIVER', name: 'Juan', mobilePhone: '099 111 222' })).body;
+    expect(new Date(invitation.expiresAt).getTime()).toBe(world.clock().getTime() + 12 * DAY_MS);
   });
 });
 

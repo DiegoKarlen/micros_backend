@@ -4925,11 +4925,18 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "validDays": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Cuántos días vale una invitación nueva o reenviada: el parámetro invitation_valid_days (RN-02)"
           }
         },
         "required": [
           "data",
-          "total"
+          "total",
+          "validDays"
         ]
       },
       "Invitation": {

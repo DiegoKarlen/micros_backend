@@ -592,7 +592,7 @@ describe('responses keep every field, with their types', () => {
       },
     ],
     ['Invitation', shared.invitationSchema, invitationDto],
-    ['InvitationList', shared.invitationListSchema, { data: [invitationDto], total: 1 }],
+    ['InvitationList', shared.invitationListSchema, { data: [invitationDto], total: 1, validDays: 7 }],
     [
       'InvitationLinkResponse',
       shared.invitationLinkResponseSchema,
