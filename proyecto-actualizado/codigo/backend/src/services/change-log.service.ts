@@ -54,6 +54,7 @@ export function createChangeLogService(deps: {
           entity: row.entity,
           entityId: row.entityId.toString(),
           passengerId: row.passengerId?.toString() ?? null,
+          passengerName: row.passenger && `${row.passenger.firstName} ${row.passenger.lastName}`,
           action: row.action as ChangeLogList['data'][number]['action'],
           before: row.before,
           after: row.after,

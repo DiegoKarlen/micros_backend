@@ -19,3 +19,6 @@ export * from './tracking';
 export * from './addresses-by-date';
 export * from './fees';
 export * from './price-tiers';
+export * from './quick-messages';
+export * from './notifications';
+export * from './messages';

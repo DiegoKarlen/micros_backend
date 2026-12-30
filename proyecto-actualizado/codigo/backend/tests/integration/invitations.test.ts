@@ -32,6 +32,7 @@ describe('invitations against MySQL (A-01, F-01, RN-02)', () => {
       mailer: new MemoryMailer(),
       places: new MemoryPlaceFinder(),
       distances: new MemoryRouteDistances(),
+      push: null,
       logger,
       clock,
     });

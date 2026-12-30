@@ -1,4 +1,6 @@
 import { createPriceTierRepository, type PriceTierRepository } from './price-tier.repository';
+import { createMessageRepository, type MessageRepository } from './message.repository';
+import { createQuickMessageRepository, type QuickMessageRepository } from './quick-message.repository';
 import type { PrismaClient } from '../generated/prisma/client';
 import { createAddressRepository, type AddressRepository } from './address.repository';
 import { createChangeLogRepository, type ChangeLogRepository } from './change-log.repository';
@@ -13,6 +15,12 @@ import { createCompanyAccessRepository, type CompanyAccessRepository } from './c
 import { createParameterRepository, type ParameterRepository } from './parameter.repository';
 import { createPassengerRepository, type PassengerRepository } from './passenger.repository';
 import { createPasswordResetRepository, type PasswordResetRepository } from './password-reset.repository';
+import { createDeviceRepository, type DeviceRepository } from './device.repository';
+import { createNotificationRepository, type NotificationRepository } from './notification.repository';
+import {
+  createNotificationPreferenceRepository,
+  type NotificationPreferenceRepository,
+} from './notification-preference.repository';
 import { createDestinationRepository, type DestinationRepository } from './destination.repository';
 import { createFeeRepository, type FeeRepository } from './fee.repository';
 import { createMembershipRepository, type MembershipRepository } from './membership.repository';
@@ -36,6 +44,16 @@ export interface Repositories {
   sessions: SessionRepository;
   /** Franjas de precio de la plataforma (P-05). */
   priceTiers: PriceTierRepository;
+  /** Mensajes y a quién les llegaron (N-10, N-19). */
+  messages: MessageRepository;
+  /** Frases del viaje (N-12). */
+  quickMessages: QuickMessageRepository;
+  /** Tokens de push (A-12). */
+  devices: DeviceRepository;
+  /** Qué avisos quiere cada persona (F-13). */
+  notificationPreferences: NotificationPreferenceRepository;
+  /** La bandeja de avisos y los intentos de push (F-12, N-09, N-14). */
+  notifications: NotificationRepository;
   loginAttempts: LoginAttemptRepository;
   passwordResets: PasswordResetRepository;
   companies: CompanyRepository;
@@ -73,6 +91,11 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     companyAccess: createCompanyAccessRepository(prisma),
     sessions: createSessionRepository(prisma),
     priceTiers: createPriceTierRepository(prisma),
+    messages: createMessageRepository(prisma),
+    quickMessages: createQuickMessageRepository(prisma),
+    devices: createDeviceRepository(prisma),
+    notificationPreferences: createNotificationPreferenceRepository(prisma),
+    notifications: createNotificationRepository(prisma),
     loginAttempts: createLoginAttemptRepository(prisma),
     passwordResets: createPasswordResetRepository(prisma),
     companies: createCompanyRepository(prisma),
