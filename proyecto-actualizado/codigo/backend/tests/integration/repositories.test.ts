@@ -1696,6 +1696,8 @@ describe('price tier repository (P-05, RN-11)', () => {
   // Las franjas son de toda la plataforma: estas usan 0 pasajeros y el año 2200, que ningún otro test toca.
   it('[RN-11] creates only tiers that cross no other, and closes each one once', async () => {
     const { priceTiers } = repositories;
+    // Las de una corrida anterior contra la misma base.
+    await client.priceTier.deleteMany({ where: { minPassengers: 0, validFrom: { gte: new Date('2200-01-01') } } });
     const zero = { minPassengers: 0, maxPassengers: 0, priceUsd: '0.00' };
     const first = await priceTiers.create({ ...zero, validFrom: '2200-01-01' });
     expect(first).toEqual({ ...zero, id: (first as { id: bigint }).id, validFrom: '2200-01-01', validTo: null });

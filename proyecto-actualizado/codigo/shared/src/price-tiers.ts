@@ -32,7 +32,7 @@ export const createPriceTierRequestSchema = z
     priceUsd: z
       .string({ error: 'Poné el precio en dólares, por ejemplo 120 o 99.50.' })
       .trim()
-      .regex(/^\d{1,8}(\.\d{1,2})?$/, 'Poné el precio en dólares, por ejemplo 120 o 99.50.'),
+      .regex(/^\d{1,8}(\.\d{1,2})?$/),
     validFrom: dateSchema,
   })
   .refine((tier) => tier.maxPassengers === null || tier.maxPassengers >= tier.minPassengers, {
