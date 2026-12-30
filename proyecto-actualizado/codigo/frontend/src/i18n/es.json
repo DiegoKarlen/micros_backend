@@ -533,6 +533,12 @@
     "passenger": "Pasajero: {{name}}",
     "onePassenger": "Un pasajero",
     "allPassengers": "Ver todos los pasajeros",
+    "dates": "Fechas",
+    "period": {
+      "last30": "Últimos 30 días",
+      "all": "Todas las fechas",
+      "other": "Otras fechas"
+    },
     "from": "Desde",
     "to": "Hasta",
     "change": "Cambio",
@@ -541,6 +547,7 @@
     "systemAdmin": "Administrador del sistema",
     "emptyTitle": "Todavía no hay cambios",
     "empty": "Acá vas a ver cada alta, baja y cambio de la empresa, con quién lo hizo y cuándo.",
+    "emptyLast30": "No hay cambios en los últimos 30 días",
     "emptyFiltered": "No hay cambios con estos filtros",
     "yes": "Sí",
     "no": "No",

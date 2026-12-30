@@ -72,7 +72,7 @@ Decidido por Diego (18/12/2026):
 - **`ChangeLog.tsx`** (E-09) lista `GET /change-log` del más nuevo al más viejo, con quién lo hizo (lo del administrador del sistema va marcado, D-45) y cuándo.
 - **El título y los campos** salen de `lib/change-log.ts`: cada tipo de dato y acción tiene su título en `changeLog.titles` de `es.json`. Si no tiene uno, se arma con el tipo y la acción. Del antes y el después se muestran solo los campos que cambiaron y tienen nombre en `changeLog.fields`, así no aparecen ids ni coordenadas. Un dato nuevo del registro se suma ahí.
 - **Por pasajero** se entra desde su ficha («Ver cambios», `/change-log?passengerId=…`): no se arma una lista de todos los pasajeros para elegir.
-- **Las fechas** se filtran con desde y hasta. La hora se muestra en la zona del navegador hasta que `GET /me` traiga la zona de la empresa.
+- **Las fechas:** arranca en «Últimos 30 días», contando hoy; también se pueden ver todas o elegir desde y hasta. Qué día es hoy, la hora de cada cambio y los días que salen de una hora van en la zona de la empresa (`timeZone` de `GET /me`, RNF-19), no en la de la compu.
 
 ## Datos de la empresa
 

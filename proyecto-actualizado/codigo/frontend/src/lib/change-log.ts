@@ -1,8 +1,8 @@
 import { countryOf, timeZoneLabel, type ChangeLogEntry } from '@micros/shared';
 import i18next from 'i18next';
 import { t } from '../i18n';
-import { enumerate, shortDate } from './format';
-import { dayLabel } from './routes';
+import { enumerate } from './format';
+import { addDays, dayLabel, isoDate } from './routes';
 
 const known = (key: string) => i18next.exists(key);
 
@@ -21,7 +21,7 @@ export function changeTitle({ entity, action }: ChangeLogEntry) {
 const CHOSEN = new Set(['status', 'role', 'type', 'direction']);
 
 /** Un valor como lo lee una persona: «Sí», «Inactivo», «lunes y martes», «5/3/2027». */
-function valueOf(field: string, value: unknown): string {
+function valueOf(field: string, value: unknown, companyZone: string): string {
   if (value === null || value === undefined || value === '') return t('changeLog.emptyValue');
   if (typeof value === 'boolean') return t(value ? 'changeLog.yes' : 'changeLog.no');
   if (field === 'weekdays' && Array.isArray(value)) {
@@ -34,9 +34,9 @@ function valueOf(field: string, value: unknown): string {
     const key = `changeLog.values.${value}`;
     return known(key) ? t(key) : value;
   }
-  // Un día sin hora se muestra tal cual, sin pasar por la zona horaria; con hora, solo la fecha.
+  // Un día sin hora se muestra tal cual, sin pasar por la zona horaria; con hora, el día en la empresa.
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return dayLabel(value);
-  if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return shortDate(value);
+  if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return dayLabel(dayIn(companyZone, new Date(value)));
   return value;
 }
 
@@ -46,7 +46,7 @@ export type FieldChange = { field: string; label: string; before?: string; after
  * El antes y el después de cada campo que cambió (RN-71). Solo los que tienen nombre en es.json:
  * los ids y las coordenadas no le dicen nada a la empresa. Al crear, solo el valor nuevo.
  */
-export function fieldChanges({ before, after }: ChangeLogEntry): FieldChange[] {
+export function fieldChanges({ before, after }: ChangeLogEntry, companyZone: string): FieldChange[] {
   const fields = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
   return fields
     .filter((field) => known(`changeLog.fields.${field}`))
@@ -54,12 +54,18 @@ export function fieldChanges({ before, after }: ChangeLogEntry): FieldChange[] {
     .map((field) => ({
       field,
       label: t(`changeLog.fields.${field}`),
-      ...(before && { before: valueOf(field, before[field]) }),
-      after: valueOf(field, after?.[field]),
+      ...(before && { before: valueOf(field, before[field], companyZone) }),
+      after: valueOf(field, after?.[field], companyZone),
     }));
 }
 
-const dateTime = new Intl.DateTimeFormat('es-UY', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' });
+/** «22/12/26, 7:16», en la hora de la empresa (RNF-19). */
+export const changedAt = (iso: string, timeZone: string) =>
+  new Date(iso).toLocaleString('es-UY', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23', timeZone });
 
-/** «22/12/26, 7:16» */
-export const changedAt = (iso: string) => dateTime.format(new Date(iso));
+/** «2026-12-22», qué día es en esa zona horaria (el formato sueco es el de las fechas de la API). */
+const dayIn = (timeZone: string, date: Date) => date.toLocaleDateString('sv-SE', { timeZone });
+
+/** El primero de los últimos 30 días de la empresa, contando hoy (RNF-19). */
+export const last30DaysFrom = (timeZone: string) =>
+  isoDate(addDays(new Date(`${dayIn(timeZone, new Date())}T12:00:00`), -29));
