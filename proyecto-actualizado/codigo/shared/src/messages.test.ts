@@ -37,6 +37,26 @@ describe('messages (N-10, N-13)', () => {
     expect(issues(replyMessageRequestSchema.safeParse({}))).toEqual([['text', 'Escribí el mensaje.']]);
   });
 
+  it('[V-19] [V-13] from any audience, the phone may add its UUID so a repeated send is one message', () => {
+    const clientId = '6f1d3c1e-8a52-4f0c-9b9a-1a2b3c4d5e6f';
+    for (const body of [
+      { scope: 'ALL' },
+      { scope: 'ROUTE', routeId: '3' },
+      { scope: 'DESTINATION', destinationId: '3' },
+      { scope: 'FAMILY', passengerId: '3' },
+      { scope: 'COMPANY', passengerId: '3' },
+    ]) {
+      expect(sendMessageRequestSchema.parse({ ...body, text: 'Ya llegamos', clientId })).toEqual({
+        ...body,
+        text: 'Ya llegamos',
+        clientId,
+      });
+      expect(issues(sendMessageRequestSchema.safeParse({ ...body, text: 'Hola', clientId: 'abc' }))).toEqual([
+        ['clientId', 'El identificador del mensaje en el celular no es válido.'],
+      ]);
+    }
+  });
+
   it('[N-10] pages of 1 to 50, 20 by default', () => {
     expect(messageListQuerySchema.parse({})).toEqual({ limit: 20 });
     expect(messageListQuerySchema.parse({ limit: '50', before: '9' })).toEqual({ limit: 50, before: '9' });

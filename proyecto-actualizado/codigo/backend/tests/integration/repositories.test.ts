@@ -2439,6 +2439,33 @@ describe('message repository (N-10, N-11, N-17, N-19, F-18)', () => {
       createdAt: at(3),
     });
 
+    // Con el clientId del celular, una sola vez (V-19, V-13).
+    const clientId = crypto.randomUUID();
+    const once = await messages.createOnce(other.scope, {
+      ...base,
+      authorId: stranger.id,
+      text: 'Ya llegamos',
+      recipientIds: [dad.id],
+      createdAt: at(4),
+      clientId,
+    });
+    expect(once).toMatchObject({ text: 'Ya llegamos', author: who(stranger) });
+    expect(
+      await messages.createOnce(sur.scope, {
+        ...base,
+        authorId: admin.id,
+        text: 'Otra vez',
+        recipientIds: [dad.id],
+        createdAt: at(5),
+        clientId,
+      }),
+    ).toBe('TAKEN');
+    expect(await messages.findByClientId(other.scope, stranger.id, clientId)).toEqual(once);
+    expect(await messages.findByClientId(sur.scope, stranger.id, clientId)).toBeNull();
+    expect(await messages.findByClientId(other.scope, admin.id, clientId)).toBeNull();
+    await client.messageRecipient.deleteMany({ where: { messageId: (once as { id: bigint }).id } });
+    await client.message.delete({ where: { id: (once as { id: bigint }).id } });
+
     const ids = async (userId: bigint, page: { before?: bigint; limit: number } = { limit: 10 }) =>
       (await messages.list(sur.scope, userId, page)).map((one) => one.id);
     expect(await ids(mom.id)).toEqual([reply.id, first.id]);

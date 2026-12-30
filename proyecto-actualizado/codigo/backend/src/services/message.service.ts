@@ -21,6 +21,7 @@ export const messageTexts = {
   onlyToCompany: 'Podés escribirle solo a la empresa, sobre uno de tus hijos.',
   onlyFamilies: 'A la empresa le escriben las familias. Elegí a qué familias mandarlo.',
   noRecipients: 'Este mensaje no le llega a nadie todavía.',
+  clientIdTaken: 'Ese identificador ya lo usa otro mensaje. Mandalo de nuevo.',
   newTitle: (name: string) => `Mensaje de ${name}`,
   replyTitle: (name: string) => `Respuesta de ${name}`,
 };
@@ -35,7 +36,11 @@ const BODY_MAX = 500;
  * (N-10). Una respuesta va solo a quien escribió el mensaje (N-13, RN-54). Nada se borra (N-20).
  */
 export interface MessageService {
-  send(access: Access, input: SendMessageRequest): Promise<Message>;
+  /**
+   * Con `clientId` (el celular del conductor sin señal, V-19, V-13), el mismo envío repetido devuelve el
+   * mensaje que ya se mandó, sin mandarlo otra vez (`created: false`).
+   */
+  send(access: Access, input: SendMessageRequest): Promise<{ message: Message; created: boolean }>;
   reply(access: Access, id: bigint, input: ReplyMessageRequest): Promise<Message>;
   list(access: Access, query: MessageListQuery): Promise<MessageList>;
   get(access: Access, id: bigint): Promise<MessageDetail>;
@@ -138,6 +143,14 @@ export function createMessageService(deps: {
           input.scope === 'COMPANY' ? messageTexts.onlyFamilies : messageTexts.onlyToCompany,
         );
       }
+      const scope = companyScopeOf(access);
+      const clientId = input.clientId ?? null;
+      const sent = async () => {
+        const found = clientId && (await messages.findByClientId(scope, access.userId, clientId));
+        return found ? { message: toDto(found, access.userId), created: false } : null;
+      };
+      const repeated = await sent();
+      if (repeated) return repeated;
       const {
         recipientIds,
         routeId = null,
@@ -146,7 +159,7 @@ export function createMessageService(deps: {
       } = await audienceOf(access, input);
       const others = recipientIds.filter((userId) => userId !== access.userId);
       if (others.length === 0) throw new AppError(409, 'NO_RECIPIENTS', messageTexts.noRecipients);
-      const message = await messages.create(companyScopeOf(access), {
+      const draft = {
         authorId: access.userId,
         scope: input.scope,
         routeId,
@@ -156,9 +169,18 @@ export function createMessageService(deps: {
         text: input.text,
         recipientIds: others,
         createdAt: clock(),
-      });
+      };
+      const message = clientId
+        ? await messages.createOnce(scope, { ...draft, clientId })
+        : await messages.create(scope, draft);
+      if (message === 'TAKEN') {
+        // Dos envíos iguales a la vez: el otro ya lo mandó. Si es de otra persona, el celular arma otro.
+        const other = await sent();
+        if (other) return other;
+        throw new AppError(409, 'CLIENT_ID_TAKEN', messageTexts.clientIdTaken);
+      }
       await deliver(access, message, messageTexts.newTitle(name(message.author)));
-      return toDto(message, access.userId);
+      return { message: toDto(message, access.userId), created: true };
     },
 
     async reply(access, id, { text }) {

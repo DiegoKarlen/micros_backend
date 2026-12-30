@@ -117,6 +117,52 @@ describe('mensajes (N-10 a N-20)', () => {
     expect(world.memory.messages).toHaveLength(2);
   });
 
+  it('[V-19] [V-13] a quick phrase from the trip, sent twice without signal, is one message and one notice', async () => {
+    const world = await messageWorld();
+    const phrase = world.memory.quickMessages.find((one) => one.companyId === null)!.text;
+    const body = {
+      scope: 'ROUTE',
+      routeId: world.route.id,
+      text: phrase,
+      clientId: '6f1d3c1e-8a52-4f0c-9b9a-1a2b3c4d5e6f',
+    };
+    const first = await world.send('driver', body);
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({ scope: 'ROUTE', text: phrase, recipientCount: 3 });
+    // El celular lo repite: el mismo mensaje, 200, sin mandarlo otra vez.
+    world.clock.advance(60_000);
+    const again = await world.send('driver', body);
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual(first.body);
+    expect(world.memory.messages).toHaveLength(1);
+    expect(world.noticed(first.body.id)).toEqual(['anaMom', 'anaGrandma', 'leoDad']);
+    // Aunque ya no le llegue a nadie, el repetido devuelve el que se mandó.
+    for (const one of world.memory.assignments) one.endDate = '2026-12-15';
+    expect((await world.send('driver', body)).status).toBe(200);
+    for (const one of world.memory.assignments) one.endDate = null;
+    // El mismo clientId de otra persona no es su mensaje.
+    const taken = await world.send('admin', body);
+    expect(taken.status).toBe(409);
+    expect(taken.body.error).toEqual({
+      code: 'CLIENT_ID_TAKEN',
+      message: 'Ese identificador ya lo usa otro mensaje. Mandalo de nuevo.',
+    });
+    expect(world.memory.messages).toHaveLength(1);
+    // Dos envíos iguales a la vez: se guarda uno, y los dos devuelven ese.
+    const race = { ...body, clientId: '0b9e6a1c-2f3d-4e5f-8a7b-9c0d1e2f3a4b' };
+    const both = await Promise.all([world.send('driver', race), world.send('driver', race)]);
+    expect(both.map((one) => one.status).sort()).toEqual([200, 201]);
+    expect(both[0]!.body).toEqual(both[1]!.body);
+    expect(world.memory.messages).toHaveLength(2);
+    // Sin clientId (la web), cada envío es uno nuevo; uno inválido, 400.
+    const web = { scope: body.scope, routeId: body.routeId, text: body.text };
+    expect((await world.send('admin', web)).status).toBe(201);
+    expect((await world.send('admin', web)).status).toBe(201);
+    const bad = await world.send('driver', { ...body, clientId: 'abc' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.fields).toEqual({ clientId: 'El identificador del mensaje en el celular no es válido.' });
+  });
+
   it('[N-10] only the children riding the route today, with their families still active', async () => {
     const world = await messageWorld();
     const assignment = (id: bigint) => world.memory.assignments.find((one) => one.passengerId === id)!;

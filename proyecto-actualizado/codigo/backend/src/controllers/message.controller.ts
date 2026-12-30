@@ -22,7 +22,9 @@ export function createMessageController(messages: MessageService) {
 
     async send(req: Request, res: Response) {
       const input = sendMessageRequestSchema.parse(req.body);
-      res.status(201).json(messageSchema.parse(await messages.send(getAccess(res), input)));
+      const { message, created } = await messages.send(getAccess(res), input);
+      // El mismo envío otra vez (sin señal, el celular lo repite) devuelve el mismo mensaje (V-13).
+      res.status(created ? 201 : 200).json(messageSchema.parse(message));
     },
 
     async get(req: Request, res: Response) {

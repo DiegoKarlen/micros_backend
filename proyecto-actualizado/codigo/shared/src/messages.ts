@@ -11,6 +11,12 @@ const textSchema = z
   .max(1000, 'El mensaje puede tener hasta 1000 letras.');
 
 /**
+ * Lo arma el celular del conductor cuando manda sin señal (V-19, V-13): si el pedido llega dos veces, el
+ * mensaje es uno solo. Opcional para la web.
+ */
+const clientIdSchema = z.uuid({ error: 'El identificador del mensaje en el celular no es válido.' }).optional();
+
+/**
  * A quién va (RN-55): a todas las familias, a las de un recorrido, a las de un destino, a los
  * responsables de un pasajero, o de la familia a la empresa, sobre un hijo (F-18).
  */
@@ -18,11 +24,16 @@ export const sendMessageRequestSchema = z
   .discriminatedUnion(
     'scope',
     [
-      z.object({ scope: z.literal('ALL'), text: textSchema }),
-      z.object({ scope: z.literal('ROUTE'), routeId: idSchema, text: textSchema }),
-      z.object({ scope: z.literal('DESTINATION'), destinationId: idSchema, text: textSchema }),
-      z.object({ scope: z.literal('FAMILY'), passengerId: idSchema, text: textSchema }),
-      z.object({ scope: z.literal('COMPANY'), passengerId: idSchema, text: textSchema }),
+      z.object({ scope: z.literal('ALL'), text: textSchema, clientId: clientIdSchema }),
+      z.object({ scope: z.literal('ROUTE'), routeId: idSchema, text: textSchema, clientId: clientIdSchema }),
+      z.object({
+        scope: z.literal('DESTINATION'),
+        destinationId: idSchema,
+        text: textSchema,
+        clientId: clientIdSchema,
+      }),
+      z.object({ scope: z.literal('FAMILY'), passengerId: idSchema, text: textSchema, clientId: clientIdSchema }),
+      z.object({ scope: z.literal('COMPANY'), passengerId: idSchema, text: textSchema, clientId: clientIdSchema }),
     ],
     { error: 'Elegí a quién mandarlo.' },
   )

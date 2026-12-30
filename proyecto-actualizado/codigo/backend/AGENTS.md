@@ -174,7 +174,7 @@ Cada capa recibe la de abajo por parámetro (`createXService(repository)`, `crea
 
 ## Mensajes (N-10 a N-20)
 
-- **`MessageService`** (doc 8, módulo 15) decide quién manda a quién (RN-55) y a quién le llega: `messages.families` busca las familias activas de los pasajeros activos, por recorrido (asignación vigente ese día), destino (ficha o plan semanal) o pasajero (`guardiansOnly` para N-11), y `messages.admins` a los administradores (F-18). Cada mensaje sale como aviso `MESSAGE` por `NotificationService.notify`. Una respuesta es otro `message` con `reply_to_id`, que le llega solo al autor (RN-54).
+- **`MessageService`** (doc 8, módulo 15) decide quién manda a quién (RN-55) y a quién le llega: `messages.families` busca las familias activas de los pasajeros activos, por recorrido (asignación vigente ese día), destino (ficha o plan semanal) o pasajero (`guardiansOnly` para N-11), y `messages.admins` a los administradores (F-18). Cada mensaje sale como aviso `MESSAGE` por `NotificationService.notify`. Una respuesta es otro `message` con `reply_to_id`, que le llega solo al autor (RN-54). Con `clientId` (V-19, la cola sin señal), `send` busca primero el suyo (`messages.findByClientId`) y lo devuelve sin mandarlo; si no está, `messages.createOnce` lo crea, y si choca con el índice único (`'TAKEN'`) busca otra vez: dos envíos iguales a la vez dejan uno.
 
 ## Seguimiento de la familia (F-04 a F-10)
 
