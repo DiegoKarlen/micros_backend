@@ -29,6 +29,8 @@ export interface ChangeLogRecord {
   entity: string;
   entityId: bigint;
   passengerId: bigint | null;
+  /** El pasajero de `passengerId`, aunque esté dado de baja; null si el cambio no toca a ninguno. */
+  passenger: { firstName: string; lastName: string } | null;
   action: string;
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
@@ -88,6 +90,7 @@ export function createChangeLogRepository(prisma: PrismaClient): ChangeLogReposi
             before: true,
             after: true,
             user: { select: { id: true, firstName: true, lastName: true, isSystemAdmin: true } },
+            passenger: { select: { firstName: true, lastName: true } },
           },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: (page - 1) * pageSize,
