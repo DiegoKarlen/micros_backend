@@ -2442,3 +2442,72 @@ describe('message repository (N-10, N-11, N-17, N-19, F-18)', () => {
     );
   });
 });
+
+describe('delayed trips storage (N-07, RN-52)', () => {
+  it('[N-07] the active routes of companies in trial or active, with their time zone', async () => {
+    const route = (companyId: bigint, status: 'DRAFT' | 'ACTIVE' | 'INACTIVE', weekdays = 31) =>
+      client.route.create({
+        data: {
+          companyId,
+          name: `Ida ${++sequence}`,
+          direction: 'OUTBOUND',
+          weekdays,
+          departureTime: new Date('1970-01-01T08:40:00Z'),
+          status,
+        },
+      });
+    const [active, trial, suspended, closed] = [
+      await company(),
+      await company('TRIAL'),
+      await company('SUSPENDED'),
+      await company('INACTIVE'),
+    ];
+    await client.company.update({ where: { id: trial.id }, data: { timeZone: 'America/Mexico_City' } });
+    const ours = [
+      await route(active.id, 'ACTIVE', 5),
+      await route(trial.id, 'ACTIVE'),
+      await route(active.id, 'DRAFT'),
+      await route(active.id, 'INACTIVE'),
+      await route(suspended.id, 'ACTIVE'),
+      await route(closed.id, 'ACTIVE'),
+    ].map((one) => one.id);
+    const found = (await repositories.routes.activeDepartures()).filter((one) => ours.includes(one.id));
+    expect(found).toEqual([
+      { id: ours[0], companyId: active.id, timeZone: 'America/Montevideo', weekdays: [1, 3], departureTime: '08:40' },
+      {
+        id: ours[1],
+        companyId: trial.id,
+        timeZone: 'America/Mexico_City',
+        weekdays: [1, 2, 3, 4, 5],
+        departureTime: '08:40',
+      },
+    ]);
+  });
+
+  it('[N-07] whether a notice already went out for that route and day', async () => {
+    const { notifications } = repositories;
+    const [sur, norte] = [await company(), await company()];
+    const ana = await person();
+    const scope = { companyId: sur.id };
+    const notice = (type: 'DELAYED' | 'MESSAGE', data: Record<string, string>) => ({
+      userId: ana.id,
+      type,
+      title: '-',
+      body: '-',
+      passengerId: null,
+      tripId: null,
+      messageId: null,
+      data,
+      createdAt: new Date('2026-12-16T12:00:00Z'),
+    });
+    await notifications.create(scope, [
+      notice('DELAYED', { routeId: '77', date: '2026-12-16' }),
+      notice('MESSAGE', { routeId: '78', date: '2026-12-16' }),
+    ]);
+    expect(await notifications.sentForRoute(scope, 'DELAYED', 77n, '2026-12-16')).toBe(true);
+    expect(await notifications.sentForRoute(scope, 'DELAYED', 77n, '2026-12-17')).toBe(false);
+    expect(await notifications.sentForRoute(scope, 'DELAYED', 78n, '2026-12-16')).toBe(false);
+    expect(await notifications.sentForRoute(scope, 'MESSAGE', 78n, '2026-12-16')).toBe(true);
+    expect(await notifications.sentForRoute({ companyId: norte.id }, 'DELAYED', 77n, '2026-12-16')).toBe(false);
+  });
+});

@@ -25,6 +25,12 @@ export function hourly(): (now: Date) => Date {
   return (now) => new Date((Math.floor(now.getTime() / HOUR_MS) + 1) * HOUR_MS);
 }
 
+/** Al empezar cada minuto. */
+export function everyMinute(): (now: Date) => Date {
+  const MINUTE_MS = 60 * 1000;
+  return (now) => new Date((Math.floor(now.getTime() / MINUTE_MS) + 1) * MINUTE_MS);
+}
+
 /** Un timer que no deja vivo el proceso: al apagar no hay que esperar a la próxima corrida. */
 export interface Timers {
   set(callback: () => void, ms: number): { unref(): unknown };

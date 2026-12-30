@@ -53,6 +53,8 @@ export interface NotificationRepository {
     tripId: bigint,
     type: NotificationType,
   ): Promise<{ userId: bigint; passengerId: bigint | null }[]>;
+  /** Si ya salió un aviso de ese tipo por ese recorrido y esa fecha (`data.routeId` y `data.date`, N-07). */
+  sentForRoute(scope: CompanyScope, type: NotificationType, routeId: bigint, date: string): Promise<boolean>;
   /** Cada intento de push y lo que contestó el servicio (N-14). */
   recordDeliveries(deliveries: NewPushDelivery[]): Promise<void>;
 }
@@ -136,6 +138,20 @@ export function createNotificationRepository(prisma: PrismaClient): Notification
         where: companyWhere(scope, { tripId, type }),
         select: { userId: true, passengerId: true },
       });
+    },
+
+    async sentForRoute(scope, type, routeId, date) {
+      const found = await prisma.notification.findFirst({
+        where: companyWhere(scope, {
+          type,
+          AND: [
+            { data: { path: '$.routeId', equals: routeId.toString() } },
+            { data: { path: '$.date', equals: date } },
+          ],
+        }),
+        select: { id: true },
+      });
+      return found !== null;
     },
 
     async recordDeliveries(deliveries) {

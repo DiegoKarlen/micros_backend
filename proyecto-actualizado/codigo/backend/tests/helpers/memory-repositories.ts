@@ -788,6 +788,15 @@ export function memoryRepositories() {
           .filter((one) => one.companyId === scope.companyId && one.tripId === tripId && one.type === type)
           .map(({ userId, passengerId }) => ({ userId, passengerId }));
       },
+      async sentForRoute(scope, type, routeId, date) {
+        return notifications.some(
+          (one) =>
+            one.companyId === scope.companyId &&
+            one.type === type &&
+            one.data?.routeId === routeId.toString() &&
+            one.data?.date === date,
+        );
+      },
       async recordDeliveries(rows) {
         pushDeliveries.push(...rows);
       },
@@ -1787,6 +1796,16 @@ export function memoryRepositories() {
           )
           .sort((a, b) => a.departureTime.localeCompare(b.departureTime) || byId(a, b));
         return { data: rows.slice((page - 1) * pageSize, page * pageSize).map(routeRecord), total: rows.length };
+      },
+      async activeDepartures() {
+        return routes
+          .filter((route) => route.status === 'ACTIVE')
+          .flatMap((route) => {
+            const company = companies.find((one) => one.id === route.companyId);
+            if (!company || !['TRIAL', 'ACTIVE'].includes(company.status)) return [];
+            const { id, companyId, weekdays, departureTime } = route;
+            return [{ id, companyId, timeZone: company.timeZone, weekdays: [...weekdays], departureTime }];
+          });
       },
       async findById(scope, routeId) {
         const route = scopedRoute(scope, routeId);
