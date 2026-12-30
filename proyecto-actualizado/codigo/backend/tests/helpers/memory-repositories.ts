@@ -579,6 +579,9 @@ export function memoryRepositories() {
         if (tier.validTo !== null) return 'CLOSED';
         tier.validTo = validTo;
         return { ...tier };
+      },
+    },
+
     messages: {
       async families(scope, { routeId, destinationId, passengerId, guardiansOnly }, today) {
         const reaches = (passenger: StoredPassenger) =>

@@ -1887,6 +1887,9 @@ describe('price tier repository (P-05, RN-11)', () => {
     expect(await priceTiers.findById(999_999_999n)).toBeNull();
     const ours = (await priceTiers.list()).filter((one) => one.minPassengers === 0 && one.validFrom >= '2200');
     expect(ours.map((one) => one.id)).toEqual([next.id, id]);
+  });
+});
+
 describe('quick messages (N-12)', () => {
   it('[N-12] the general ones from the migration first, then the company ones in order; only its own change', async () => {
     const { quickMessages } = repositories;
