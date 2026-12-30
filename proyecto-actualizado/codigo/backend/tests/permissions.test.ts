@@ -182,6 +182,15 @@ const ENDPOINTS: {
     doc8: ['SYSTEM_ADMIN'],
     body: { validTo: '2027-12-31' },
   },
+  { method: 'get', path: '/admin/terms', action: 'admin.terms.list', doc8: ['SYSTEM_ADMIN'] },
+  {
+    method: 'post',
+    path: '/admin/terms',
+    action: 'admin.terms.publish',
+    doc8: ['SYSTEM_ADMIN'],
+    body: { type: 'TERMS', version: '9.9', url: 'https://micros.test/terminos' },
+  },
+  { method: 'get', path: '/admin/terms/:terms/acceptances', action: 'admin.terms.acceptances', doc8: ['SYSTEM_ADMIN'] },
   // El responsable invita solo a otro responsable o a un autorizado de su hijo (RN-03): el pasajero es el suyo.
   {
     method: 'post',
@@ -633,6 +642,17 @@ describe('matriz de permisos (A-11)', () => {
           ...((endpoint.path.startsWith('/routes') || endpoint.path.startsWith('/trips')) && freshRoute()),
           ...(endpoint.path.includes('/trips/:') && (await freshTrip())),
           ...(endpoint.path.startsWith('/admin/price-tiers') && (await freshTier())),
+          ...(endpoint.path.includes(':terms') && {
+            ':terms': (
+              await memory.repositories.terms.create({
+                type: 'TERMS',
+                version: '1.0',
+                url: 'https://micros.test/terminos',
+                publishedAt: new Date(),
+                publishedBy: driverId,
+              })
+            ).id,
+          }),
           ...(endpoint.path.includes(':quickMessage') && {
             ':quickMessage': (await memory.repositories.quickMessages.create({ companyId: world.company.id }, 'Frase'))
               .id,

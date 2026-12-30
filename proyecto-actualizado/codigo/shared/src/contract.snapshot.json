@@ -1037,6 +1037,81 @@
       }
     }
   },
+  "adminTermsListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/AdminTermsList",
+    "$defs": {
+      "AdminTermsList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "TERMS",
+                    "PRIVACY",
+                    "CONSENT"
+                  ]
+                },
+                "version": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "publishedAt": {
+                  "type": "string"
+                },
+                "publishedBy": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName"
+                  ]
+                },
+                "acceptances": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "version",
+                "url",
+                "publishedAt",
+                "publishedBy",
+                "acceptances"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      }
+    }
+  },
   "assignPassengersRequestSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/AssignPassengersRequest",
@@ -2816,6 +2891,66 @@
         "required": [
           "licensePlate",
           "seats"
+        ]
+      }
+    }
+  },
+  "currentTermsSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/CurrentTerms",
+    "$defs": {
+      "CurrentTerms": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "TERMS",
+                    "PRIVACY",
+                    "CONSENT"
+                  ]
+                },
+                "version": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "publishedAt": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "accepted": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "type",
+                "version",
+                "url",
+                "publishedAt",
+                "required",
+                "accepted"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       }
     }
@@ -7576,6 +7711,40 @@
       }
     }
   },
+  "publishTermsRequestSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/PublishTermsRequest",
+    "$defs": {
+      "PublishTermsRequest": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "TERMS",
+              "PRIVACY",
+              "CONSENT"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 255,
+            "format": "uri"
+          }
+        },
+        "required": [
+          "type",
+          "version",
+          "url"
+        ]
+      }
+    }
+  },
   "quickMessageListSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$ref": "#/$defs/QuickMessageList",
@@ -9259,6 +9428,108 @@
         "required": [
           "routeId",
           "clientId"
+        ]
+      }
+    }
+  },
+  "termsAcceptanceListSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TermsAcceptanceList",
+    "$defs": {
+      "TermsAcceptanceList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "user": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "email"
+                  ]
+                },
+                "acceptedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "user",
+                "acceptedAt"
+              ]
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      }
+    }
+  },
+  "termsTypeSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "string",
+    "enum": [
+      "TERMS",
+      "PRIVACY",
+      "CONSENT"
+    ]
+  },
+  "termsVersionSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$ref": "#/$defs/TermsVersion",
+    "$defs": {
+      "TermsVersion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TERMS",
+              "PRIVACY",
+              "CONSENT"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "version",
+          "url",
+          "publishedAt"
         ]
       }
     }

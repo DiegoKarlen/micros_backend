@@ -20,6 +20,7 @@ import { createMemberRouter, memberDocs } from './member.routes';
 import { createPassengerRouter, passengerDocs } from './passenger.routes';
 import { createPlaceRouter, placeDocs } from './place.routes';
 import { createRouteRouter, routesDocs } from './route.routes';
+import { createTermsRouter, termsDocs } from './terms.routes';
 import { createTripRouter, tripDocs } from './trip.routes';
 import { createTrackingRouter, trackingDocs } from './tracking.routes';
 import { createVehicleRouter, vehicleDocs } from './vehicle.routes';
@@ -28,6 +29,7 @@ import { createVehicleRouter, vehicleDocs } from './vehicle.routes';
 export const routeDocs: RouteDoc[] = [
   ...authDocs,
   ...accountDocs,
+  ...termsDocs,
   ...companyDocs,
   ...memberDocs,
   ...invitationDocs,
@@ -54,6 +56,7 @@ export function createApiRouter(services: Services, options: { docs: boolean; st
   const router = Router();
   router.use('/auth', createAuthRouter(services, options.strictLimiter));
   router.use('/me', createAccountRouter(services));
+  router.use('/terms', createTermsRouter(services));
   router.use('/companies', createCompanyRouter(services));
   router.use('/members', createMemberRouter(services));
   router.use('/invitations', createInvitationRouter(services, options.strictLimiter));

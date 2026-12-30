@@ -154,6 +154,9 @@ export const PERMISSIONS = {
   'admin.priceTier.list': platform('SYSTEM_ADMIN'),
   'admin.priceTier.create': platform('SYSTEM_ADMIN'),
   'admin.priceTier.close': platform('SYSTEM_ADMIN'),
+  'admin.terms.list': platform('SYSTEM_ADMIN'),
+  'admin.terms.publish': platform('SYSTEM_ADMIN'),
+  'admin.terms.acceptances': platform('SYSTEM_ADMIN'),
 } as const satisfies Record<string, Permission>;
 
 export type Action = keyof typeof PERMISSIONS;

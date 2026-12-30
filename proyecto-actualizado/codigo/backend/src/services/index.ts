@@ -1,4 +1,5 @@
 import { createPriceTierService, type PriceTierService } from './price-tier.service';
+import { createTermsService, type TermsService } from './terms.service';
 import { createMessageService, type MessageService } from './message.service';
 import { createQuickMessageService, type QuickMessageService } from './quick-message.service';
 import type { Config } from '../config/env';
@@ -60,6 +61,7 @@ import {
 export interface Services {
   /** Franjas de precio (P-05). */
   priceTiers: PriceTierService;
+  terms: TermsService;
   /** Mensajes (N-10 a N-20). */
   messages: MessageService;
   /** Frases del viaje (N-12). */
@@ -121,7 +123,7 @@ export interface ServiceDeps {
 export function createServices(repositories: Repositories, serviceDeps: ServiceDeps): Services {
   const deps = { ...serviceDeps, realtime: serviceDeps.realtime ?? createRealtime() };
   const { users, companyAccess, loginAttempts, passwordResets } = repositories;
-  const permissions = createPermissionService({ users, companyAccess });
+  const permissions = createPermissionService({ users, companyAccess, terms: repositories.terms });
   const changeLog = createChangeLogService({
     changeLog: repositories.changeLog,
     companies: repositories.companies,
@@ -217,6 +219,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     sessions,
     users: userService,
     priceTiers: createPriceTierService(repositories),
+    terms: createTermsService({ ...repositories, changeLog, clock: deps.clock }),
     quickMessages: createQuickMessageService({ ...repositories, changeLog }),
     devices: createDeviceService({ devices: repositories.devices, clock: deps.clock }),
     notificationPreferences: createNotificationPreferenceService(repositories),

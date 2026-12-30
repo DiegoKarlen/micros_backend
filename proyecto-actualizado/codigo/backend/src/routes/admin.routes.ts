@@ -7,9 +7,14 @@ import {
   createPriceTierRequestSchema,
   priceTierListSchema,
   priceTierSchema,
+  publishTermsRequestSchema,
+  termsAcceptanceListSchema,
+  termsVersionSchema,
+  adminTermsListSchema,
 } from '@micros/shared';
 import { createAdminMembershipController } from '../controllers/admin-membership.controller';
 import { createAdminCompanyController } from '../controllers/admin-company.controller';
+import { createAdminSystemController } from '../controllers/admin-system.controller';
 import type { RouteDoc } from '../lib/openapi';
 import { requireAuth } from '../middleware/auth';
 import { authorize } from '../middleware/authorize';
@@ -30,6 +35,14 @@ export function createAdminRouter(services: Services): Router {
     '/price-tiers/:id/close',
     authorize(services.permissions, 'admin.priceTier.close'),
     membership.closePriceTier,
+  );
+  const system = createAdminSystemController(services.terms);
+  router.get('/terms', authorize(services.permissions, 'admin.terms.list'), system.listTerms);
+  router.post('/terms', authorize(services.permissions, 'admin.terms.publish'), system.publishTerms);
+  router.get(
+    '/terms/:id/acceptances',
+    authorize(services.permissions, 'admin.terms.acceptances'),
+    system.termsAcceptances,
   );
   return router;
 }
@@ -99,6 +112,36 @@ export const adminDocs: RouteDoc[] = [
     responses: {
       200: { description: 'Cerrada', schema: priceTierSchema },
       409: { description: 'Ya estaba cerrada (PRICE_TIER_CLOSED)' },
+    },
+  },
+  {
+    method: 'get',
+    path: '/admin/terms',
+    tag: TAG,
+    summary:
+      'Las versiones publicadas de términos, privacidad y consentimiento, de la más nueva a la más vieja, con quién la publicó y cuántos la aceptaron (P-19).',
+    auth: true,
+    responses: { 200: { description: 'Versiones', schema: adminTermsListSchema } },
+  },
+  {
+    method: 'post',
+    path: '/admin/terms',
+    tag: TAG,
+    summary:
+      'Publica una versión nueva: el link al texto. Desde ese momento es la vigente de su tipo y se pide aceptarla (P-19, F-02, D-55).',
+    auth: true,
+    body: publishTermsRequestSchema,
+    responses: { 201: { description: 'Publicada', schema: termsVersionSchema } },
+  },
+  {
+    method: 'get',
+    path: '/admin/terms/{id}/acceptances',
+    tag: TAG,
+    summary: 'Quién aceptó esa versión y cuándo, del más nuevo al más viejo (P-19).',
+    auth: true,
+    responses: {
+      200: { description: 'Aceptaciones', schema: termsAcceptanceListSchema },
+      404: { description: 'No existe' },
     },
   },
 ];

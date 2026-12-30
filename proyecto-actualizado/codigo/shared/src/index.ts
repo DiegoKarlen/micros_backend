@@ -23,3 +23,4 @@ export * from './price-tiers';
 export * from './quick-messages';
 export * from './notifications';
 export * from './messages';
+export * from './terms';

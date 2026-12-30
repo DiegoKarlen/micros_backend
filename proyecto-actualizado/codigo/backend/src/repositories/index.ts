@@ -1,4 +1,5 @@
 import { createPriceTierRepository, type PriceTierRepository } from './price-tier.repository';
+import { createTermsRepository, type TermsRepository } from './terms.repository';
 import { createMessageRepository, type MessageRepository } from './message.repository';
 import { createQuickMessageRepository, type QuickMessageRepository } from './quick-message.repository';
 import type { PrismaClient } from '../generated/prisma/client';
@@ -44,6 +45,7 @@ export interface Repositories {
   sessions: SessionRepository;
   /** Franjas de precio de la plataforma (P-05). */
   priceTiers: PriceTierRepository;
+  terms: TermsRepository;
   /** Mensajes y a quién les llegaron (N-10, N-19). */
   messages: MessageRepository;
   /** Frases del viaje (N-12). */
@@ -91,6 +93,7 @@ export function createRepositories(prisma: PrismaClient): Repositories {
     companyAccess: createCompanyAccessRepository(prisma),
     sessions: createSessionRepository(prisma),
     priceTiers: createPriceTierRepository(prisma),
+    terms: createTermsRepository(prisma),
     messages: createMessageRepository(prisma),
     quickMessages: createQuickMessageRepository(prisma),
     devices: createDeviceRepository(prisma),

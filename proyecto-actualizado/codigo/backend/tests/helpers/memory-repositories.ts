@@ -25,6 +25,7 @@ import type { PasswordResetRecord } from '../../src/repositories/password-reset.
 import type { SessionRecord } from '../../src/repositories/session.repository';
 import type { Tx } from '../../src/repositories/transaction';
 import type { UserRecord } from '../../src/repositories/user.repository';
+import type { TermsVersionRecord } from '../../src/repositories/terms.repository';
 
 interface StoredSession extends SessionRecord {
   tokenHash: string;
@@ -254,6 +255,8 @@ export function memoryRepositories() {
   };
   const changeLog: (ChangeLogEntry & { id: bigint; createdAt: Date })[] = [];
   const priceTiers: StoredPriceTier[] = [];
+  const termsVersions: (TermsVersionRecord & { publishedBy: bigint })[] = [];
+  const consents: { userId: bigint; termsVersionId: bigint; acceptedAt: Date }[] = [];
   /** Sin `status`, el período no está pagado. */
   const periods: (NewMembershipPeriod & {
     id: bigint;
@@ -551,8 +554,79 @@ export function memoryRepositories() {
       .map(({ userId, readAt }) => ({ user: personOf(userId), readAt })),
   });
 
+  const termsOf = ({ id: termsId, type, version, url, publishedAt }: TermsVersionRecord): TermsVersionRecord => ({
+    id: termsId,
+    type,
+    version,
+    url,
+    publishedAt,
+  });
+
   const repositories: Repositories = {
     health: { isDatabaseUp: async () => databaseUp },
+
+    terms: {
+      async current() {
+        const newest = [...termsVersions].sort(
+          (a, b) => b.publishedAt.getTime() - a.publishedAt.getTime() || Number(b.id - a.id),
+        );
+        return (['TERMS', 'PRIVACY', 'CONSENT'] as const).flatMap((type) => {
+          const found = newest.find((one) => one.type === type);
+          return found ? [termsOf(found)] : [];
+        });
+      },
+      async list() {
+        return [...termsVersions]
+          .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime() || Number(b.id - a.id))
+          .map((one) => {
+            const { firstName, lastName } = users.find((user) => user.id === one.publishedBy)!;
+            return {
+              ...termsOf(one),
+              publishedBy: { id: one.publishedBy, firstName, lastName },
+              acceptances: consents.filter((consent) => consent.termsVersionId === one.id).length,
+            };
+          });
+      },
+      async currentConsent() {
+        return (await repositories.terms.current()).find((one) => one.type === 'CONSENT')?.id ?? null;
+      },
+      async findById(termsId) {
+        const found = termsVersions.find((one) => one.id === termsId);
+        return found ? termsOf(found) : null;
+      },
+      async create(version) {
+        const row = { ...version, id: id() };
+        termsVersions.push(row);
+        return termsOf(row);
+      },
+      async acceptedBy(userId, ids) {
+        return consents
+          .filter((one) => one.userId === userId && ids.includes(one.termsVersionId))
+          .map((one) => one.termsVersionId);
+      },
+      async accept(userId, termsVersionId, acceptedAt) {
+        if (!consents.some((one) => one.userId === userId && one.termsVersionId === termsVersionId)) {
+          consents.push({ userId, termsVersionId, acceptedAt });
+        }
+      },
+      async acceptances(termsVersionId) {
+        return consents
+          .filter((one) => one.termsVersionId === termsVersionId)
+          .sort((a, b) => b.acceptedAt.getTime() - a.acceptedAt.getTime())
+          .map(({ userId, acceptedAt }) => {
+            const { firstName, lastName, email } = users.find((user) => user.id === userId)!;
+            return { user: { id: userId, firstName, lastName, email }, acceptedAt };
+          });
+      },
+      async isFamily(userId) {
+        return familyRoles.some(
+          (one) =>
+            one.userId === userId &&
+            one.active &&
+            passengers.find((passenger) => passenger.id === one.passengerId)?.deactivatedAt === null,
+        );
+      },
+    },
 
     priceTiers: {
       async list() {
@@ -2251,6 +2325,8 @@ export function memoryRepositories() {
     changeLog,
     parameters,
     priceTiers,
+    termsVersions,
+    consents,
     periods,
     /** Una franja de precio vigente desde 2026 (P-05). */
     addPriceTier(data: Partial<Omit<StoredPriceTier, 'id'>> = {}) {
