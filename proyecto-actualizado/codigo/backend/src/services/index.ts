@@ -35,6 +35,7 @@ import { createMembershipService, type MembershipService } from './membership.se
 import { createPlaceService, type PlaceService } from './place.service';
 import { createRetentionService, type RetentionService } from './retention.service';
 import { createDayPlanService, type DayPlanService } from './day-plan.service';
+import { createDelayedTripService, type DelayedTripService } from './delayed-trips.service';
 import { createExportService, type ExportService } from './export.service';
 import { createTripService, type TripService } from './trip.service';
 import { createMarkService, type MarkService } from './mark.service';
@@ -94,6 +95,7 @@ export interface Services {
   routeAssignments: RouteAssignmentService;
   dayPlans: DayPlanService;
   trips: TripService;
+  delayedTrips: DelayedTripService;
   exports: ExportService;
   marks: MarkService;
   locations: LocationService;
@@ -257,6 +259,7 @@ export function createServices(repositories: Repositories, serviceDeps: ServiceD
     routeAssignments: createRouteAssignmentService({ ...shared, routeEditor }),
     dayPlans,
     trips,
+    delayedTrips: createDelayedTripService({ ...shared, parameters, dayPlans, notifier: notifications }),
     exports: createExportService({ trips, companies: repositories.companies, clock: deps.clock }),
     marks: createMarkService({ ...shared, tripNotices }),
     locations: createLocationService({
