@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.20",
-    "@testing-library/react-native": "^14.1.1",
+    "@testing-library/react-native": "^14.2.0",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "jest": "~30.5.2",
